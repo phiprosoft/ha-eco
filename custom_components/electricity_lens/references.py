@@ -121,7 +121,7 @@ def reference_catalog(data: Mapping[str, object]) -> CatalogResult:
         "references": [
             item.copy()
             for item in CATALOG
-            if needle in f'{item["brand"]} {item["model"]}'.casefold()
+            if needle in f"{item['brand']} {item['model']}".casefold()
             or needle == item["id"]
         ]
     }

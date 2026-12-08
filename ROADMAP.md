@@ -62,8 +62,9 @@ separate authorization.
   validation MAEs in a collapsed details table, along with the validation-day
   count. This makes the selection evidence inspectable while retaining the
   separate week-four test metrics. English and German strings and a card render
-  test were added. Local HA rendering of this PR code remains pending because
-  the installed instance still runs the published build; Linux CI is pending.
+  test were added. Linux CI passed on `fc4043b` with 80 card tests. Local HA
+  rendering of this PR code remains pending because the installed instance
+  still runs the published build.
 
 - Optional analytics forecast sensors now share an hourly cache per config
   entry. Their enabled figures are resolved together, overlapping recorder
@@ -75,8 +76,8 @@ separate authorization.
   cannot initialize on Windows because Home Assistant's plugin imports
   Unix-only `fcntl`.
 
-- At code head `b4c4ef8`, draft PR #29 passed Linux `quality-check` with 350
-  Python tests, 99% total integration coverage and 79 card tests, plus
+- At code head `fc4043b`, draft PR #29 passed Linux `quality-check` with 350
+  Python tests, 99% total integration coverage and 80 card tests, plus
   `hassfest` and HACS on 2026-12-08. The PR remains unmerged. The local Windows
   pytest gate stops during Home Assistant startup at its Unix-only `fcntl` import.
   The live HA review confirmed that the installed analytics and planning views

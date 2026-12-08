@@ -629,3 +629,42 @@ async def test_pv_forecast(
     assert response["result"]["generation"] == [1.5, None]
     assert response["result"]["surplus"] == {"2026-12-09T12:00:00+00:00": 1}
     assert (await command("-1"))["error"]["code"] == "invalid_input"
+
+
+async def test_pv_forecast_not_loaded(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "electricity_lens", {})
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/pv_forecast",
+            "start": "2026-12-09T12:00:00Z",
+            "hours": "2",
+            "base_load": "500",
+        }
+    )
+    assert (await client.receive_json())["error"]["code"] == "not_loaded"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_pv_forecast_provider_error(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    client = await hass_ws_client(hass)
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_solar_hourly_maps",
+        side_effect=EnergyInterfaceError("Unavailable"),
+    ):
+        await client.send_json_auto_id(
+            {
+                "type": "electricity_lens/pv_forecast",
+                "start": "2026-12-09T12:00:00Z",
+                "hours": "2",
+                "base_load": "500",
+            }
+        )
+        assert (await client.receive_json())["error"]["code"] == "energy_interface"

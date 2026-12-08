@@ -1551,7 +1551,9 @@ async def test_analytics_sensor(
         "sensor", DOMAIN, f"{config_entry.entry_id}_analytics_household_energy"
     )
     assert entity_id is not None
-    assert registry.async_get(entity_id).disabled_by is not None
+    registered = registry.async_get(entity_id)
+    assert registered is not None
+    assert registered.disabled_by is not None
     forecast = AnalyticsSensor(
         coordinator,
         config_entry.entry_id,
@@ -1572,7 +1574,9 @@ async def test_analytics_sensor(
     ):
         await forecast.async_update()
     assert forecast.native_value == 168
-    assert forecast.extra_state_attributes["coverage_percent"] == 100
+    attributes = forecast.extra_state_attributes
+    assert attributes is not None
+    assert attributes["coverage_percent"] == 100
 
     with patch(
         "custom_components.electricity_lens.sensor.async_figures",

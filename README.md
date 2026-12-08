@@ -214,6 +214,30 @@ household needs it.
 
 Then assign areas to the new devices if you like.
 
+## Historical benchmarks and forecasts
+
+The experimental, read-only WebSocket command `electricity_lens/analytics`
+provides a historical comparison and a local seven-day forecast for an area
+and an additive figure listed by `electricity_lens/figures`. For example:
+
+```json
+{"type": "electricity_lens/analytics", "area": "household", "figure": "energy"}
+```
+
+It reads the last 28 complete UTC calendar days, reports coverage and compares
+the last seven days with the seven before them. The forecast averages complete
+days of the same weekday, requiring at least two observations per weekday.
+It reports MAE, RMSE and signed bias on the held-out final week. Missing and
+non-finite readings are reported as unavailable, not zero; a weekly total
+requires all seven daily totals. Sparse statistics may therefore not yield a
+forecast. Energy is in kWh, costs in the configured currency and distance in
+km. UTC day boundaries can differ from local day boundaries.
+
+This is a baseline for additive energy, cost, heat, export, saving, import
+cost and distance figures; it does not yet include weather, future tariff
+prices, uncertainty intervals, manufacturer benchmarks or dashboard cards.
+It never modifies recorded statistics or controls devices.
+
 ## The dashboard
 
 HA Eco brings a finished electricity dashboard. Add it under

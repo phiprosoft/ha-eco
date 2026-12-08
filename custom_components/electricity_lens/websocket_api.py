@@ -8,12 +8,15 @@ Home Assistant already records, such as a device's consumption.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 import probatio
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 
+from .analytics import HISTORY_DAYS, analyze, hourly_totals
 from .calculation import (
     AREA_HOUSEHOLD,
     AREA_OTHER,
@@ -36,6 +39,7 @@ from .coordinator import (
 from .sources import (
     EnergyInterfaceError,
     async_get_energy_setup,
+    async_hourly_changes,
     category_statistic_id,
     device_area,
     household_statistic_id,
@@ -47,6 +51,7 @@ from .sources import (
 def async_register(hass: HomeAssistant) -> None:
     """Register the websocket command."""
     websocket_api.async_register_command(hass, ws_figures)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_analytics)  # pyright: ignore[reportUnknownMemberType]
 
 
 @websocket_api.websocket_command({probatio.Required("type"): f"{DOMAIN}/figures"})  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
@@ -278,3 +283,67 @@ async def async_figures(
             "battery": list(setup.battery_power),
         },
     }
+
+
+# Restrict analysis to additive quantities. Ratios and non-additive data
+# require a separate model and must not be summed by this endpoint.
+_ANALYTICS_FIGURES = frozenset(
+    {"energy", "cost", "heat", "export", "saving", "import_cost", "distance"}
+)
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/analytics",
+        probatio.Required("area"): str,
+        probatio.Required("figure"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_analytics(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Return read-only historical benchmarks and a seven-day forecast."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
+        return
+    coordinator: ElectricityLensCoordinator = entries[0].runtime_data
+    try:
+        figures = await async_figures(hass, coordinator)
+    except EnergyInterfaceError as err:
+        connection.send_error(msg["id"], "energy_interface", str(err))
+        return
+    areas: list[dict[str, Any]] = figures["areas"]
+    ids: list[str] | None = next(
+        (
+            area["statistics"].get(msg["figure"])
+            for area in areas
+            if area["id"] == msg["area"]
+        ),
+        None,
+    )
+    if msg["figure"] not in _ANALYTICS_FIGURES or not ids:
+        connection.send_error(msg["id"], "unknown_figure", "Unsupported area or figure")
+        return
+    if figures["calculating"]:
+        connection.send_error(msg["id"], "calculating", "Statistics are being computed")
+        return
+    end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    start = end - timedelta(days=HISTORY_DAYS)
+    rows = await async_hourly_changes(hass, ids, start.timestamp(), end.timestamp())
+    result = analyze(hourly_totals(rows, ids, start.timestamp()))
+    connection.send_result(
+        msg["id"],
+        {
+            **result,
+            "area": msg["area"],
+            "figure": msg["figure"],
+            "history_start": start.isoformat(),
+            "forecast_start": end.isoformat(),
+            "model": "weekday_mean",
+            "currency": hass.config.currency,
+        },
+    )

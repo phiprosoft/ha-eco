@@ -293,3 +293,72 @@ async def test_figures_battery_part_of_the_pv_plant(
         "electricity_lens:pv_battery_saving"
     ]
     assert areas["solar"]["investment"] is True
+
+
+async def _analytics(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    area: str = "household",
+    figure: str = "energy",
+) -> Any:
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {"type": "electricity_lens/analytics", "area": area, "figure": figure}
+    )
+    return await client.receive_json()
+
+
+async def test_analytics_not_loaded(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    from custom_components.electricity_lens.websocket_api import async_register
+
+    async_register(hass)
+    response = await _analytics(hass, hass_ws_client)
+    assert response["error"]["code"] == "not_loaded"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        assert ids == ["electricity_lens:household_energy"]
+        return {ids[0]: {start + hour * 3600: 1.0 for hour in range(672)}}
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await _analytics(hass, hass_ws_client)
+    assert response["success"]
+    result = response["result"]
+    assert result["valid_hours"] == 672
+    assert result["next_week"] == [24] * 7
+    assert result["next_week_total"] == 168
+    assert result["mae"] == 0
+    assert result["model"] == "weekday_mean"
+
+    response = await _analytics(hass, hass_ws_client, figure="solar_share")
+    assert response["error"]["code"] == "unknown_figure"
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_figures",
+        side_effect=EnergyInterfaceError("moved"),
+    ):
+        response = await _analytics(hass, hass_ws_client)
+    assert response["error"]["code"] == "energy_interface"
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_figures",
+        return_value={
+            "calculating": True,
+            "areas": [{"id": "household", "statistics": {"energy": ["sensor.meter"]}}],
+        },
+    ):
+        response = await _analytics(hass, hass_ws_client)
+    assert response["error"]["code"] == "calculating"

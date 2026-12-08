@@ -49,6 +49,7 @@ from .forecast_inputs import forecast_inputs, solar_estimate
 from .operation import analyze_operation
 from .planning import InputError, economics, emissions, schedule, tariffs
 from .profiles import validate_profile
+from .references import compare_reference, reference_catalog
 from .sources import (
     EnergyInterfaceError,
     EnergySetup,
@@ -531,6 +532,8 @@ _DECISIONS = {
     "forecast_inputs": forecast_inputs,
     "weather_estimate": weather_estimate,
     "battery_analysis": battery_analysis,
+    "reference_catalog": reference_catalog,
+    "compare_reference": compare_reference,
 }
 _MAX_DECISION_PAYLOAD = 32_000
 

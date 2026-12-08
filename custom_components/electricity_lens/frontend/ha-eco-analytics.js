@@ -19,6 +19,7 @@ const EN = {
   operationCount: "Complete periods", operationExcluded: "Incomplete periods", operationEnergy: "Average energy per period",
   operationDuration: "Average duration", operationIdle: "Average idle-hour power", operationActive: "Active hours",
   operationNote: "Hourly estimates only: periods must be surrounded by measured idle hours. Gaps and boundary runs are excluded. Multiple short cycles within an hour cannot be resolved.",
+  catalogTitle: "Energy-label reference", catalogLoad: "Load references", catalogSelect: "Select exact model", catalogCycles: "Confirmed comparable cycles in last 7 days", catalogCompare: "Compare with label", catalogApply: "Apply as weekly reference", catalogExpected: "Expected weekly energy", catalogDifference: "Difference from label", catalogNote: "Supplier declarations under standardized tests, not independent measurements. Confirm the model, programme and actual cycle count. Weekly device energy can include standby. Do not compare unlike capacities or programmes.",
   profileLoad: "Load profile", profileSave: "Save profile", profileDelete: "Delete profile",
   profileSource: "Reference source (user supplied)", profileUnit: "Reference unit", profileMissing: "No saved profile",
   profileSaved: "Profile saved", profileDeleted: "Profile deleted", profileError: "Profile operation failed",
@@ -76,6 +77,7 @@ const DE = {
   operationCount: "Vollständige Phasen", operationExcluded: "Unvollständige Phasen", operationEnergy: "Mittlere Energie je Phase",
   operationDuration: "Mittlere Dauer", operationIdle: "Mittlere Leistung in Ruhe-Stunden", operationActive: "Aktive Stunden",
   operationNote: "Stündliche Schätzung: Phasen müssen von gemessenen Ruhe-Stunden begrenzt sein. Lücken und Randphasen werden ausgeschlossen. Mehrere kurze Zyklen in einer Stunde sind nicht unterscheidbar.",
+  catalogTitle: "Energielabel-Referenz", catalogLoad: "Referenzen laden", catalogSelect: "Exaktes Modell auswählen", catalogCycles: "Bestätigte vergleichbare Zyklen in den letzten 7 Tagen", catalogCompare: "Mit Energielabel vergleichen", catalogApply: "Als Wochenreferenz übernehmen", catalogExpected: "Erwarteter Wochenverbrauch", catalogDifference: "Abweichung zum Label", catalogNote: "Herstellerangaben unter standardisierten Prüfbedingungen, keine unabhängigen Messungen. Modell, Programm und tatsächliche Zyklenzahl bestätigen. Wochenverbrauch kann Standby enthalten. Unterschiedliche Kapazitäten und Programme nicht gleichsetzen.",
   profileLoad: "Profil laden", profileSave: "Profil speichern", profileDelete: "Profil löschen",
   profileSource: "Referenzquelle (eigene Angabe)", profileUnit: "Bezugseinheit", profileMissing: "Kein gespeichertes Profil",
   profileSaved: "Profil gespeichert", profileDeleted: "Profil gelöscht", profileError: "Profilaktion fehlgeschlagen",
@@ -220,6 +222,7 @@ function register() {
       this._operationThreshold = "100";
       this._weatherSensor = ""; this._weatherEntity = ""; this._weatherBase = "18";
       this._batteryInputs = {};
+      this._catalog = []; this._catalogId = ""; this._catalogCycles = "";
       this._generation = 0;
       this._status = "loading";
     }
@@ -280,6 +283,7 @@ function register() {
       this._weather = undefined;
       this._weatherError = false;
       this._battery = undefined; this._batteryError = false;
+      this._catalogComparison = undefined; this._catalogError = false;
       this._lastDay = new Date().toISOString().slice(0, 10);
       this._render();
       try {
@@ -307,6 +311,27 @@ function register() {
           this._busy = false;
           this._render();
         }
+      }
+    }
+
+    async _referenceCatalog(compare = false) {
+      if (!this._hass || this._busy || this._figure !== "energy") return;
+      const generation = ++this._generation;
+      this._busy = true; this._catalogComparison = undefined; this._catalogError = false; this._render();
+      try {
+        const payload = compare ? {
+          id: this._catalogId, cycles: Number(this._catalogCycles), observed: this._result?.recent_week ?? null,
+        } : {};
+        const response = await this._hass.callWS({
+          type: DOMAIN + "/decision", mode: compare ? "compare_reference" : "reference_catalog", payload: JSON.stringify(payload),
+        });
+        if (generation !== this._generation) return;
+        if (compare) this._catalogComparison = response.result;
+        else this._catalog = response.result.references;
+      } catch {
+        if (generation === this._generation) this._catalogError = true;
+      } finally {
+        if (generation === this._generation) { this._busy = false; this._render(); }
       }
     }
 
@@ -590,6 +615,51 @@ function register() {
         actions.append(download);
       }
       body.append(actions);
+      if (area?.kind === "device" && this._figure === "energy") {
+        body.append(el("h3", t.catalogTitle), el("p", t.catalogNote));
+        const load = el("button", t.catalogLoad); load.disabled = this._busy;
+        load.addEventListener("click", () => void this._referenceCatalog()); body.append(load);
+        if (this._catalog.length) {
+          const label = el("label", t.catalogSelect);
+          const select = el("select");
+          const empty = el("option", "—"); empty.value = ""; select.append(empty);
+          for (const reference of this._catalog) {
+            const option = el("option", reference.brand + " " + reference.model + " · " + reference.capacity);
+            option.value = reference.id; select.append(option);
+          }
+          select.value = this._catalogId; select.disabled = this._busy;
+          select.addEventListener("change", () => { this._catalogId = select.value; this._catalogComparison = undefined; this._render(); });
+          label.append(select); body.append(label);
+          const chosen = this._catalog.find((item) => item.id === this._catalogId);
+          if (chosen) {
+            const source = el("a", "EPREL " + chosen.id + " · " + chosen.checked);
+            source.href = chosen.source; source.target = "_blank"; source.rel = "noopener noreferrer";
+            body.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " kWh/cycle") + " · " + chosen.basis + " · " + chosen.energy_class), source);
+            if (chosen.basis !== "annual_kwh") {
+              const cycleLabel = el("label", t.catalogCycles);
+              const cycles = el("input"); cycles.type = "number"; cycles.min = "1"; cycles.step = "1";
+              cycles.value = this._catalogCycles; cycles.disabled = this._busy;
+              cycles.addEventListener("input", () => { this._catalogCycles = cycles.value; this._catalogComparison = undefined; });
+              cycleLabel.append(cycles); body.append(cycleLabel);
+            }
+            const compare = el("button", t.catalogCompare); compare.disabled = this._busy || !this._result;
+            compare.addEventListener("click", () => void this._referenceCatalog(true)); body.append(compare);
+          }
+        }
+        if (this._catalogError) body.append(el("p", t.error));
+        if (this._catalogComparison) {
+          const comparison = this._catalogComparison;
+          body.append(el("p", t.catalogExpected + ": " + format(comparison.expected_week_kwh, "kWh")));
+          body.append(el("p", t.catalogDifference + ": " + format(comparison.difference_kwh, "kWh") + " (" + format(comparison.difference_percent, "%") + ")"));
+          const apply = el("button", t.catalogApply); apply.disabled = this._busy;
+          apply.addEventListener("click", () => {
+            this._reference = String(comparison.expected_week_kwh);
+            this._quantity = ""; this._quantityUnit = "";
+            this._profileSource = "EPREL " + comparison.reference.id + " · " + comparison.reference.model + " · " + comparison.reference.source;
+            void this._load();
+          }); body.append(apply);
+        }
+      }
       if (this._profileMessage) {
         const status = el("p", t[this._profileMessage]); status.setAttribute("role", "status"); body.append(status);
       }

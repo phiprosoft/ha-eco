@@ -315,6 +315,22 @@ a day; partial future days remain unavailable. Extrapolation is flagged.
 The alternative estimate does not replace the ordinary forecast, use weather
 for cooling, or provide calibrated confidence intervals.
 
+### Source-checked energy-label references
+
+Individual device energy analysis offers a small offline EPREL starter
+catalogue of five exact models (washing machines, dishwashers and a fridge).
+Each record includes the original supplier-declared value, model, capacity,
+test basis, class, source document and verification date. The backend decision
+modes `reference_catalog` (optional search `query`) and `compare_reference`
+(exact `id`, optional `observed` complete-week kWh and confirmed `cycles`
+for cycle-based labels) expose the catalogue and comparable weekly estimates.
+The fridge annual label is scaled by 7/365. Cycle-based comparisons require
+the actual number of comparable eco cycles, not estimated operating periods.
+Select the exact model explicitly; names and device classes are not proof
+of model identity. The comparison can populate the existing weekly reference
+and source fields, then be saved as a local profile. No automatic market-wide
+ranking, independent lab verification, or live EPREL synchronization.
+
 ### Battery energy accounting
 
 Select the battery area and **Analyze battery** to compare charge and

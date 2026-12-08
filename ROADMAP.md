@@ -20,8 +20,13 @@ separate authorization.
   selection, and hourly operating periods are not appliance cycles. Planning
   currently supports hourly inputs, constant-power loads and simulations.
 - A live Home Assistant review confirmed that the installed analytics and
-  planning views load after reconnect at the current desktop width. The PR
-  branch, phone/tablet widths and Raspberry Pi performance remain unverified.
+  planning views load after reconnect. The published build was inspected in
+  its light theme at 1280×900, 768×900 and 390×844; none showed horizontal
+  overflow. The phone view uses two columns for controls and summary metrics,
+  and its chart fits the card. Missing recent statistics appeared as unavailable
+  with an explanatory note, rather than as zero. This validates the installed
+  build only; the PR branch, dark theme, accessibility and Raspberry Pi
+  performance remain unverified.
 
 ## Priorities
 
@@ -57,6 +62,26 @@ separate authorization.
    reliability and performance. Do not equate passing CI with field evidence.
 
 ## Current work
+
+- Synthetic analytics measurements on Windows / Python 3.14.10 (Ryzen 7
+  4700U) processed 28-day histories for 10, 50, 100, 250 and 500 devices in
+  0.015, 0.072, 0.144, 0.361 and 0.720 seconds respectively. For 10 devices,
+  building and processing 1-, 5- and 10-year maps took 0.033, 0.135 and 0.260
+  seconds; each device still analyzes only its latest 672 hourly slots. Peak
+  traced Python allocation was about 21.5 MB for one 10-year map processed
+  sequentially. These are three-repeat local synthetic measurements of map
+  creation and calculation; they do not measure Home Assistant recorder I/O,
+  concurrent updates, total process memory or Raspberry Pi performance, and no
+  prior-revision comparison has been made.
+
+- On 2026-12-08, the live installed analytics view was manually reviewed at
+  desktop (1280×900), tablet (768×900) and phone (390×844) viewport sizes in
+  the light theme. The document stayed within the viewport at all three sizes;
+  the phone summary reflowed to two columns and the chart stayed inside its
+  card. Missing recent statistics were clearly shown as unavailable with a
+  data-quality explanation. This is field evidence for the deployed build,
+  not for the uninstalled PR branch; the dark theme and keyboard/screen-reader
+  behavior still need review.
 
 - The analytics card now exposes the three candidate models' week-three
   validation MAEs in a collapsed details table, along with the validation-day

@@ -58,6 +58,13 @@ separate authorization.
 
 ## Current work
 
+- The analytics card now exposes the three candidate models' week-three
+  validation MAEs in a collapsed details table, along with the validation-day
+  count. This makes the selection evidence inspectable while retaining the
+  separate week-four test metrics. English and German strings and a card render
+  test were added. Local HA rendering of this PR code remains pending because
+  the installed instance still runs the published build; Linux CI is pending.
+
 - Optional analytics forecast sensors now share an hourly cache per config
   entry. Their enabled figures are resolved together, overlapping recorder
   statistic IDs are read in one batch, and activating or removing an entity

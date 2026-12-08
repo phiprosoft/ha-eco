@@ -33,6 +33,7 @@ const EN = {
   adaptiveTitle: "Adaptive forecast", adaptiveModel: "Selected model", adaptiveTotal: "Alternative next 7 days",
   adaptiveDays: "Independent test days", adaptiveError: "Adaptive MAE/day", baselineError: "Baseline MAE/day",
   adaptiveRmse: "Adaptive RMSE/day", baselineRmse: "Baseline RMSE/day", adaptiveBias: "Adaptive bias/day", baselineBias: "Baseline bias/day",
+  selectionDays: "Week 3 validation days", selectionScores: "Model validation scores", selectionModel: "Candidate model", selectionMae: "MAE per day",
   mean: "Weekday average", recent_weighted: "Recent-weighted average", last_week: "Last week",
   adaptiveNote: "Selection uses week 3, evaluation uses week 4. The standard forecast remains unchanged. Errors are compared on the same available days. Bias is forecast minus observed: positive means overestimation.",
   date: "Date (UTC)", actual: "Observed", predicted: "Forecast", range: "Observed range",
@@ -106,6 +107,7 @@ const DE = {
   adaptiveTitle: "Adaptive Prognose", adaptiveModel: "Gewähltes Modell", adaptiveTotal: "Alternative nächste 7 Tage",
   adaptiveDays: "Unabhängige Testtage", adaptiveError: "Adaptiver MAE/Tag", baselineError: "Basis-MAE/Tag",
   adaptiveRmse: "Adaptiver RMSE/Tag", baselineRmse: "Basis-RMSE/Tag", adaptiveBias: "Adaptiver Bias/Tag", baselineBias: "Basis-Bias/Tag",
+  selectionDays: "Validierungstage Woche 3", selectionScores: "Modellvergleich in Woche 3", selectionModel: "Vergleichsmodell", selectionMae: "MAE pro Tag",
   mean: "Wochentagsmittel", recent_weighted: "Gewichtetes Mittel", last_week: "Letzte Woche",
   adaptiveNote: "Die Auswahl nutzt Woche 3, der Test Woche 4. Die Standardprognose bleibt unverändert. Fehler werden an denselben verfügbaren Tagen verglichen. Bias ist Prognose minus Messwert: positiv bedeutet Überschätzung.",
   date: "Datum (UTC)", actual: "Ist", predicted: "Prognose", range: "Beobachtete Spanne",
@@ -1021,6 +1023,7 @@ function register() {
           };
           item(t.adaptiveModel, t[adaptive.model] || adaptive.model);
           item(t.adaptiveTotal, format(adaptive.total, unit));
+          item(t.selectionDays, format(adaptive.selection_days, "/ 7"));
           item(t.adaptiveDays, format(adaptive.test_days, "/ 7"));
           item(t.adaptiveError, format(adaptive.test_mae, unit));
           item(t.baselineError, format(adaptive.baseline_test_mae, unit));
@@ -1029,6 +1032,29 @@ function register() {
           item(t.adaptiveBias, format(adaptive.test_bias, unit));
           item(t.baselineBias, format(adaptive.baseline_test_bias, unit));
           diagnostic.append(summary, el("p", t.adaptiveNote));
+          const selectionModels = ["mean", "recent_weighted", "last_week"]
+            .filter((model) => Number.isFinite(adaptive.selection_mae?.[model]));
+          if (selectionModels.length) {
+            const scores = detailsSection(t.selectionScores);
+            const table = el("table");
+            const head = el("thead");
+            const headings = el("tr");
+            headings.append(el("th", t.selectionModel), el("th", t.selectionMae));
+            head.append(headings);
+            table.append(head);
+            const rows = el("tbody");
+            for (const model of selectionModels) {
+              const row = el("tr");
+              row.append(
+                el("td", t[model]),
+                el("td", format(adaptive.selection_mae[model], unit)),
+              );
+              rows.append(row);
+            }
+            table.append(rows);
+            scores.append(table);
+            diagnostic.append(scores);
+          }
         }
 
       }

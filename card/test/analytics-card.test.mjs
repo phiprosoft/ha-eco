@@ -202,6 +202,69 @@ test("editing analysis inputs removes stale results and disables export", async 
   }
 });
 
+test("adaptive forecast shows its independent week-three model comparison", async () => {
+  class Element {
+    constructor(tag) { this.tag = tag; this.childNodes = []; this.style = {}; }
+    append(...nodes) { for (const node of nodes) { node.parent = this; this.childNodes.push(node); } }
+    replaceChildren(...nodes) { this.childNodes = []; this.append(...nodes); }
+    setAttribute() {}
+    addEventListener() {}
+  }
+  const definitions = new Map();
+  const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
+  globalThis.HTMLElement = class { attachShadow() { this.shadowRoot = new Element("shadow"); } };
+  globalThis.customElements = registry;
+  globalThis.window = { customElements: registry, setInterval: () => 1 };
+  globalThis.document = {
+    documentElement: { lang: "en" },
+    createElement: (tag) => new Element(tag),
+    createElementNS: (_namespace, tag) => new Element(tag),
+    createTextNode: (text) => Object.assign(new Element("text"), { textContent: text }),
+  };
+  const descendants = (node) => [node, ...node.childNodes.flatMap(descendants)];
+  try {
+    await import("../src/ha-eco-analytics.mjs?adaptive-model-comparison-test");
+    const AnalyticsCard = definitions.get("ha-eco-analytics-card");
+    const card = new AnalyticsCard();
+    card.setConfig({ area: "household", figure: "energy" });
+    card._hass = { language: "en" };
+    card._areas = [{ id: "household", name: "Household", figures: ["energy"] }];
+    card._result = {
+      area: "household", figure: "energy", currency: "EUR", daily_history: Array(28).fill(1),
+      next_week: Array(7).fill(1), history_start: "2026-01-01T00:00:00Z",
+      forecast_start: "2026-01-29T00:00:00Z", historical_low: Array(7).fill(1),
+      historical_high: Array(7).fill(2), unusual_days: [], coverage_percent: 100,
+      complete_days: 28, backtest_days: 7, mae: 1, rmse: 1, bias: 0,
+      range_test_days: 7, range_test_percent: 100, next_week_total: 7,
+      adaptive: {
+        model: "recent_weighted", selection_days: 6,
+        selection_mae: { mean: 2, recent_weighted: 1.5, last_week: 1.6 },
+        daily: Array(7).fill(1), total: 7, test_days: 7, test_mae: 1.5,
+        test_rmse: 1.8, test_bias: 0.5, baseline_test_mae: 2,
+        baseline_test_rmse: 2.2, baseline_test_bias: 1,
+      },
+    };
+
+    card._render();
+    let nodes = descendants(card.shadowRoot);
+    const selection = nodes.find((node) => node.tag === "details" && node.childNodes[0]?.textContent === "Model validation scores");
+    assert.ok(selection);
+    assert.deepEqual(selection.childNodes[1].childNodes[1].childNodes.map((row) => row.childNodes.map((cell) => cell.textContent)), [
+      ["Weekday average", "2 kWh"],
+      ["Recent-weighted average", "1.5 kWh"],
+      ["Last week", "1.6 kWh"],
+    ]);
+    assert.ok(nodes.some((node) => node.textContent === "Week 3 validation days"));
+
+    card._hass.language = "de";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent === "Modellvergleich in Woche 3"));
+  } finally {
+    delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
+  }
+});
+
 test("metric units match the backend", () => {
   assert.equal(metricUnit("energy", "EUR"), "kWh");
   assert.equal(metricUnit("cost", "EUR"), "EUR");

@@ -54,7 +54,9 @@ def test_missing_validation_uses_baseline_without_fabricated_zeroes() -> None:
 
 
 def test_common_comparison_days_exclude_missing_week() -> None:
-    result = adaptive_forecast([10.0] * 7 + [20.0] * 7 + [30.0] * 7 + [None] + [40.0] * 6)
+    result = adaptive_forecast(
+        [10.0] * 7 + [20.0] * 7 + [30.0] * 7 + [None] + [40.0] * 6
+    )
     assert result["model"] == "last_week"
     assert result["test_days"] == 6
     assert result["daily"][0] is None

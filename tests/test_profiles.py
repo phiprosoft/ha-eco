@@ -50,7 +50,7 @@ def test_validate_profile() -> None:
 def test_invalid_profile(
     values: dict[str, object], additive: bool, allows_budget: bool
 ) -> None:
-    with pytest.raises(ValueError, match="reference|Reference|quantity|budget|float"):
+    with pytest.raises(ValueError, match=r"reference|Reference|quantity|budget|float"):
         validate_profile(values, additive=additive, allows_budget=allows_budget)
 
 

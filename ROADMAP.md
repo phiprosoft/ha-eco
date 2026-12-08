@@ -28,10 +28,9 @@ separate authorization.
 1. **Correctness and data quality:** audit missing inputs, timestamps, unit
    conversions, negative prices, meter resets, double counting and historical
    recalculation. Preserve existing statistic semantics and configuration.
-   Add regression tests before changing calculations. The current schedule
-   API assumes zero PV surplus when the entire optional series is omitted.
-   The interface now explains this assumption, but a deliberate grid-only
-   choice is still needed without silently changing existing API semantics.
+   Add regression tests before changing calculations. The planning card now
+   requires a deliberate grid-only choice when the hourly PV series is absent;
+   old API requests retain their zero-surplus behavior for compatibility.
 2. **v0.38 analytics:** validate the existing dashboard on real Home Assistant
    at phone, tablet and desktop widths in both themes; improve accessibility,
    translations and device views. Expand traceable, comparable reference
@@ -58,6 +57,15 @@ separate authorization.
    reliability and performance. Do not equate passing CI with field evidence.
 
 ## Current work
+
+- The hourly schedule card now sends an explicit `grid_only` choice and asks
+  users to provide PV surplus or select the no-surplus assumption. The backend
+  rejects an explicit false choice without a PV series and conflicting
+  grid-only plus PV input, while requests predating the field keep their
+  existing behavior. Regression tests cover the choice and compatibility.
+  Local targeted card checks and Ruff pass; the Python test file cannot be run
+  under the normal Home Assistant pytest fixture setup on this Windows host,
+  and GitHub Linux quality validation remains required.
 
 - In progress: preserve an explicitly missing single-hour PV forecast when
   transferring planning inputs, so it cannot become assumed zero surplus.

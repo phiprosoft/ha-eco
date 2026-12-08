@@ -424,9 +424,11 @@ a JSON-encoded `payload` string. Supported scenarios:
   `reference_start` (hour offset). The result identifies the best contiguous
   constant-power window, its cost and the difference to the reference.
   Missing hours are excluded, negative prices are allowed, and PV consumption
-  includes the opportunity cost of forgone feed-in. Omitting the entire
-  surplus list assumes zero surplus for every hour (a grid-only scenario);
-  provide a list with missing slots to represent unknown PV forecasts.
+  includes the opportunity cost of forgone feed-in. New clients should supply
+  a `surplus` list (use null for unknown hours) or explicitly set
+  `grid_only: true`. If `grid_only` is supplied as false without a surplus
+  list, the request is rejected. Requests that omit both fields retain the
+  previous zero-surplus behavior for compatibility.
 - `schedule_intervals`: a separate API mode for 15- or 60-minute prices.
   Supply `slot_minutes`, `duration_slots`, `energy`, and `prices`; optional
   `reference_start_slot` and `feed_in` work as above. Supply per-interval

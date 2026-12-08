@@ -35,10 +35,16 @@ test("planning sends an unknown single-hour surplus to the backend", async () =>
     };
     await card._loadForecast();
     await card._calculate();
+    assert.equal(submitted.grid_only, false);
     assert.deepEqual(submitted.surplus, [null]);
     card.setConfig({ prices: [0.2], surplus: [null] });
     await card._calculate();
+    assert.equal(submitted.grid_only, false);
     assert.deepEqual(submitted.surplus, [null]);
+    card.setConfig({ prices: [0.2], surplus: "", grid_only: true });
+    await card._calculate();
+    assert.equal(submitted.grid_only, true);
+    assert.equal(submitted.surplus, undefined);
     card.setConfig({ mode: "schedule_intervals", interval_prices: [0.4, null, -0.1], interval_surplus: [0, null, 0.5], interval_duration: 2, interval_earliest: 1, interval_latest: 3 });
     await card._calculate();
     assert.deepEqual(submitted.prices, [0.4, null, -0.1]);

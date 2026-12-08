@@ -139,6 +139,14 @@ def schedule(data: Mapping[str, object]) -> Schedule:
     Raises:
         InputError: The inputs are missing, malformed or outside the bounds.
     """
+    has_surplus = "surplus" in data
+    grid_only = data.get("grid_only")
+    if "grid_only" in data and not isinstance(grid_only, bool):
+        raise InputError("Grid-only choice must be a boolean")
+    if grid_only is True and has_surplus:
+        raise InputError("Choose PV surplus or grid-only, not both")
+    if grid_only is False and not has_surplus:
+        raise InputError("Supply PV surplus or explicitly select grid-only")
     return _schedule(data, max_slots=MAX_HOURS)
 
 

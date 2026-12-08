@@ -43,6 +43,23 @@ def test_schedule_negative_price_and_gaps() -> None:
     assert schedule({"prices": [None], "duration": 1, "energy": 1})["best"] is None
 
 
+def test_hourly_schedule_grid_only_choice_preserves_legacy_api_behavior() -> None:
+    data = {"prices": [0.2], "duration": 1, "energy": 1}
+    # Requests predating the choice keep their established zero-surplus behavior.
+    legacy = schedule(data)["best"]
+    grid_only = schedule({**data, "grid_only": True})["best"]
+    assert legacy is not None
+    assert grid_only is not None
+    assert legacy["cost"] == 0.2
+    assert grid_only["cost"] == 0.2
+    with pytest.raises(InputError, match="explicitly select grid-only"):
+        schedule({**data, "grid_only": False})
+    with pytest.raises(InputError, match="boolean"):
+        schedule({**data, "grid_only": "true"})
+    with pytest.raises(InputError, match="not both"):
+        schedule({**data, "surplus": [0], "grid_only": True})
+
+
 def test_quarter_hour_schedule_accounts_for_energy_and_missing_slots() -> None:
     result = schedule_intervals(
         {

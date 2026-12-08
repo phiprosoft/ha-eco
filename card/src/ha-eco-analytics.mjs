@@ -73,7 +73,7 @@ const EN = {
   nominal: "Nominal balance", discounted: "Discounted balance", payback: "Payback (years)",
   irr: "Internal rate of return", irrNote: "Scenario IRR is shown only for one cash-flow sign change and a solution from −99.9% to 1000%. Otherwise it is unavailable.",
   discountedPayback: "Discounted payback (years)", dynamic: "Dynamic tariff", fixed: "Fixed tariff",
-  carbon: "Operational CO₂", planNote: "Supply consecutive hourly values separated by commas or newlines (decimal point). Blank slots are unknown. An entirely empty PV surplus list assumes no PV surplus. All scenarios are read-only; no devices are controlled.",
+  carbon: "Operational CO₂", planNote: "Supply consecutive hourly values separated by commas or newlines (decimal point). Blank slots are unknown. Supply PV surplus or explicitly select no PV surplus. Older API requests without a grid-only choice retain their previous zero-surplus behavior. All scenarios are read-only; no devices are controlled.",
   invalid: "Check the entered values and time range.",
 };
 const DE = {
@@ -145,7 +145,7 @@ const DE = {
   nominal: "Nominale Bilanz", discounted: "Abgezinste Bilanz", payback: "Amortisation (Jahre)",
   irr: "Interner Zinsfuß", irrNote: "Der Zinsfuß des Szenarios wird nur bei einem Vorzeichenwechsel und einer Lösung von −99,9 % bis 1000 % angezeigt. Andernfalls ist er nicht verfügbar.",
   discountedPayback: "Abgezinste Amortisation (Jahre)", dynamic: "Dynamischer Tarif", fixed: "Festtarif",
-  carbon: "Betriebsbedingtes CO₂", planNote: "Aufeinanderfolgende Stundenwerte mit Komma oder Zeilenumbruch trennen (Dezimalpunkt). Leere Werte sind unbekannt. Eine vollständig leere PV-Überschussliste nimmt keinen PV-Überschuss an. Alle Szenarien sind lesend; keine Geräte werden gesteuert.",
+  carbon: "Betriebsbedingtes CO₂", planNote: "Aufeinanderfolgende Stundenwerte mit Komma oder Zeilenumbruch trennen (Dezimalpunkt). Leere Werte sind unbekannt. PV-Überschuss angeben oder ausdrücklich keinen PV-Überschuss auswählen. Ältere API-Aufrufe ohne Auswahl behalten ihr bisheriges Verhalten ohne PV-Überschuss bei. Alle Szenarien sind lesend; keine Geräte werden gesteuert.",
   invalid: "Eingaben und Zeitraum prüfen.",
 };
 
@@ -1121,7 +1121,7 @@ function register() {
         v[intervalMode ? "interval_surplus" : "surplus"] = result.surplus ? serializeSeries(result.surplus) : "";
         v[intervalMode ? "interval_reference" : "reference_start"] = "0";
         if (intervalMode) { v.interval_earliest = ""; v.interval_latest = ""; }
-        if (intervalMode && result.surplus) this._gridOnly = false;
+        if (result.surplus) this._gridOnly = false;
         this._forecastInfo = (intervalMode ? result.price_slots : result.price_hours) + "/" + result.prices.length +
           (result.surplus ? " · PV " + (intervalMode ? result.surplus_slots : result.surplus_hours) + "/" + result.surplus.length : "");
       } catch {
@@ -1145,7 +1145,7 @@ function register() {
         let payload;
         if (this._mode === "schedule") {
           payload = { prices: parseSeries(v.prices), duration: num("duration"), energy: num("energy"),
-            feed_in: num("feed_in"), reference_start: num("reference_start") };
+            feed_in: num("feed_in"), reference_start: num("reference_start"), grid_only: this._gridOnly };
           if (v.surplus.trim()) payload.surplus = parseSeries(v.surplus);
           if (v.start.trim() && (!/T.*(?:Z|[+-]\d\d:\d\d)$/.test(v.start) || !Number.isFinite(Date.parse(v.start))))
             throw new Error("Invalid offset-aware time");
@@ -1218,6 +1218,10 @@ function register() {
         field("prices", "priceList", "textarea"); field("surplus", "surplusList", "textarea");
         field("start", "start", "text"); field("duration", "duration"); field("energy", "energyInput");
         field("feed_in", "feedIn"); field("reference_start", "referenceStart");
+        const label = el("label", t.gridOnly);
+        const checkbox = el("input"); checkbox.type = "checkbox"; checkbox.checked = this._gridOnly; checkbox.disabled = this._busy;
+        checkbox.addEventListener("change", () => { this._gridOnly = checkbox.checked; invalidateResult(); });
+        label.append(checkbox); fields.append(label);
       } else if (this._mode === "schedule_intervals") {
         target = sourceFields;
         field("price_entity", "priceEntity", "text"); field("price_attribute", "priceAttribute", "text");

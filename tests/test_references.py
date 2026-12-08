@@ -14,14 +14,33 @@ from custom_components.electricity_lens.references import (
 
 def test_catalogue() -> None:
     entries = reference_catalog({})["references"]
-    assert len(entries) == 19
-    assert len({entry["id"] for entry in entries}) == 19
+    assert len(entries) == 25
+    assert len({entry["id"] for entry in entries}) == 25
     assert sum(entry["category"] == "tumble_dryer" for entry in entries) == 7
     assert all(
         entry["source"].startswith("https://eprel.ec.europa.eu/") for entry in entries
     )
     assert len(reference_catalog({"query": " MIELE "})["references"]) == 2
     assert reference_catalog({"query": "614075"})["references"][0]["value"] == 0.470
+    electrolux = reference_catalog({"query": "2176163"})["references"][0]
+    assert electrolux["model"] == "EW2F428BP 914912593"
+    assert electrolux["value"] == 0.471
+    assert electrolux["basis"] == "eco_40_60_cycle"
+    hotpoint = reference_catalog({"query": "2371469"})["references"][0]
+    assert hotpoint["value"] == 0.442
+    assert hotpoint["energy_class"] == "A"
+    bosch = reference_catalog({"query": "2015235"})["references"][0]
+    assert bosch["model"] == "SMS2ITW09E"
+    assert bosch["value"] == 0.937
+    siemens = reference_catalog({"query": "2015243"})["references"][0]
+    assert siemens["capacity"] == "10 kg"
+    assert siemens["value"] == 0.511
+    electrolux_dw = reference_catalog({"query": "2184043"})["references"][0]
+    assert electrolux_dw["energy_class"] == "A"
+    assert electrolux_dw["value"] == 0.488
+    powerpoint = reference_catalog({"query": "1718615"})["references"][0]
+    assert powerpoint["capacity"] == "231 L"
+    assert powerpoint["value"] == 220
     assert (
         reference_catalog({"query": "P35149SKW-A"})["references"][0]["value"] == 0.494
     )
@@ -48,6 +67,9 @@ def test_annual_reference_and_unavailable_observation() -> None:
 
 
 def test_added_cycle_declarations() -> None:
+    assert compare_reference({"id": "2176163", "cycles": 2})[
+        "expected_week_kwh"
+    ] == pytest.approx(0.942)
     assert compare_reference({"id": "2040766", "cycles": 2})[
         "expected_week_kwh"
     ] == pytest.approx(0.988)

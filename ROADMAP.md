@@ -58,12 +58,13 @@ separate authorization.
 
 ## Current work
 
-- At head `045c9fc`, draft PR #29 passed Linux `quality-check` (337 Python
+- At head `4f68656`, draft PR #29 has passed Linux `quality-check` (337 Python
   tests, 99% integration line coverage and 79 card tests), `hassfest` and HACS
   on 2026-12-08. The PR remains unmerged. The local Windows pytest gate stops
-  during Home Assistant startup at its Unix-only `fcntl` import. No Home
-  Assistant window or local listener on port 8123 is available for the runtime
-  visual review.
+  during Home Assistant startup at its Unix-only `fcntl` import. A live HA
+  instance became available on 2026-12-08: its deployed analytics and planning
+  views were inspected at the current browser width. This validates the
+  installed build only; the PR branch and phone/tablet widths remain unreviewed.
 
 - The hourly schedule card now sends an explicit `grid_only` choice and asks
   users to provide PV surplus or select the no-surplus assumption. The backend
@@ -90,8 +91,8 @@ separate authorization.
   and maximum of up to three earlier matching weekdays; the flag is unknown if
   no day can be compared. This gives automations a descriptive trigger for
   unusual use, not a calibrated alert probability. The new sensor test is
-  covered by the passing Linux quality gate. Home Assistant runtime review
-  remains unavailable here.
+  covered by the passing Linux quality gate. The live HA review of the deployed
+  build does not verify the uninstalled PR branch or its sensor attributes.
 - The standalone analytics card was manually rendered with synthetic WebSocket
   responses in a local browser mock on 2026-12-08. The 703px-wide view showed
   the controls, four summary metrics and history/forecast chart without visible
@@ -99,7 +100,8 @@ separate authorization.
   inspected. This checks the card's own rendering, not Home Assistant's actual
   card host, theme variables, icons, device widths or runtime WebSocket path.
   The local browser has no viewport override capability, so phone/tablet/desktop
-  screenshot coverage and a live Home Assistant review remain open.
+  screenshot coverage at phone/tablet/desktop widths remains open; the live
+  Home Assistant review checked the deployed build only, not the PR branch.
 - An isolated Windows run of 87 existing pure-module tests passed for
   planning, forecast inputs, adaptive and baseline analytics, battery
   accounting, operating periods, references and weather modeling. It disabled
@@ -170,10 +172,10 @@ separate authorization.
   interaction test covers reference and weather inputs; HA visual checks remain.
 - Editing the confirmed cycle count removes the previous energy-label
   comparison and its apply action until the comparison is calculated again.
-- The dated EPREL snapshot now contains nineteen manually selectable models
-  across washers, dishwashers, tumble dryers and refrigerators. Fourteen
+- The dated EPREL snapshot now contains twenty-five manually selectable models
+  across washers, dishwashers, tumble dryers and refrigerators. Twenty
   entries have been added to the original five-model starter catalogue. The
-  latest nine were checked against official EPREL product sheets; washer
+  latest fifteen were checked against official EPREL product sheets; washer
   values combine full/partial loads and dryer values are weighted per drying
   cycle. Broader device coverage and ongoing catalogue maintenance remain open.
 - The `match_reference` decision mode returns a candidate only for a unique

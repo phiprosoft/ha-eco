@@ -426,7 +426,9 @@ class AnalyticsSensor(SensorEntity):
         self._area_id = area_id
         self._figure = figure
         self._attr_unique_id = f"{entry_id}_analytics_{area_id}_{figure}"
-        key = _ENERGY_TRANSLATIONS.get(area_id, figure) if figure == "energy" else figure
+        key = (
+            _ENERGY_TRANSLATIONS.get(area_id, figure) if figure == "energy" else figure
+        )
         self.entity_description = SensorEntityDescription(
             key=f"analytics_{figure}",
             translation_key=f"analytics_{key}",

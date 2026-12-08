@@ -11,6 +11,7 @@ from homeassistant.components.recorder import get_instance  # pyright: ignore[re
 from homeassistant.components.recorder.statistics import (
     get_metadata,
 )
+from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -1703,6 +1704,37 @@ async def test_analytics_sensor_reports_out_of_range_dates(
     assert attributes["out_of_range_dates"] is None
     assert attributes["out_of_range_days"] is None
     assert attributes["has_out_of_range_days"] is None
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics_sensor_cache_tracks_enabled_entities(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    await setup_entry(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    forecast = AnalyticsSensor(
+        coordinator,
+        config_entry.entry_id,
+        area_id="household",
+        area_name="Household",
+        figure="energy",
+    )
+    cache = _analytics_cache(coordinator)
+    cache.updated_at = datetime.now().astimezone()
+
+    with (
+        patch.object(SensorEntity, "async_added_to_hass", new=AsyncMock()),
+        patch.object(SensorEntity, "async_will_remove_from_hass", new=AsyncMock()),
+    ):
+        await forecast.async_added_to_hass()
+        assert cache.entities[("household", "energy")] is forecast
+        assert cache.updated_at is None
+
+        cache.updated_at = datetime.now().astimezone()
+        await forecast.async_will_remove_from_hass()
+
+    assert ("household", "energy") not in cache.entities
+    assert cache.updated_at is None
 
 
 @pytest.mark.usefixtures("energy")

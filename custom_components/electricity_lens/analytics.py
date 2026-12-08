@@ -140,8 +140,7 @@ def _interval_radius(errors: Sequence[float]) -> float | None:
     if len(errors) < MIN_INTERVAL_SAMPLES:
         return None
     rank = math.ceil((len(errors) + 1) * INTERVAL_LEVEL_PERCENT / 100)
-    if rank > len(errors):
-        return None
+    # The 14-sample minimum guarantees the finite-sample 90% rank is present.
     return sorted(errors)[rank - 1]
 
 

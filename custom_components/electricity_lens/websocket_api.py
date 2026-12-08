@@ -45,6 +45,7 @@ from .coordinator import (
     ElectricityLensCoordinator,
 )
 from .planning import InputError, economics, emissions, schedule, tariffs
+from .profiles import validate_profile
 from .sources import (
     EnergyInterfaceError,
     EnergySetup,
@@ -63,6 +64,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_figures)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_analytics)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_decision)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_profile)  # pyright: ignore[reportUnknownMemberType]
 
 
 @websocket_api.websocket_command({probatio.Required("type"): f"{DOMAIN}/figures"})  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
@@ -553,3 +555,77 @@ async def ws_decision(
     connection.send_result(
         msg["id"], {"result": result, "currency": hass.config.currency}
     )
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/profile",
+        probatio.Required("area"): str,
+        probatio.Required("figure"): str,
+        probatio.Required("action"): str,
+        probatio.Optional("payload"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_profile(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Read or manage a saved benchmark profile; only administrators may edit."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
+        return
+    coordinator: ElectricityLensCoordinator = entries[0].runtime_data
+    action: str = msg["action"]
+    area: str = msg["area"]
+    figure: str = msg["figure"]
+    if (
+        action not in {"get", "save", "delete"}
+        or not area
+        or not figure
+        or ":" in area
+        or ":" in figure
+        or len(area) > 300
+        or len(figure) > 100
+    ):
+        connection.send_error(msg["id"], "invalid_input", "Invalid profile request")
+        return
+    key = f"{area}:{figure}"
+    if action == "get":
+        connection.send_result(msg["id"], await coordinator.profiles.async_get(key))
+        return
+    if not connection.user.is_admin:
+        connection.send_error(msg["id"], "unauthorized", "Administrator required")
+        return
+    if action == "delete":
+        await coordinator.profiles.async_delete(key)
+        connection.send_result(msg["id"], None)
+        return
+    try:
+        figures = await async_figures(hass, coordinator)
+    except EnergyInterfaceError as err:
+        connection.send_error(msg["id"], "energy_interface", str(err))
+        return
+    selection = analytics_selection(coordinator, figures, area, figure)
+    if selection is None:
+        connection.send_error(msg["id"], "unknown_figure", "Unsupported area or figure")
+        return
+    try:
+        payload: str = msg.get("payload", "")
+        if len(payload) > 4096:
+            raise ValueError("Profile is too large")
+        raw = json.loads(payload)
+        if not isinstance(raw, dict):
+            raise ValueError("Expected a JSON object")
+        profile = validate_profile(
+            cast(dict[str, object], raw),
+            additive=not selection[1],
+            allows_budget=figure in {"cost", "import_cost"},
+        )
+        await coordinator.profiles.async_put(key, profile)
+    except (ValueError, RecursionError) as err:
+        connection.send_error(msg["id"], "invalid_input", str(err))
+        return
+    connection.send_result(msg["id"], profile)

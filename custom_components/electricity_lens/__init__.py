@@ -48,6 +48,7 @@ from .coordinator import (
     async_remove_issues,
     coordinator_store,
 )
+from .profiles import profile_store
 from .sources import (
     EnergyInterfaceError,
     async_get_energy_setup,
@@ -220,3 +221,4 @@ async def async_remove_entry(
     async_remove_issues(hass)
     async_remove_statistics(hass, await async_statistic_ids(hass))
     await coordinator_store(hass, entry).async_remove()
+    await profile_store(hass, entry.entry_id).async_remove()

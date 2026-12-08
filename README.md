@@ -235,8 +235,13 @@ For an additive figure, an optional `quantity` divides the observed weekly
 total by a user-supplied reference quantity (for example installed kWp, number
 of cycles, people or square metres). Set `quantity_unit` for the label; this
 is not automatic cycle detection. An optional `budget` compares the 30-day
-cost scenario to a nonnegative amount. In-card entries are temporary;
-the YAML values persist.
+cost scenario to a nonnegative amount. In-card entries can be saved using **Save profile** (administrator only).
+One profile per area and figure is stored locally in the integration entry,
+with optional reference, quantity, quantity unit, budget and a source note.
+**Load profile** applies the stored values; **Delete profile** removes them.
+Source notes are user-provided and not verified manufacturer datasets.
+Profiles survive restarts, are shared across dashboard users, and are removed
+with the integration. YAML defaults remain supported.
 The analytics dashboard is separate from the existing HA Eco dashboard.
 
 Each available analysis figure also registers an optional seven-day forecast

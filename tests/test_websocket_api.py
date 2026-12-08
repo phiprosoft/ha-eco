@@ -507,3 +507,59 @@ async def test_analytics_budget_and_quantity(
     assert result["reference_difference"] == 2
     assert result["budget_difference"] == 220
     assert result["budget_exceeded"] is True
+
+
+@pytest.mark.usefixtures("energy")
+async def test_profile_commands(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    entry = make_entry(("pv", PV_DATA))
+    await setup_entry(hass, entry)
+    client = await hass_ws_client(hass)
+
+    async def command(action: str, **fields: str) -> Any:
+        await client.send_json_auto_id(
+            {
+                "type": "electricity_lens/profile",
+                "area": "household",
+                "figure": "cost",
+                "action": action,
+                **fields,
+            }
+        )
+        return await client.receive_json()
+
+    assert (await command("get"))["result"] is None
+    response = await command(
+        "save",
+        payload='{"reference":25,"quantity":2,"budget":300,"source":"Energy label"}',
+    )
+    assert response["success"]
+    assert response["result"]["source"] == "Energy label"
+    assert (await command("get"))["result"] == response["result"]
+    assert (await command("save", payload='{"quantity":0}'))["error"]["code"] == (
+        "invalid_input"
+    )
+    assert (await command("save", payload="[]"))["error"]["code"] == "invalid_input"
+    assert (await command("save", figure="bad"))["error"]["code"] == "unknown_figure"
+    assert (await command("bad"))["error"]["code"] == "invalid_input"
+    assert (await command("delete"))["success"]
+    assert (await command("get"))["result"] is None
+
+
+async def test_profile_not_loaded(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "electricity_lens", {})
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/profile",
+            "area": "household",
+            "figure": "energy",
+            "action": "get",
+        }
+    )
+    assert (await client.receive_json())["error"]["code"] == "not_loaded"

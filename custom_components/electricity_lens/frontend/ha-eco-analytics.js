@@ -13,6 +13,9 @@ const EN = {
   complete: "Complete days", accuracy: "Backtest days", mae: "MAE per day",
   rmse: "RMSE per day", bias: "Bias per day", unusual: "Days outside earlier range",
   scenario30: "30-day rate scenario", scenario365: "365-day rate scenario",
+  profileLoad: "Load profile", profileSave: "Save profile", profileDelete: "Delete profile",
+  profileSource: "Reference source (user supplied)", profileUnit: "Reference unit", profileMissing: "No saved profile",
+  profileSaved: "Profile saved", profileDeleted: "Profile deleted", profileError: "Profile operation failed",
   adaptiveTitle: "Adaptive forecast", adaptiveModel: "Selected model", adaptiveTotal: "Alternative next 7 days",
   adaptiveDays: "Independent test days", adaptiveError: "Adaptive MAE/day", baselineError: "Baseline MAE/day",
   mean: "Weekday average", recent_weighted: "Recent-weighted average", last_week: "Last week",
@@ -57,6 +60,9 @@ const DE = {
   complete: "Vollständige Tage", accuracy: "Testtage", mae: "MAE pro Tag",
   rmse: "RMSE pro Tag", bias: "Bias pro Tag", unusual: "Tage außerhalb der bisherigen Spanne",
   scenario30: "30-Tage-Szenario", scenario365: "365-Tage-Szenario",
+  profileLoad: "Profil laden", profileSave: "Profil speichern", profileDelete: "Profil löschen",
+  profileSource: "Referenzquelle (eigene Angabe)", profileUnit: "Bezugseinheit", profileMissing: "Kein gespeichertes Profil",
+  profileSaved: "Profil gespeichert", profileDeleted: "Profil gelöscht", profileError: "Profilaktion fehlgeschlagen",
   adaptiveTitle: "Adaptive Prognose", adaptiveModel: "Gewähltes Modell", adaptiveTotal: "Alternative nächste 7 Tage",
   adaptiveDays: "Unabhängige Testtage", adaptiveError: "Adaptiver MAE/Tag", baselineError: "Basis-MAE/Tag",
   mean: "Wochentagsmittel", recent_weighted: "Gewichtetes Mittel", last_week: "Letzte Woche",
@@ -169,6 +175,9 @@ function register() {
       this._reference = "";
       this._budget = "";
       this._quantity = "";
+      this._quantityUnit = "";
+      this._profileSource = "";
+      this._profileMessage = "";
       this._generation = 0;
       this._status = "loading";
     }
@@ -182,6 +191,9 @@ function register() {
       this._reference = config.reference == null ? "" : String(config.reference);
       this._budget = config.budget == null ? "" : String(config.budget);
       this._quantity = config.quantity == null ? "" : String(config.quantity);
+      this._quantityUnit = config.quantity_unit || "";
+      this._profileSource = config.reference_source || "";
+      this._profileMessage = "";
       this._result = undefined;
       this._areas = [];
       this._generation++;
@@ -245,6 +257,43 @@ function register() {
       }
     }
 
+    async _profile(action) {
+      if (!this._hass || this._busy) return;
+      const generation = ++this._generation;
+      this._busy = true;
+      this._profileMessage = "";
+      this._render();
+      try {
+        const request = { type: DOMAIN + "/profile", area: this._area, figure: this._figure, action };
+        if (action === "save") request.payload = JSON.stringify({
+          reference: this._reference.trim() || null,
+          quantity: this._quantity.trim() || null,
+          budget: this._budget.trim() || null,
+          quantity_unit: this._quantityUnit,
+          source: this._profileSource,
+        });
+        const profile = await this._hass.callWS(request);
+        if (generation !== this._generation) return;
+        if (action === "get") {
+          if (!profile) this._profileMessage = "profileMissing";
+          else {
+            this._reference = profile.reference == null ? "" : String(profile.reference);
+            this._quantity = profile.quantity == null ? "" : String(profile.quantity);
+            this._budget = profile.budget == null ? "" : String(profile.budget);
+            this._quantityUnit = profile.quantity_unit || "";
+            this._profileSource = profile.source || "";
+            this._busy = false;
+            await this._load();
+            return;
+          }
+        } else this._profileMessage = action === "save" ? "profileSaved" : "profileDeleted";
+      } catch {
+        if (generation === this._generation) this._profileMessage = "profileError";
+      } finally {
+        if (generation === this._generation) { this._busy = false; this._render(); }
+      }
+    }
+
     _download() {
       if (!this._result) return;
       const url = URL_GLOBAL().createObjectURL(new Blob([csvRows(this._result)], { type: "text/csv;charset=utf-8" }));
@@ -303,6 +352,9 @@ function register() {
         this._reference = "";
         this._budget = "";
         this._quantity = "";
+        this._quantityUnit = "";
+        this._profileSource = "";
+        this._profileMessage = "";
         void this._load();
       });
       const area = this._areas.find((a) => a.id === this._area);
@@ -311,6 +363,9 @@ function register() {
         this._reference = "";
         this._budget = "";
         this._quantity = "";
+        this._quantityUnit = "";
+        this._profileSource = "";
+        this._profileMessage = "";
         void this._load();
       });
       const refLabel = el("label", t.reference);
@@ -334,18 +389,41 @@ function register() {
         numeric(t.budget, this._budget, (v) => { this._budget = v; });
       if (["energy", "cost", "heat", "saving", "export", "distance", "charge", "discharge", "import_cost", "battery_saving"].includes(this._figure))
         numeric(t.quantity, this._quantity, (v) => { this._quantity = v; });
+      const textInput = (name, value, limit, setter) => {
+        const label = el("label", name);
+        const input = el("input"); input.type = "text"; input.maxLength = limit;
+        input.value = value; input.disabled = this._busy;
+        input.addEventListener("input", () => setter(input.value));
+        label.append(input); controls.append(label);
+      };
+      textInput(t.profileSource, this._profileSource, 500, (v) => { this._profileSource = v; });
+      textInput(t.profileUnit, this._quantityUnit, 40, (v) => { this._quantityUnit = v; });
       body.append(controls);
       const actions = el("div", undefined, "actions");
       const refresh = el("button", t.refresh);
       refresh.disabled = this._busy;
       refresh.addEventListener("click", () => void this._load(true));
       actions.append(refresh);
+      if (area) {
+        const profileButton = (key, action) => {
+          const button = el("button", t[key]); button.disabled = this._busy;
+          button.addEventListener("click", () => void this._profile(action));
+          actions.append(button);
+        };
+        profileButton("profileLoad", "get");
+        if (this._hass?.user?.is_admin) {
+          profileButton("profileSave", "save"); profileButton("profileDelete", "delete");
+        }
+      }
       if (this._result) {
         const download = el("button", t.export);
         download.addEventListener("click", () => this._download());
         actions.append(download);
       }
       body.append(actions);
+      if (this._profileMessage) {
+        const status = el("p", t[this._profileMessage]); status.setAttribute("role", "status"); body.append(status);
+      }
       if (this._status) {
         const status = el("div", t[this._status] || t.error, "status");
         status.setAttribute("role", "status");
@@ -364,7 +442,7 @@ function register() {
         stat(t.previous, result.previous_week);
         stat(t.future, result.next_week_total);
         stat(t.change, result.change_percent, "%");
-        if (result.quantity != null) stat(t.normalized, result.normalized_week, unit + "/" + (this._config.quantity_unit || (language(this._hass).startsWith("de") ? "Einheit" : "unit")));
+        if (result.quantity != null) stat(t.normalized, result.normalized_week, unit + "/" + (this._quantityUnit || (language(this._hass).startsWith("de") ? "Einheit" : "unit")));
         if (result.reference != null) stat(t.difference, result.reference_difference, result.quantity != null ? "" : unit);
         if (result.budget != null) stat(t.budgetDifference, result.budget_difference);
         stat(t.coverage, result.coverage_percent, "%");

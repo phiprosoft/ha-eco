@@ -199,10 +199,13 @@ separate authorization.
   28-day sequential batch took a median 0.727 s and peaked at 104,224 traced
   Python bytes for 500 devices. One-repeat long-history runs completed at 1, 5
   and 10 years for ten devices each (0.033/0.135/0.259 s; 1.43/10.76/21.51 MB
-  peak traced Python allocations). Checksums matched. These are synthetic data
-  construction and calculation figures, not recorder, startup, concurrent
-  device memory, network or dashboard performance, and not a Raspberry Pi
-  result. The full device-by-history matrix remains to be measured.
+  peak traced Python allocations). The full 15-case device-by-history matrix
+  (10, 50, 100, 250 and 500 devices across 1, 5 and 10 years) also completed
+  with three timing repeats per case. Median runtime ranged from 0.033 s to
+  14.265 s; traced Python peak ranged from 1.43 MB to 21.51 MB. Checksums
+  matched. These are synthetic data construction and calculation figures, not
+  recorder, startup, concurrent device memory, network or dashboard performance,
+  and not a Raspberry Pi result.
 - A same-host comparison against `origin/main` (`d749a09`) measured the
   synthetic 500-device, 28-day sequential batch at 0.717 s median and 104,224
   traced bytes for main, versus 0.725 s and 104,880 bytes for the working tree;

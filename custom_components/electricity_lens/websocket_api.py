@@ -603,6 +603,18 @@ async def ws_profile(
         await coordinator.profiles.async_delete(key)
         connection.send_result(msg["id"], None)
         return
+    await _async_save_profile(hass, connection, msg, coordinator, key)
+
+
+async def _async_save_profile(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+    coordinator: ElectricityLensCoordinator,
+    key: str,
+) -> None:
+    area: str = msg["area"]
+    figure: str = msg["figure"]
     try:
         figures = await async_figures(hass, coordinator)
     except EnergyInterfaceError as err:

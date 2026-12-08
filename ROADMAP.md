@@ -65,6 +65,16 @@ separate authorization.
 
 ## Current work
 
+- **Latest PR state (2026-12-09):** draft PR #29 is open and unmerged at
+  `e159201`. GitHub Actions `Validate` and `CI/CD Pipeline` both completed
+  successfully on this exact head. The Linux quality gate reports 352 Python
+  tests, 99% total integration coverage, 100% in `analytics.py`, 80 card tests,
+  Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.
+  The local Windows checks cover the isolated modules and card suite, since
+  Home Assistant's pytest plugin cannot initialize there because it imports
+  Unix-only `fcntl`. The PR branch is not installed in HA, so v0.38 is still
+  under development and is not yet a HA installation package or release.
+
 - The baseline analytics response now includes an empirical 90% error band
   when at least 14 finite weekday leave-one-out errors exist. The band uses a
   finite-sample corrected absolute-error quantile; a separate final-week
@@ -73,8 +83,8 @@ separate authorization.
   separately from observed weekday ranges. Missing or insufficient calibration
   samples leave bounds unavailable. This short holdout does not prove
   long-term calibration; temporal dependence, seasonal change and broader
-  field validation remain open. Local isolated analytics tests and all 80 card
-  tests pass; Linux integration CI remains pending.
+  field validation remain open. The current head's complete Linux integration
+  gate passed (see latest PR state above).
 
 - Synthetic analytics measurements on Windows / Python 3.14.10 (Ryzen 7
   4700U) processed the full 10/50/100/250/500-device matrix for 1/5/10-year

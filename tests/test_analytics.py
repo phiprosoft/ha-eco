@@ -52,9 +52,7 @@ def test_hourly_totals() -> None:
     assert result[:4] == [1, 0, None, None]
     assert len(result) == 672
     assert hourly_totals({}, [], 0) == [None] * 672
-    assert (
-        hourly_totals({"a": {0: 1e308}, "b": {0: 1e308}}, ["a", "b"], 0)[0] is None
-    )
+    assert hourly_totals({"a": {0: 1e308}, "b": {0: 1e308}}, ["a", "b"], 0)[0] is None
 
 
 def test_invalid_length() -> None:

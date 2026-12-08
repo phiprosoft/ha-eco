@@ -126,9 +126,10 @@ STORAGE_VERSION = 1
 # solar power per category; 5 price levels against the normal price instead of
 # thresholds, and the hours of each level; 6 the standing charge by the day
 # instead of by the month. Categories: 5 the battery's part of the PV plant's
-# saving; 6 fuel price sensor units are normalized before valuing the past.
+# saving; 6 fuel price sensor units are normalized before valuing the past;
+# 7 non-finite category sensor values are treated as unavailable.
 HOUSEHOLD_CALCULATION_VERSION = 6
-CATEGORY_CALCULATION_VERSION = 6
+CATEGORY_CALCULATION_VERSION = 7
 
 type ElectricityLensConfigEntry = ConfigEntry[ElectricityLensCoordinator]
 
@@ -197,9 +198,10 @@ def _number(hass: HomeAssistant, entity_id: str | None) -> float | None:
     if entity_id is None or (state := hass.states.get(entity_id)) is None:
         return None
     try:
-        return float(state.state)
+        value = float(state.state)
     except ValueError:
         return None
+    return value if math.isfinite(value) else None
 
 
 def value_at(
@@ -233,8 +235,10 @@ def value_with_entity(
         if isinstance(entity_id, str)
         else None
     )
-    if entity_value is not None and (
-        (minimum is None or entity_value >= minimum)
+    if (
+        entity_value is not None
+        and math.isfinite(entity_value)
+        and (minimum is None or entity_value >= minimum)
         and (maximum is None or entity_value <= maximum)
     ):
         return entity_value
@@ -897,7 +901,7 @@ class ElectricityLensCoordinator(DataUpdateCoordinator[PaybackData]):
             )
             scale = price_sensor_scale(unit, self.hass.config.currency, fuel_unit)
             raw = entity_values.get(entity, {}).get(hour)
-            if raw is not None and scale is not None:
+            if raw is not None and math.isfinite(raw) and scale is not None:
                 sensor = raw * scale
                 state.last_prices[entity] = sensor
             last = state.last_prices.get(entity)

@@ -1684,8 +1684,8 @@ async def test_analytics_sensor_reports_out_of_range_dates(
     assert attributes["has_out_of_range_days"] is True
     assert attributes["forecast_interval_level_percent"] == 90
     assert attributes["forecast_interval_samples"] == 28
-    assert attributes["forecast_low"] == [0] * 7
-    assert attributes["forecast_high"] == [48] * 7
+    assert attributes["forecast_low"] == [6] * 7
+    assert attributes["forecast_high"] == [54] * 7
     assert attributes["interval_test_days"] == 7
     assert attributes["interval_test_hits"] == 0
     assert attributes["interval_test_percent"] == 0

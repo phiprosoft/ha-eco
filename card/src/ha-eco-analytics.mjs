@@ -14,6 +14,7 @@ const EN = {
   recent: "Last 7 days", previous: "Previous 7 days", future: "Next 7 days",
   change: "Change", difference: "Difference from reference", coverage: "Data coverage",
   rangeTestDays: "Range test days", rangeTestCoverage: "Within earlier range", rangeTestNote: "The final week is checked against the earlier observed range for the same weekday. At most seven days are tested; this is not a calibrated prediction interval.",
+  forecastIntervalSamples: "Interval errors", intervalTestDays: "Interval test days", intervalTestCoverage: "Inside 90% interval", forecastInterval: "Empirical 90% interval", intervalAndRange: "90% band / past range", forecastIntervalNote: "This empirical band uses weekday leave-one-out errors (each observed day is left out in turn) and a finite-sample 90% quantile. It needs at least 14 usable errors; coverage is checked against the untouched final week. It is not a calibrated guarantee.", forecastIntervalUnavailable: "The empirical interval is unavailable because fewer than 14 usable weekday errors remain.",
   complete: "Complete days", accuracy: "Backtest days", mae: "MAE per day",
   rmse: "RMSE per day", bias: "Bias per day", unusual: "Days outside earlier range",
   scenario30: "30-day rate scenario", scenario365: "365-day rate scenario",
@@ -37,7 +38,7 @@ const EN = {
   mean: "Weekday average", recent_weighted: "Recent-weighted average", last_week: "Last week",
   adaptiveNote: "Selection uses week 3, evaluation uses week 4. The standard forecast remains unchanged. Errors are compared on the same available days. Bias is forecast minus observed: positive means overestimation.",
   date: "Date (UTC)", actual: "Observed", predicted: "Forecast", range: "Observed range",
-  note: "The forecast uses the last 28 complete UTC days. Observed ranges are not confidence intervals. Longer scenarios assume an unchanged weekly rate.",
+  note: "The forecast uses the last 28 complete UTC days. The empirical band is not a guarantee, and observed weekday ranges are descriptive only. Longer scenarios assume an unchanged weekly rate.",
   gaps: "Missing statistics are not zero. Some HA Eco statistics omit unchanged hours; incomplete data can prevent a forecast.",
   battery: "Battery", energy: "Consumption", cost: "Costs", heat: "Heat",
   saving: "Saving", export_energy: "Feed-in", import_cost: "Grid costs", distance: "Estimated distance",
@@ -88,6 +89,7 @@ const DE = {
   recent: "Letzte 7 Tage", previous: "Vorherige 7 Tage", future: "Nächste 7 Tage",
   change: "Änderung", difference: "Abweichung zur Referenz", coverage: "Datenabdeckung",
   rangeTestDays: "Testtage der Spanne", rangeTestCoverage: "Innerhalb früherer Spanne", rangeTestNote: "Die letzte Woche wird mit der zuvor beobachteten Spanne desselben Wochentags verglichen. Höchstens sieben Tage werden geprüft; dies ist kein kalibriertes Prognoseintervall.",
+  forecastIntervalSamples: "Intervallfehler", intervalTestDays: "Intervall-Testtage", intervalTestCoverage: "Im 90%-Intervall", forecastInterval: "Empirisches 90%-Intervall", intervalAndRange: "90%-Band / frühere Spanne", forecastIntervalNote: "Dieses empirische Band nutzt Wochentagsprognosen, bei denen jeweils ein Messwert ausgelassen wird, und ein endlichstichprobenkorrigiertes 90%-Quantil. Es benötigt mindestens 14 verwendbare Fehler; die Abdeckung wird an der unangetasteten letzten Woche geprüft. Es ist keine kalibrierte Garantie.", forecastIntervalUnavailable: "Das empirische Intervall ist nicht verfügbar, weil weniger als 14 verwendbare Wochentagsfehler vorliegen.",
   complete: "Vollständige Tage", accuracy: "Testtage", mae: "MAE pro Tag",
   rmse: "RMSE pro Tag", bias: "Bias pro Tag", unusual: "Tage außerhalb der bisherigen Spanne",
   scenario30: "30-Tage-Szenario", scenario365: "365-Tage-Szenario",
@@ -111,7 +113,7 @@ const DE = {
   mean: "Wochentagsmittel", recent_weighted: "Gewichtetes Mittel", last_week: "Letzte Woche",
   adaptiveNote: "Die Auswahl nutzt Woche 3, der Test Woche 4. Die Standardprognose bleibt unverändert. Fehler werden an denselben verfügbaren Tagen verglichen. Bias ist Prognose minus Messwert: positiv bedeutet Überschätzung.",
   date: "Datum (UTC)", actual: "Ist", predicted: "Prognose", range: "Beobachtete Spanne",
-  note: "Die Prognose nutzt die letzten 28 vollständigen UTC-Tage. Beobachtete Spannen sind keine Konfidenzintervalle. Längere Szenarien setzen eine unveränderte Wochenrate voraus.",
+  note: "Die Prognose nutzt die letzten 28 vollständigen UTC-Tage. Das empirische Band ist keine Garantie; beobachtete Wochentagsspannen sind nur beschreibend. Längere Szenarien setzen eine unveränderte Wochenrate voraus.",
   gaps: "Fehlende Statistikwerte sind nicht null. HA Eco speichert teilweise keine unveränderten Stunden; lückenhafte Daten können eine Prognose verhindern.",
   battery: "Batteriespeicher", energy: "Verbrauch", cost: "Kosten", heat: "Wärme",
   saving: "Ersparnis", export_energy: "Einspeisung", import_cost: "Netzkosten", distance: "Geschätzte Strecke",
@@ -210,13 +212,14 @@ export function utcDay(start, offset) {
 }
 
 export function csvRows(result) {
-  const rows = ["date_utc,observed,forecast,observed_low,observed_high"];
+  const rows = ["date_utc,observed,forecast,forecast_low,forecast_high,observed_low,observed_high"];
   for (let i = 0; i < result.daily_history.length; i++) {
-    rows.push([utcDay(result.history_start, i), result.daily_history[i] ?? "", "", "", ""].join(","));
+    rows.push([utcDay(result.history_start, i), result.daily_history[i] ?? "", "", "", "", "", ""].join(","));
   }
   for (let i = 0; i < result.next_week.length; i++) {
     rows.push([
       utcDay(result.forecast_start, i), "", result.next_week[i] ?? "",
+      result.forecast_low?.[i] ?? "", result.forecast_high?.[i] ?? "",
       result.historical_low[i] ?? "", result.historical_high[i] ?? "",
     ].join(","));
   }
@@ -250,24 +253,32 @@ function labelFor(figure, area, t) {
 }
 
 // The chart scales supplied backend values, without filling gaps or changing them.
-export function chartGeometry(history, forecast = []) {
-  const values = [...history, ...forecast].map((value) =>
+export function chartGeometry(history, forecast = [], intervalLow = [], intervalHigh = []) {
+  const series = [...history, ...forecast];
+  const values = [...series, ...intervalLow, ...intervalHigh].map((value) =>
     typeof value === "number" && Number.isFinite(value) ? value : null);
   const known = values.filter((value) => value !== null);
+  const chartValues = values.slice(0, series.length);
   const low = Math.min(0, ...known);
   const high = Math.max(0, ...known);
   const span = high - low || 1;
   const top = 12, bottom = 132;
   const y = (value) => bottom - (value - low) / span * (bottom - top);
   const zero = y(0);
-  const step = 620 / Math.max(1, values.length);
+  const step = 620 / Math.max(1, series.length);
   return {
     low, high, zero, boundary: 52 + history.length * step,
-    bars: values.map((value, i) => ({
+    bars: chartValues.map((value, i) => ({
       value, forecast: i >= history.length, x: 52 + i * step + step * .14,
       width: step * .72, y: value === null ? zero : Math.min(zero, y(value)),
       height: value === null ? 0 : Math.abs(y(value) - zero),
     })),
+    bands: forecast.map((_, i) => {
+      const lower = intervalLow[i], upper = intervalHigh[i];
+      if (typeof lower !== "number" || !Number.isFinite(lower) || typeof upper !== "number" || !Number.isFinite(upper) || lower > upper) return null;
+      const x = 52 + (history.length + i) * step + step * .14;
+      return { x, width: step * .72, y: y(upper), height: y(lower) - y(upper), lower, upper };
+    }),
   };
 }
 
@@ -278,16 +289,17 @@ function detailsSection(title, open = false) {
   return node;
 }
 
-function dailyChart(history, forecast, labels, t, format, unit, title = t.chartTitle, observedLabel = t.actual) {
+function dailyChart(history, forecast, labels, t, format, unit, title = t.chartTitle, observedLabel = t.actual, intervalLow = [], intervalHigh = []) {
   const section = el("section", undefined, "chart-panel");
   section.append(el("h3", title));
   const legend = el("div", undefined, "legend");
-  for (const [label, kind] of [[observedLabel, "observed"], [t.predicted, "predicted"], [t.missingDay, "missing"]]) {
+  const hasInterval = intervalLow.some((low, i) => typeof low === "number" && Number.isFinite(low) && typeof intervalHigh[i] === "number" && Number.isFinite(intervalHigh[i]));
+  for (const [label, kind] of [[observedLabel, "observed"], [t.predicted, "predicted"], ...(hasInterval ? [[t.forecastInterval, "interval"]] : []), [t.missingDay, "missing"]]) {
     if (kind === "predicted" && !forecast.length) continue;
     const item = el("span"); item.append(el("i", undefined, kind), document.createTextNode(label)); legend.append(item);
   }
   section.append(legend);
-  const g = chartGeometry(history, forecast);
+  const g = chartGeometry(history, forecast, intervalLow, intervalHigh);
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 690 160");
   svg.setAttribute("role", "img");
@@ -302,6 +314,12 @@ function dailyChart(history, forecast, labels, t, format, unit, title = t.chartT
     svg.append(node("rect", { x: g.boundary, y: 8, width: Math.max(0, 672 - g.boundary), height: 128, rx: 5, class: "forecast-zone" }));
     svg.append(node("line", { x1: g.boundary, y1: 8, x2: g.boundary, y2: 136, class: "chart-divider" }));
   }
+  g.bands.forEach((band) => {
+    if (!band) return;
+    const shape = node("rect", { x: band.x, y: band.y, width: band.width, height: Math.max(1, band.height), rx: 2, class: "forecast-band", "aria-label": t.forecastInterval });
+    shape.append(node("title", {}, t.forecastInterval + ": " + format(band.lower, unit) + "–" + format(band.upper, unit)));
+    svg.append(shape);
+  });
   svg.append(node("line", { x1: 52, y1: g.zero, x2: 672, y2: g.zero, class: "axis" }));
   const ticks = [...new Set([g.high, 0, g.low])];
   for (const value of ticks) {
@@ -359,6 +377,8 @@ const DASHBOARD_STYLE = `
   .legend i { width:10px; height:10px; display:inline-block; border-radius:3px; }
   .observed { fill:var(--eco-teal); background:var(--eco-teal); }
   .predicted { fill:var(--eco-forecast); background:var(--eco-forecast); }
+  .interval { background:var(--eco-forecast); opacity:.2; border:1px solid var(--eco-forecast); }
+  .forecast-band { fill:var(--eco-forecast); opacity:.2; }
   .missing { fill:var(--secondary-text-color); background:var(--secondary-text-color); opacity:.5; }
   .forecast-zone { fill:var(--eco-forecast); opacity:.07; }
   .chart-divider { stroke:var(--eco-forecast); stroke-dasharray:3 4; opacity:.65; }
@@ -368,6 +388,7 @@ const DASHBOARD_STYLE = `
   .disclosure > :not(summary) + :not(summary) { margin-top:12px; }
   .table { overflow-x:auto; } table { width:100%; border-collapse:collapse; font-size:13px; }
   th,td { text-align:end; padding:9px 5px; border-bottom:1px solid var(--divider-color); } th:first-child,td:first-child { text-align:start; }
+  .secondary { display:block; color:var(--secondary-text-color); font-size:11px; }
   .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   .status { padding:16px; border:1px solid var(--divider-color); border-radius:12px; color:var(--secondary-text-color); }
   .result-panel { display:grid; gap:16px; }
@@ -946,7 +967,7 @@ function register() {
         stat(t.change, result.change_percent, "%");
         analysisOutput.append(stats);
         const dates = [...result.daily_history.map((_, i) => utcDay(result.history_start, i).slice(5)), ...result.next_week.map((_, i) => utcDay(result.forecast_start, i).slice(5))];
-        analysisOutput.append(dailyChart(result.daily_history, result.next_week, dates, t, format, unit));
+        analysisOutput.append(dailyChart(result.daily_history, result.next_week, dates, t, format, unit, t.chartTitle, t.actual, result.forecast_low || [], result.forecast_high || []));
         if (result.coverage_percent < 100 || result.next_week_total == null) analysisOutput.append(el("p", t.gaps, "status"));
         const diagnostic = detailsSection(t.diagnostics, Boolean(this._diagnosticsOpen));
         diagnostic.addEventListener("toggle", () => { if (diagnostic.isConnected) this._diagnosticsOpen = diagnostic.open; });
@@ -965,26 +986,35 @@ function register() {
           stat(t.rangeTestDays, result.range_test_days, "/ 7");
           stat(t.rangeTestCoverage, result.range_test_percent, "%");
         }
+        stat(t.forecastIntervalSamples, result.forecast_interval_samples, "/ 28");
+        stat(t.intervalTestDays, result.interval_test_days, "/ 7");
+        stat(t.intervalTestCoverage, result.interval_test_percent, "%");
         if (result.model === "weekday_mean") {
           stat(t.scenario30, result.scenario_30_days);
           stat(t.scenario365, result.scenario_365_days);
         }
         diagnostic.append(stats);
         if (result.range_test_days != null) diagnostic.append(el("p", t.rangeTestNote));
+        diagnostic.append(el("p", result.forecast_interval_samples >= 14 ? t.forecastIntervalNote : t.forecastIntervalUnavailable));
         const wrapper = el("div", undefined, "table");
         const table = el("table");
         const head = el("thead");
         const headings = el("tr");
-        for (const title of [t.date, t.predicted + (unit ? " (" + unit + ")" : ""), t.range]) headings.append(el("th", title));
+        for (const title of [t.date, t.predicted + (unit ? " (" + unit + ")" : ""), t.intervalAndRange]) headings.append(el("th", title));
         head.append(headings);
         table.append(head);
         const rows = el("tbody");
         for (let day = 0; day < result.next_week.length; day++) {
           const row = el("tr");
+          const ranges = el("td");
+          ranges.append(
+            el("span", result.forecast_low?.[day] == null || result.forecast_high?.[day] == null ? t.missing : format(result.forecast_low[day]) + " – " + format(result.forecast_high[day])),
+            el("small", t.range + ": " + format(result.historical_low[day]) + " – " + format(result.historical_high[day]), "secondary"),
+          );
           row.append(
             el("td", utcDay(result.forecast_start, day)),
             el("td", format(result.next_week[day])),
-            el("td", format(result.historical_low[day]) + " – " + format(result.historical_high[day])),
+            ranges,
           );
           rows.append(row);
         }

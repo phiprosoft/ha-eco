@@ -259,7 +259,9 @@ Each available analysis figure also registers an optional seven-day forecast
 sensor. Enable the desired entities on the HA Eco integration page to use
 them in automations. They are disabled by default, poll at most hourly when
 enabled, and expose coverage, backtest errors, the held-out range check,
-recent and prior weekly figures, and rate scenarios as attributes. Cost
+the empirical interval level, calibration sample count, daily forecast_low
+and forecast_high lists, final-week interval test coverage, recent and prior
+weekly figures, and rate scenarios as attributes. Cost
 forecast sensors also expose the saved 30-day `budget` and a `budget_exceeded`
 boolean. Automations can notify when that attribute changes to `true`; it is
 unknown when either the forecast or the saved budget is unavailable. Reload the
@@ -299,10 +301,21 @@ energy affect it. Estimated car distances are still estimates.
 
 The result includes daily history, observation coverage, the historical
 minimum and maximum for each weekday, and days outside the earlier observed
-range. Those ranges are descriptive, not calibrated confidence intervals.
+range. Those ranges are descriptive, not prediction intervals.
 The independent final week is also checked against the preceding weekday
 ranges, reporting the number of comparable days and their fraction inside the
-range. This test has at most seven days and does not establish calibration.
+range.
+The dashboard also reports an empirical 90% daily error band for the weekday
+mean when at least 14 finite leave-one-out errors are available. Each error
+compares a day with the mean of other complete days for the same weekday; the
+finite-sample quantile sets a symmetric radius. The final week's interval test
+uses only errors from the first 21 days, then reports its hit count and
+coverage. Ratio figures use the leave-one-out errors of their daily ratios.
+It has at most seven test days. Week-to-week dependence and changing
+consumption patterns mean this short check is not a calibrated guarantee or a
+basis for uncertainty in the 30- and 365-day rate scenarios. The card shows the
+empirical band in its chart and daily table; CSV exports preserve the forecast
+bounds separately from observed weekday ranges.
 For additive figures, 30- and 365-day scenarios hold the weekly forecast rate
 constant; they are not seasonally adjusted annual predictions.
 An optional `reference` numeric string compares the last complete week
@@ -315,8 +328,9 @@ train candidates, the third selects on at least five common observed days,
 and the fourth independently evaluates the selected and baseline models on
 identical days. With too little validation data it retains the mean. It then
 predicts using all four weeks. The dashboard and sensor attributes expose
-this alternative alongside the unchanged standard forecast. Its errors do
-not constitute calibrated uncertainty intervals. MAE, RMSE and signed bias
+this alternative alongside the unchanged standard forecast. Its errors are
+separate from the standard forecast's empirical band and are not calibrated
+intervals. MAE, RMSE and signed bias
 (forecast minus observation) compare both models on the same available test
 days. These metrics describe the short holdout, not long-term forecast quality.
 Days whose prediction errors cannot be represented as finite numbers are

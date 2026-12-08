@@ -543,6 +543,15 @@ class AnalyticsSensor(SensorEntity):
             "range_test_days": result["range_test_days"],
             "range_test_hits": result["range_test_hits"],
             "range_test_percent": result["range_test_percent"],
+            "forecast_interval_level_percent": result[
+                "forecast_interval_level_percent"
+            ],
+            "forecast_interval_samples": result["forecast_interval_samples"],
+            "forecast_low": result["forecast_low"],
+            "forecast_high": result["forecast_high"],
+            "interval_test_days": result["interval_test_days"],
+            "interval_test_hits": result["interval_test_hits"],
+            "interval_test_percent": result["interval_test_percent"],
             "out_of_range_dates": out_of_range_dates,
             "out_of_range_days": (
                 len(out_of_range_dates) if out_of_range_dates is not None else None

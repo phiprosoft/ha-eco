@@ -31,6 +31,29 @@ def test_backtest_excludes_final_week() -> None:
     assert result["bias"] == -24
 
 
+def test_empirical_interval_uses_only_training_errors_for_holdout() -> None:
+    result = analyze([1.0] * 504 + [2.0] * 168)
+    assert result["forecast_interval_level_percent"] == 90
+    assert result["forecast_interval_samples"] == 28
+    assert result["forecast_low"] == [6] * 7
+    assert result["forecast_high"] == [54] * 7
+    assert result["interval_test_days"] == 7
+    assert result["interval_test_hits"] == 0
+    assert result["interval_test_percent"] == 0
+
+
+def test_empirical_interval_is_unavailable_without_enough_errors() -> None:
+    hours: list[float | None] = [None] * 672
+    for day in range(15):
+        hours[day * 24 : (day + 1) * 24] = [1.0] * 24
+    result = analyze(hours)
+    assert result["forecast_interval_samples"] == 3
+    assert result["forecast_low"] == [None] * 7
+    assert result["forecast_high"] == [None] * 7
+    assert result["interval_test_days"] == 0
+    assert result["interval_test_percent"] is None
+
+
 def test_missing_and_nonfinite() -> None:
     result = analyze([None] * 670 + [float("nan"), float("inf")])
     assert result["valid_hours"] == 0
@@ -41,6 +64,10 @@ def test_missing_and_nonfinite() -> None:
     assert result["mae"] is result["rmse"] is result["bias"] is None
     assert result["range_test_days"] == result["range_test_hits"] == 0
     assert result["range_test_percent"] is None
+    assert result["forecast_interval_samples"] == 0
+    assert result["forecast_low"] == [None] * 7
+    assert result["forecast_high"] == [None] * 7
+    assert result["interval_test_percent"] is None
 
 
 def test_zero_and_negative_values() -> None:
@@ -115,6 +142,9 @@ def test_forecast_details() -> None:
     assert result["range_test_days"] == 7
     assert result["range_test_hits"] == 0
     assert result["range_test_percent"] == 0
+    assert result["interval_test_days"] == 7
+    assert result["interval_test_hits"] == 0
+    assert result["interval_test_percent"] == 0
     assert result["scenario_30_days"] == 900
     assert result["scenario_365_days"] == 10950
 
@@ -142,6 +172,9 @@ def test_ratio_is_weighted_by_energy() -> None:
     assert result["mae"] == result["rmse"] == 0
     assert result["range_test_days"] == result["range_test_hits"] == 7
     assert result["range_test_percent"] == 100
+    assert result["forecast_low"] == result["forecast_high"] == result["next_week"]
+    assert result["interval_test_days"] == result["interval_test_hits"] == 7
+    assert result["interval_test_percent"] == 100
     assert result["scenario_30_days"] is None
     assert result["scenario_365_days"] is None
 

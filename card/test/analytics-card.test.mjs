@@ -231,6 +231,8 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
     card._areas = [{ id: "household", name: "Household", figures: ["energy"] }];
     card._result = {
       area: "household", figure: "energy", currency: "EUR", daily_history: Array(28).fill(1),
+      forecast_low: Array(7).fill(0.5), forecast_high: Array(7).fill(1.5),
+      forecast_interval_samples: 28, interval_test_days: 7, interval_test_percent: 100,
       next_week: Array(7).fill(1), history_start: "2026-01-01T00:00:00Z",
       forecast_start: "2026-01-29T00:00:00Z", historical_low: Array(7).fill(1),
       historical_high: Array(7).fill(2), unusual_days: [], coverage_percent: 100,
@@ -255,10 +257,15 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
       ["Last week", "1.6 kWh"],
     ]);
     assert.ok(nodes.some((node) => node.textContent === "Week 3 validation days"));
+    assert.ok(nodes.some((node) => node.textContent === "Empirical 90% interval"));
+    assert.ok(nodes.some((node) => node.textContent === "90% band / past range"));
+    assert.ok(nodes.some((node) => node.textContent === "Inside 90% interval"));
+    assert.ok(nodes.some((node) => node.textContent?.includes("weekday leave-one-out errors")));
 
     card._hass.language = "de";
     card._render();
     nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent === "Empirisches 90%-Intervall"));
     assert.ok(nodes.some((node) => node.textContent === "Modellvergleich in Woche 3"));
   } finally {
     delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
@@ -280,8 +287,9 @@ test("UTC dates and CSV preserve missing values and zero", () => {
     history_start: "2026-03-28T00:00:00+00:00",
     daily_history: [0, null], forecast_start: "2026-03-30T00:00:00+00:00",
     next_week: [2, null], historical_low: [1, null], historical_high: [3, null],
+    forecast_low: [1.5, null], forecast_high: [2.5, null],
   });
-  assert.equal(csv, "date_utc,observed,forecast,observed_low,observed_high\n2026-03-28,0,,,\n2026-03-29,,,,\n2026-03-30,,2,1,3\n2026-03-31,,,,\n");
+  assert.equal(csv, "date_utc,observed,forecast,forecast_low,forecast_high,observed_low,observed_high\n2026-03-28,0,,,,,\n2026-03-29,,,,,,\n2026-03-30,,2,1.5,2.5,1,3\n2026-03-31,,,,,,\n");
 });
 
 test("JSON export preserves analysis data and rejects non-finite numbers", () => {
@@ -399,9 +407,9 @@ test("temperature alignment preserves gaps, duplicates and units", () => {
 });
 
 test("chart geometry keeps missing days distinct from zero and supports negative values", () => {
-  const result = chartGeometry([2, null, 0, -2], [4, undefined]);
+  const result = chartGeometry([2, null, 0, -2], [4, undefined], [3, null], [5, null]);
   assert.equal(result.low, -2);
-  assert.equal(result.high, 4);
+  assert.equal(result.high, 5);
   assert.equal(result.bars[1].value, null);
   assert.equal(result.bars[2].value, 0);
   assert.equal(result.bars[2].height, 0);
@@ -409,6 +417,10 @@ test("chart geometry keeps missing days distinct from zero and supports negative
   assert.ok(result.bars[0].y < result.zero);
   assert.equal(result.bars[4].forecast, true);
   assert.equal(result.bars[5].value, null);
+  assert.equal(result.bands.length, 2);
+  assert.equal(result.bands[0].lower, 3);
+  assert.equal(result.bands[0].upper, 5);
+  assert.equal(result.bands[1], null);
   assert.ok(Number.isFinite(chartGeometry([null, NaN]).zero));
   assert.equal(chartGeometry([], []).bars.length, 0);
 });

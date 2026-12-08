@@ -15,10 +15,12 @@ separate authorization.
   forecasts, a five-model EPREL starter catalogue, operating periods and
   explicit planning scenarios. These are starting points, not evidence that
   the broader v1.0 requirements are met.
-- Forecasts use 28 complete UTC days; observed ranges are not calibrated
-  prediction intervals. The reference catalogue requires manual exact-model
-  selection, and hourly operating periods are not appliance cycles. Planning
-  currently supports hourly inputs, constant-power loads and simulations.
+- Forecasts use 28 complete UTC days. Observed ranges are descriptive; a new
+  empirical 90% weekday error band is independently checked on at most seven
+  final-week days and is not a calibrated guarantee. The reference catalogue
+  requires manual exact-model selection, and hourly operating periods are not
+  appliance cycles. Planning currently supports hourly inputs, constant-power
+  loads and simulations.
 - A live Home Assistant review confirmed that the installed analytics and
   planning views load after reconnect. The published build was inspected in
   its light theme at 1280×900, 768×900 and 390×844; none showed horizontal
@@ -62,6 +64,17 @@ separate authorization.
    reliability and performance. Do not equate passing CI with field evidence.
 
 ## Current work
+
+- The baseline analytics response now includes an empirical 90% error band
+  when at least 14 finite weekday leave-one-out errors exist. The band uses a
+  finite-sample corrected absolute-error quantile; a separate final-week
+  coverage check calibrates only on the first 21 days. The analytics card plots
+  and tables the band, shows the final-week hit rate, and exports its bounds
+  separately from observed weekday ranges. Missing or insufficient calibration
+  samples leave bounds unavailable. This short holdout does not prove
+  long-term calibration; temporal dependence, seasonal change and broader
+  field validation remain open. Local isolated analytics tests and all 80 card
+  tests pass; Linux integration CI remains pending.
 
 - Synthetic analytics measurements on Windows / Python 3.14.10 (Ryzen 7
   4700U) processed the full 10/50/100/250/500-device matrix for 1/5/10-year
@@ -205,7 +218,7 @@ separate authorization.
 - Adaptive and baseline forecasts expose MAE, RMSE and signed bias on the
   same available independent test days. Isolated tests cover overestimation,
   underestimation, mixed errors and missing days; longer independent
-  evaluations and calibrated intervals remain open.
+  evaluations and long-term interval calibration remain open.
 - The final test week also reports how many comparable days fell inside the
   earlier weekday ranges. This is a descriptive check of at most seven days,
   not a calibrated prediction interval or evidence of long-term coverage.

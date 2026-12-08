@@ -14,6 +14,8 @@ DAYS_PER_WEEK = 7
 HISTORY_DAYS = 28
 HOUR = 3600
 MIN_SAMPLES = 2
+MIN_INTERVAL_SAMPLES = 14
+INTERVAL_LEVEL_PERCENT = 90
 
 
 class Analytics(TypedDict):
@@ -40,6 +42,13 @@ class Analytics(TypedDict):
     range_test_days: int
     range_test_hits: int
     range_test_percent: float | None
+    forecast_interval_level_percent: int
+    forecast_interval_samples: int
+    forecast_low: list[float | None]
+    forecast_high: list[float | None]
+    interval_test_days: int
+    interval_test_hits: int
+    interval_test_percent: float | None
     scenario_30_days: float | None
     scenario_365_days: float | None
     adaptive: AdaptiveForecast | None
@@ -100,8 +109,71 @@ def _forecast(days: Sequence[float | None]) -> list[float | None]:
     result: list[float | None] = []
     for offset in range(DAYS_PER_WEEK):
         samples = [value for value in days[offset::DAYS_PER_WEEK] if value is not None]
-        result.append(mean(samples) if len(samples) >= MIN_SAMPLES else None)
+        value = mean(samples) if len(samples) >= MIN_SAMPLES else None
+        result.append(value if value is not None and math.isfinite(value) else None)
     return result
+
+
+def _leave_one_out_errors(days: Sequence[float | None]) -> list[float]:
+    """Return finite daily errors from forecasts that omit each observation."""
+    errors: list[float] = []
+    for index, observed in enumerate(days):
+        if observed is None:
+            continue
+        samples = [
+            value
+            for other_index, value in enumerate(days)
+            if other_index % DAYS_PER_WEEK == index % DAYS_PER_WEEK
+            and other_index != index
+            and value is not None
+        ]
+        if len(samples) < MIN_SAMPLES:
+            continue
+        error = abs(observed - mean(samples))
+        if math.isfinite(error):
+            errors.append(error)
+    return errors
+
+
+def _interval_radius(errors: Sequence[float]) -> float | None:
+    """Return a finite-sample 90% absolute-error quantile when supported."""
+    if len(errors) < MIN_INTERVAL_SAMPLES:
+        return None
+    rank = math.ceil((len(errors) + 1) * INTERVAL_LEVEL_PERCENT / 100)
+    if rank > len(errors):
+        return None
+    return sorted(errors)[rank - 1]
+
+
+def _interval_bounds(
+    predictions: Sequence[float | None], radius: float | None
+) -> tuple[list[float | None], list[float | None]]:
+    """Build symmetric empirical error bounds without emitting infinities."""
+    lower: list[float | None] = []
+    upper: list[float | None] = []
+    for prediction in predictions:
+        low = (
+            prediction - radius
+            if prediction is not None and radius is not None
+            else None
+        )
+        high = (
+            prediction + radius
+            if prediction is not None and radius is not None
+            else None
+        )
+        if (
+            low is not None
+            and high is not None
+            and math.isfinite(low)
+            and math.isfinite(high)
+        ):
+            lower.append(low)
+            upper.append(high)
+        else:
+            lower.append(None)
+            upper.append(None)
+    return lower, upper
 
 
 def _ratio(
@@ -177,6 +249,20 @@ def _summarize(
             if not low <= observed <= high:
                 unusual.append(offset)
     expected_hours = HISTORY_DAYS * HOURS_PER_DAY
+    interval_errors = _leave_one_out_errors(days)
+    interval_radius = _interval_radius(interval_errors)
+    forecast_low, forecast_high = _interval_bounds(predictions, interval_radius)
+    test_errors = _leave_one_out_errors(days[:-DAYS_PER_WEEK])
+    test_radius = _interval_radius(test_errors)
+    test_low, test_high = _interval_bounds(held_out, test_radius)
+    interval_test_pairs = [
+        (observed, low, high)
+        for observed, low, high in zip(actual, test_low, test_high, strict=True)
+        if observed is not None and low is not None and high is not None
+    ]
+    interval_test_hits = sum(
+        low <= observed <= high for observed, low, high in interval_test_pairs
+    )
     return {
         "valid_hours": valid_hours,
         "expected_hours": expected_hours,
@@ -203,6 +289,15 @@ def _summarize(
         "range_test_percent": (range_test_days - len(unusual)) / range_test_days * 100
         if range_test_days
         else None,
+        "forecast_interval_level_percent": INTERVAL_LEVEL_PERCENT,
+        "forecast_interval_samples": len(interval_errors),
+        "forecast_low": forecast_low,
+        "forecast_high": forecast_high,
+        "interval_test_days": len(interval_test_pairs),
+        "interval_test_hits": interval_test_hits,
+        "interval_test_percent": interval_test_hits / len(interval_test_pairs) * 100
+        if interval_test_pairs
+        else None,
         "scenario_30_days": _scenario(total, 30) if additive else None,
         "scenario_365_days": _scenario(total, 365) if additive else None,
         "adaptive": adaptive_forecast(days) if additive else None,
@@ -213,7 +308,9 @@ def analyze(hours: Sequence[float | None]) -> Analytics:
     """Compare complete weeks and backtest a seven-day seasonal baseline.
 
     The 28 consecutive UTC days end at midnight. Backtesting withholds the
-    final week. Longer scenarios assume the weekly rate stays unchanged.
+    final week. Empirical interval calibration uses weekday leave-one-out
+    errors; its test coverage uses only the first three weeks. Longer scenarios
+    assume the weekly rate stays unchanged.
 
     Raises:
         ValueError: The history does not contain exactly 28 days of hours.
@@ -244,7 +341,8 @@ def analyze_ratio(
     Only matching complete hours count. Weekly forecasts divide the predicted
     numerator by the predicted denominator. No ratio is reported for zero or
     negative denominators. Historical ranges are observed daily ratios, not
-    calibrated confidence intervals.
+    prediction intervals. The empirical error band uses leave-one-out errors
+    over these daily ratios.
 
     Raises:
         ValueError: Either history has a length other than 28 days.

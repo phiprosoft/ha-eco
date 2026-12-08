@@ -237,11 +237,11 @@ function detailsSection(title, open = false) {
   return node;
 }
 
-function dailyChart(history, forecast, labels, t, format, unit, title = t.chartTitle) {
+function dailyChart(history, forecast, labels, t, format, unit, title = t.chartTitle, observedLabel = t.actual) {
   const section = el("section", undefined, "chart-panel");
   section.append(el("h3", title));
   const legend = el("div", undefined, "legend");
-  for (const [label, kind] of [[t.actual, "observed"], [t.predicted, "predicted"], [t.missingDay, "missing"]]) {
+  for (const [label, kind] of [[observedLabel, "observed"], [t.predicted, "predicted"], [t.missingDay, "missing"]]) {
     if (kind === "predicted" && !forecast.length) continue;
     const item = el("span"); item.append(el("i", undefined, kind), document.createTextNode(label)); legend.append(item);
   }
@@ -285,7 +285,7 @@ function dailyChart(history, forecast, labels, t, format, unit, title = t.chartT
 }
 
 const DASHBOARD_STYLE = `
-  :host { display:block; min-width:0; --eco-teal:var(--energy-solar-color,#168b80); --eco-forecast:var(--primary-color,#3886cb); }
+  :host { display:block; min-width:0; container-type:inline-size; --eco-teal:var(--energy-solar-color,#168b80); --eco-forecast:var(--primary-color,#3886cb); }
   ha-card { overflow:hidden; }
   .body { padding:clamp(16px,3vw,32px); max-width:1100px; margin:auto; display:grid; gap:20px; }
   .heading { display:flex; align-items:center; gap:12px; }
@@ -328,12 +328,13 @@ const DASHBOARD_STYLE = `
   th,td { text-align:end; padding:9px 5px; border-bottom:1px solid var(--divider-color); } th:first-child,td:first-child { text-align:start; }
   .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   .status { padding:16px; border:1px solid var(--divider-color); border-radius:12px; color:var(--secondary-text-color); }
+  .result-panel { display:grid; gap:16px; }
   .wide { grid-column:1/-1; } .scenario-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
   .scenario-tabs button[aria-pressed="true"] { border-color:var(--primary-color); box-shadow:inset 0 -2px 0 var(--primary-color); }
   dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); gap:12px; margin:0; }
   dl .stat { margin:0; } dt,dd { margin:0; } dt { font-size:13px; color:var(--secondary-text-color); } dd { font-size:22px; font-weight:600; overflow-wrap:anywhere; }
-  @media(max-width:680px) { .hero,.scenario-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); } .body { gap:16px; } .stat { padding:12px; } }
-  @media(max-width:350px) { .filters { grid-template-columns:1fr; } }
+  @container(max-width:680px) { .hero,.scenario-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); } .body { gap:16px; } .stat { padding:12px; } }
+  @container(max-width:350px) { .filters { grid-template-columns:1fr; } }
 `;
 
 function heading(title, subtitle, icon) {
@@ -919,7 +920,7 @@ function register() {
         }
         if (result.adaptive) {
           const adaptive = result.adaptive;
-          additional.append(el("h3", t.adaptiveTitle));
+          diagnostic.append(el("h3", t.adaptiveTitle));
           const summary = el("div", undefined, "stats");
           const item = (name, value) => {
             const node = el("div", undefined, "stat");
@@ -931,7 +932,7 @@ function register() {
           item(t.adaptiveDays, format(adaptive.test_days, "/ 7"));
           item(t.adaptiveError, format(adaptive.test_mae, unit));
           item(t.baselineError, format(adaptive.baseline_test_mae, unit));
-          additional.append(summary, el("p", t.adaptiveNote));
+          diagnostic.append(summary, el("p", t.adaptiveNote));
         }
 
       }
@@ -1153,7 +1154,7 @@ function register() {
         }
         results.append(el("h3", t.results), list);
         if (this._mode === "economics" && Array.isArray(data.discounted_balance)) {
-          results.append(dailyChart(data.discounted_balance, [], data.discounted_balance.map((_, i) => String(i + 1)), t, format, currency, t.cashflow));
+          results.append(dailyChart(data.discounted_balance, [], data.discounted_balance.map((_, i) => String(i)), t, format, currency, t.cashflow, t.economics));
         }
       }
       if (results.childNodes.length) body.insertBefore(results, modes.nextSibling);

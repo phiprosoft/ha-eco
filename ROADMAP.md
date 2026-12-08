@@ -58,7 +58,7 @@ separate authorization.
 
 ## Current work
 
-- At code head `49b872c`, draft PR #29 passed Linux `quality-check`,
+- At code head `dbe93c3`, draft PR #29 passed Linux `quality-check`,
   `hassfest` and HACS on 2026-12-08. The PR remains unmerged. The local Windows
   pytest gate stops during Home Assistant startup at its Unix-only `fcntl` import.
   The live HA review confirmed that the installed analytics and planning views

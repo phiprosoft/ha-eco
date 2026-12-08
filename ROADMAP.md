@@ -62,12 +62,14 @@ separate authorization.
   entry. Their enabled figures are resolved together, overlapping recorder
   statistic IDs are read in one batch, and activating or removing an entity
   invalidates the batch. The forecast calculation remains unchanged. Regression
-  coverage checks union/deduplication, ratio results and cache reuse; Linux CI
-  validation for this change is pending. The complete local quality gate passed
-  Ruff, formatting and Pyright but pytest cannot initialize on Windows because
-  Home Assistant's plugin imports Unix-only `fcntl`.
+  coverage checks union/deduplication, ratio results and cache reuse. Linux CI
+  passed at `b4c4ef8` with 350 Python tests; `sensor.py` coverage is 99%. The
+  complete local quality gate passed Ruff, formatting and Pyright but pytest
+  cannot initialize on Windows because Home Assistant's plugin imports
+  Unix-only `fcntl`.
 
-- At code head `dbe93c3`, draft PR #29 passed Linux `quality-check`,
+- At code head `b4c4ef8`, draft PR #29 passed Linux `quality-check` with 350
+  Python tests, 99% total integration coverage and 79 card tests, plus
   `hassfest` and HACS on 2026-12-08. The PR remains unmerged. The local Windows
   pytest gate stops during Home Assistant startup at its Unix-only `fcntl` import.
   The live HA review confirmed that the installed analytics and planning views

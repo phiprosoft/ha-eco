@@ -1,0 +1,167 @@
+# HA Eco development roadmap
+
+This roadmap tracks the path from v0.37.1 to a dependable v1.0.0. A checked
+item requires implementation, appropriate automated tests, documentation and
+the relevant real-world validation; a prototype is not a completed feature.
+Release numbers are planning targets, not promises. Merges and releases require
+separate authorization.
+
+## Baseline: v0.37.1
+
+- Main `d749a09` and the published v0.37.1 release were inspected on
+  2026-12-08. Main's quality-check, hassfest and HACS jobs passed.
+- The integration calculates hourly statistics in the backend. A separate
+  analytics dashboard offers historical comparisons, baseline and adaptive
+  forecasts, a five-model EPREL starter catalogue, operating periods and
+  explicit planning scenarios. These are starting points, not evidence that
+  the broader v1.0 requirements are met.
+- Forecasts use 28 complete UTC days; observed ranges are not calibrated
+  prediction intervals. The reference catalogue requires manual exact-model
+  selection, and hourly operating periods are not appliance cycles. Planning
+  currently supports hourly inputs, constant-power loads and simulations.
+- The published dashboard has not been validated in a Home Assistant instance
+  as part of this assessment. Device-scale and long-history performance on
+  Raspberry Pi hardware are not established by the synthetic benchmark.
+
+## Priorities
+
+1. **Correctness and data quality:** audit missing inputs, timestamps, unit
+   conversions, negative prices, meter resets, double counting and historical
+   recalculation. Preserve existing statistic semantics and configuration.
+   Add regression tests before changing calculations. The current schedule
+   API assumes zero PV surplus when the entire optional series is omitted.
+   The interface now explains this assumption, but a deliberate grid-only
+   choice is still needed without silently changing existing API semantics.
+2. **v0.38 analytics:** validate the existing dashboard on real Home Assistant
+   at phone, tablet and desktop widths in both themes; improve accessibility,
+   translations and device views. Expand traceable, comparable reference
+   data and model matching; validate cycle detection against high-resolution
+   data. Improve forecast evaluation, calibration and economic projections.
+   Add configurable reports and alerts with deduplication.
+3. **v0.39 planning:** support 15-minute prices and constraints, integrate
+   compatible forecast providers, and account for load, PV, storage and
+   feed-in opportunity costs. First deliver explainable recommendations and
+   simulations; actual device control requires explicit separate approval,
+   opt-in, safety limits, manual override and fail-safe tests.
+   A 15-minute scenario accepts manual lists or timestamped
+   sensor mappings in the API and planning card for up to seven days, with
+   optional earliest-start and latest-end offsets. Provider-specific formats
+   and additional device constraints remain.
+4. **v0.40 and later:** support independent systems and multiple devices of
+   each type; reduce recorder and frontend overhead; test migrations and
+   realistic integrations. Measure 10, 50, 100, 250 and 500 devices and
+   1, 5 and 10 years of history, varied intervals and weaker hardware. Label
+   synthetic measurements and compare revisions under the same conditions.
+5. **v1.0 readiness:** verify the complete commissioned feature set against
+   real installations, calculation examples, independent forecast holdouts,
+   security and migration tests, accessibility, translations, documentation,
+   reliability and performance. Do not equate passing CI with field evidence.
+
+## Current work
+
+- In progress: preserve an explicitly missing single-hour PV forecast when
+  transferring planning inputs, so it cannot become assumed zero surplus.
+  The card's 79 tests, TypeScript check, Ruff and Pyright passed locally on
+  2026-12-08. The complete local quality gate stopped before pytest because
+  Home Assistant imports Unix-only `fcntl` on Windows. A Linux quality-gate
+  run, Home Assistant visual check and pull request remain outstanding.
+- An isolated Windows run of 87 existing pure-module tests passed for
+  planning, forecast inputs, adaptive and baseline analytics, battery
+  accounting, operating periods, references and weather modeling. It disabled
+  Home Assistant's pytest plugin and integration initialization; it is not an
+  integration test or a substitute for the complete quality gate.
+- The weather model now refits its slope when its nonnegative base constraint
+  is active. A synthetic regression case reduces squared fitting error against
+  the former clipped-intercept method; this does not establish real-world
+  forecast accuracy or replace independent field validation.
+- The new 15/60-minute scenario has isolated tests for negative prices, gaps,
+  PV opportunity costs, explicit grid-only inputs and hourly compatibility.
+  The card's automated test covers manual 15-minute input and grid-only
+  selection. Its Home Assistant WebSocket test and visual review still require
+  a suitable Home Assistant/Linux environment.
+- Quarter-hour sensor mappings are aligned to UTC without filling gaps or
+  duplicate slots. Isolated tests cover unit conversion and the autumn clock
+  change; the Home Assistant WebSocket path and provider-specific formats
+  still need integration validation.
+- Quarter-hour list attributes can also be aligned using explicitly chosen
+  timestamp and value field names. This generic format does not identify a
+  provider or infer its interval length, units or nested data structure.
+- An isolated run of 57 planning, forecast-input and weather-model tests
+  reached 100% line coverage in those three modules on Windows. Home Assistant
+  initialization was bypassed; this is not integration or end-to-end coverage.
+- The quarter-hour horizon is seven days (672 slots). A single synthetic
+  Windows/Python 3.14 run with 672 slots and a 336-slot operation evaluated
+  337 windows in 0.021 s. This calculation-only observation is not a
+  Home Assistant, concurrency or Raspberry Pi benchmark.
+- A bounded operating window is available in the interval API and card.
+  Isolated tests cover boundaries, infeasible windows and references outside
+  the window. New forecast loads clear offsets tied to the previous start.
+- Interval planning can use an explicit per-slot device energy profile instead
+  of constant power. Isolated tests cover changing demand, PV valuation and
+  invalid or incomplete profiles. Automatic profile detection is not provided.
+- The explicit investment scenario reports an IRR for one-sign-change cash
+  flows when a solution is bracketed between −99.9% and 1000%. Ambiguous or
+  out-of-range cases remain unavailable; a Home Assistant WebSocket test still
+  requires the Linux integration gate.
+- Adaptive and baseline forecasts expose MAE, RMSE and signed bias on the
+  same available independent test days. Isolated tests cover overestimation,
+  underestimation, mixed errors and missing days; longer independent
+  evaluations and calibrated intervals remain open.
+- The final test week also reports how many comparable days fell inside the
+  earlier weekday ranges. This is a descriptive check of at most seven days,
+  not a calibrated prediction interval or evidence of long-term coverage.
+- The optional forecast sensor exposes the existing bias and the range check
+  from the same calculation, without another recorder query. Its extended
+  Home Assistant test awaits the Linux integration gate.
+- Analytics percentage changes and 30/365-day rate scenarios now return
+  unavailable when finite inputs produce a non-finite result. Further audit
+  of extreme-value overflow in other derived metrics remains open.
+- Backtest error pairs that overflow are excluded; adaptive candidates use the
+  same comparable days. RMSE scales before combining errors to avoid an
+  unnecessary intermediate overflow when the final result is representable.
+- The analytics card can export its selected backend analysis and completed
+  weather, battery, operating-period and reference supplements as versioned
+  JSON, preserving nulls and rejecting non-finite numbers. Relevant scenario
+  inputs are recorded with the corresponding supplement.
+- A browser-object simulation checks the JSON download, optional supplements,
+  error handling and retry. No Home Assistant browser session was open during
+  the 2026-12-08 surface inventory, so this is not a visual or HA runtime test.
+- Planning results and no-window messages are removed when an input or the
+  grid-only selection changes; a card test covers both interactions. The card
+  suite has 79 passing tests; visual Home Assistant checks remain outstanding.
+- Editing analytics reference, budget or quantity clears the displayed
+  analysis and disables its exports until updated. Editing optional weather,
+  battery or operating inputs clears previous supplemental analyses. A card
+  interaction test covers reference and weather inputs; HA visual checks remain.
+- Editing the confirmed cycle count removes the previous energy-label
+  comparison and its apply action until the comparison is calculated again.
+- The dated EPREL snapshot now contains nineteen manually selectable models
+  across washers, dishwashers, tumble dryers and refrigerators. Fourteen
+  entries have been added to the original five-model starter catalogue. The
+  latest nine were checked against official EPREL product sheets; washer
+  values combine full/partial loads and dryer values are weighted per drying
+  cycle. Broader device coverage and ongoing catalogue maintenance remain open.
+- The `match_reference` decision mode returns a candidate only for a unique
+  complete manufacturer/model match; model punctuation and suffixes remain
+  significant. The card proposes a match from the meter's registry device on
+  catalogue load, without applying it. The user must verify the meter/appliance
+  association; the Home Assistant registry and WebSocket path await integration
+  testing on Linux.
+- The calculation-only synthetic benchmark now includes 500 devices and
+  selectable 1-, 5- and 10-year input maps; it still forecasts the latest
+  28 days. On the Windows development host with Python 3.14.10, the original
+  28-day sequential batch took a median 0.727 s and peaked at 104,224 traced
+  Python bytes for 500 devices. One-repeat long-history runs completed at 1, 5
+  and 10 years for ten devices each (0.033/0.135/0.259 s; 1.43/10.76/21.51 MB
+  peak traced Python allocations). Checksums matched. These are synthetic data
+  construction and calculation figures, not recorder, startup, concurrent
+  device memory, network or dashboard performance, and not a Raspberry Pi
+  result. The full device-by-history matrix remains to be measured.
+- A same-host comparison against `origin/main` (`d749a09`) measured the
+  synthetic 500-device, 28-day sequential batch at 0.717 s median and 104,224
+  traced bytes for main, versus 0.725 s and 104,880 bytes for the working tree;
+  both checksums were 39,018. This single comparison does not establish a
+  performance regression or improvement and excludes integration overhead.
+- A wider isolated run passed 140 calculation and analytics tests on Windows.
+  It disabled the Home Assistant pytest plugin and did not exercise the full
+  integration, so the complete Linux quality gate remains necessary.

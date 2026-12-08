@@ -8,9 +8,12 @@ const EN = {
   overview: "Overview", chartTitle: "History and forecast", chartNote: "Daily values · UTC", settings: "Reference and analysis settings", diagnostics: "Data quality and details", forecastTable: "Daily forecast table", missingDay: "Missing data", sources: "Forecast sources", results: "Results", cashflow: "Discounted balance over time", year: "Year", planningNote: "Choose a scenario and enter its assumptions.",
   title: "HA Eco Analytics", area: "Area", figure: "Figure", reference: "Weekly reference",
   refresh: "Update", export: "Export CSV", loading: "Loading…", missing: "Not available",
+  exportJson: "Export JSON", exportError: "Export unavailable: the analysis contains invalid data.",
+  inputsChanged: "Inputs changed. Update or run the analysis again.",
   error: "Analysis unavailable. Check HA Eco and try again.",
   recent: "Last 7 days", previous: "Previous 7 days", future: "Next 7 days",
   change: "Change", difference: "Difference from reference", coverage: "Data coverage",
+  rangeTestDays: "Range test days", rangeTestCoverage: "Within earlier range", rangeTestNote: "The final week is checked against the earlier observed range for the same weekday. At most seven days are tested; this is not a calibrated prediction interval.",
   complete: "Complete days", accuracy: "Backtest days", mae: "MAE per day",
   rmse: "RMSE per day", bias: "Bias per day", unusual: "Days outside earlier range",
   scenario30: "30-day rate scenario", scenario365: "365-day rate scenario",
@@ -20,14 +23,17 @@ const EN = {
   operationCount: "Complete periods", operationExcluded: "Incomplete periods", operationEnergy: "Average energy per period",
   operationDuration: "Average duration", operationIdle: "Average idle-hour power", operationActive: "Active hours",
   operationNote: "Hourly estimates only: periods must be surrounded by measured idle hours. Gaps and boundary runs are excluded. Multiple short cycles within an hour cannot be resolved.",
-  catalogTitle: "Energy-label reference", catalogLoad: "Load references", catalogSelect: "Select exact model", catalogCycles: "Confirmed comparable cycles in last 7 days", catalogCompare: "Compare with label", catalogApply: "Apply as weekly reference", catalogExpected: "Expected weekly energy", catalogDifference: "Difference from label", catalogNote: "Supplier declarations under standardized tests, not independent measurements. Confirm the model, programme and actual cycle count. Weekly device energy can include standby. Do not compare unlike capacities or programmes.",
+  catalogTitle: "Energy-label reference", catalogLoad: "Load references", catalogSelect: "Select exact model", catalogCycles: "Confirmed comparable cycles in last 7 days", catalogCompare: "Compare with label", catalogApply: "Apply as weekly reference", catalogExpected: "Expected weekly energy", catalogDifference: "Difference from label", catalogNote: "Supplier declarations under standardized tests, not independent measurements. Confirm the model, programme and actual cycle count. Washer values combine full and partial loads; dryer values are weighted per drying cycle; refrigerator annual values are evenly scaled to a week. Actual use and standby can differ.",
+  catalogMatch: "A registered manufacturer and model matched. Verify that the meter measures this appliance before comparing.", catalogNoMatch: "No unique registered model found. Select a model manually if known.",
+  catalogMatchUnavailable: "Registered model lookup is unavailable. Select a model manually if known.",
   profileLoad: "Load profile", profileSave: "Save profile", profileDelete: "Delete profile",
   profileSource: "Reference source (user supplied)", profileUnit: "Reference unit", profileMissing: "No saved profile",
   profileSaved: "Profile saved", profileDeleted: "Profile deleted", profileError: "Profile operation failed",
   adaptiveTitle: "Adaptive forecast", adaptiveModel: "Selected model", adaptiveTotal: "Alternative next 7 days",
   adaptiveDays: "Independent test days", adaptiveError: "Adaptive MAE/day", baselineError: "Baseline MAE/day",
+  adaptiveRmse: "Adaptive RMSE/day", baselineRmse: "Baseline RMSE/day", adaptiveBias: "Adaptive bias/day", baselineBias: "Baseline bias/day",
   mean: "Weekday average", recent_weighted: "Recent-weighted average", last_week: "Last week",
-  adaptiveNote: "Selection uses week 3, evaluation uses week 4. The standard forecast remains unchanged. Errors are compared on the same available days.",
+  adaptiveNote: "Selection uses week 3, evaluation uses week 4. The standard forecast remains unchanged. Errors are compared on the same available days. Bias is forecast minus observed: positive means overestimation.",
   date: "Date (UTC)", actual: "Observed", predicted: "Forecast", range: "Observed range",
   note: "The forecast uses the last 28 complete UTC days. Observed ranges are not confidence intervals. Longer scenarios assume an unchanged weekly rate.",
   gaps: "Missing statistics are not zero. Some HA Eco statistics omit unchanged hours; incomplete data can prevent a forecast.",
@@ -50,6 +56,12 @@ const EN = {
   forecastLoaded: "Available forecast hours", calculate: "Calculate", priceList: "Hourly prices (currency/kWh)", surplusList: "Hourly PV surplus (kWh)",
   energyList: "Hourly grid import (kWh)", intensityList: "Hourly CO₂ factors (kg/kWh)",
   duration: "Duration (hours)", energyInput: "Energy (kWh)", feedIn: "Feed-in price",
+  intervals: "15-minute window", intervalDuration: "Duration (15-minute slots)", intervalReference: "Reference start (slot offset)", intervalStart: "First interval (ISO date/time)", intervalPrices: "Prices per 15 minutes (currency/kWh)", intervalSurplus: "PV surplus per 15 minutes (kWh)", gridOnly: "Assume no PV surplus",
+  intervalNote: "Enter consecutive 15-minute values separated by commas or newlines. Blank slots are unknown. Supply PV surplus or explicitly assume none. At most 672 slots (7 days). This is a simulation; no devices are controlled.",
+  intervalSlots: "Forecast intervals (15 minutes)", intervalForecastNote: "Select sensor attributes mapping ISO timestamps to 15-minute prices and optional surplus energy per interval. Loading replaces the interval inputs. No values are interpolated.",
+  priceTimeField: "Price timestamp field", priceValueField: "Price value field", surplusTimeField: "Surplus timestamp field", surplusValueField: "Surplus value field", listFieldsNote: "For list attributes, enter the field names for timestamps and values. Values must describe full 15-minute intervals.",
+  earliestSlot: "Earliest start (slot offset)", latestSlot: "Latest end (slot offset)",
+  intervalProfile: "Device energy per interval (kWh, optional)", profileNote: "Enter one value per operating interval for a variable load. When provided, the profile replaces the total energy input; leave it empty for constant power.",
   referenceStart: "Reference start (hour offset)", start: "First hour (ISO date/time)",
   investment: "Investment", grants: "Grants", annualSaving: "Annual saving", annualCost: "Annual costs",
   growth: "Saving growth (%)", degradation: "Degradation (%)", discount: "Discount rate (%)",
@@ -59,17 +71,21 @@ const EN = {
   grid: "Grid energy", solar: "Solar energy", plannedSaving: "Difference to reference",
   validWindows: "Valid windows", noWindow: "No complete operating window",
   nominal: "Nominal balance", discounted: "Discounted balance", payback: "Payback (years)",
+  irr: "Internal rate of return", irrNote: "Scenario IRR is shown only for one cash-flow sign change and a solution from −99.9% to 1000%. Otherwise it is unavailable.",
   discountedPayback: "Discounted payback (years)", dynamic: "Dynamic tariff", fixed: "Fixed tariff",
-  carbon: "Operational CO₂", planNote: "Supply consecutive hourly values separated by commas or newlines (decimal point). Blank slots are unknown. All scenarios are read-only; no devices are controlled.",
+  carbon: "Operational CO₂", planNote: "Supply consecutive hourly values separated by commas or newlines (decimal point). Blank slots are unknown. An entirely empty PV surplus list assumes no PV surplus. All scenarios are read-only; no devices are controlled.",
   invalid: "Check the entered values and time range.",
 };
 const DE = {
   overview: "Übersicht", chartTitle: "Verlauf und Prognose", chartNote: "Tageswerte · UTC", settings: "Referenzen und Analyseeinstellungen", diagnostics: "Datenqualität und Details", forecastTable: "Tagesprognose als Tabelle", missingDay: "Fehlende Daten", sources: "Prognosequellen", results: "Ergebnisse", cashflow: "Abgezinste Bilanz im Verlauf", year: "Jahr", planningNote: "Szenario wählen und Annahmen eingeben.",
   title: "HA Eco Analyse", area: "Bereich", figure: "Kennzahl", reference: "Wochenreferenz",
   refresh: "Aktualisieren", export: "CSV exportieren", loading: "Lädt…", missing: "Nicht verfügbar",
+  exportJson: "JSON exportieren", exportError: "Export nicht verfügbar: Die Analyse enthält ungültige Daten.",
+  inputsChanged: "Eingaben geändert. Bitte aktualisieren oder die Analyse erneut ausführen.",
   error: "Analyse nicht verfügbar. HA Eco prüfen und erneut versuchen.",
   recent: "Letzte 7 Tage", previous: "Vorherige 7 Tage", future: "Nächste 7 Tage",
   change: "Änderung", difference: "Abweichung zur Referenz", coverage: "Datenabdeckung",
+  rangeTestDays: "Testtage der Spanne", rangeTestCoverage: "Innerhalb früherer Spanne", rangeTestNote: "Die letzte Woche wird mit der zuvor beobachteten Spanne desselben Wochentags verglichen. Höchstens sieben Tage werden geprüft; dies ist kein kalibriertes Prognoseintervall.",
   complete: "Vollständige Tage", accuracy: "Testtage", mae: "MAE pro Tag",
   rmse: "RMSE pro Tag", bias: "Bias pro Tag", unusual: "Tage außerhalb der bisherigen Spanne",
   scenario30: "30-Tage-Szenario", scenario365: "365-Tage-Szenario",
@@ -79,14 +95,17 @@ const DE = {
   operationCount: "Vollständige Phasen", operationExcluded: "Unvollständige Phasen", operationEnergy: "Mittlere Energie je Phase",
   operationDuration: "Mittlere Dauer", operationIdle: "Mittlere Leistung in Ruhe-Stunden", operationActive: "Aktive Stunden",
   operationNote: "Stündliche Schätzung: Phasen müssen von gemessenen Ruhe-Stunden begrenzt sein. Lücken und Randphasen werden ausgeschlossen. Mehrere kurze Zyklen in einer Stunde sind nicht unterscheidbar.",
-  catalogTitle: "Energielabel-Referenz", catalogLoad: "Referenzen laden", catalogSelect: "Exaktes Modell auswählen", catalogCycles: "Bestätigte vergleichbare Zyklen in den letzten 7 Tagen", catalogCompare: "Mit Energielabel vergleichen", catalogApply: "Als Wochenreferenz übernehmen", catalogExpected: "Erwarteter Wochenverbrauch", catalogDifference: "Abweichung zum Label", catalogNote: "Herstellerangaben unter standardisierten Prüfbedingungen, keine unabhängigen Messungen. Modell, Programm und tatsächliche Zyklenzahl bestätigen. Wochenverbrauch kann Standby enthalten. Unterschiedliche Kapazitäten und Programme nicht gleichsetzen.",
+  catalogTitle: "Energielabel-Referenz", catalogLoad: "Referenzen laden", catalogSelect: "Exaktes Modell auswählen", catalogCycles: "Bestätigte vergleichbare Zyklen in den letzten 7 Tagen", catalogCompare: "Mit Energielabel vergleichen", catalogApply: "Als Wochenreferenz übernehmen", catalogExpected: "Erwarteter Wochenverbrauch", catalogDifference: "Abweichung zum Label", catalogNote: "Herstellerangaben unter standardisierten Prüfbedingungen, keine unabhängigen Messungen. Modell, Programm und tatsächliche Zyklenzahl bestätigen. Waschmaschinenwerte kombinieren volle und teilweise Beladungen; Trocknerwerte sind gewichtete Angaben je Trocknungszyklus; Kühlschrank-Jahreswerte werden gleichmäßig auf eine Woche umgerechnet. Nutzung und Standby können abweichen.",
+  catalogMatch: "Registrierter Hersteller und Modell stimmen überein. Vor dem Vergleich prüfen, ob der Zähler dieses Gerät misst.", catalogNoMatch: "Kein eindeutiges registriertes Modell gefunden. Ein bekanntes Modell kann manuell ausgewählt werden.",
+  catalogMatchUnavailable: "Die Suche nach dem registrierten Modell ist nicht verfügbar. Ein bekanntes Modell kann manuell ausgewählt werden.",
   profileLoad: "Profil laden", profileSave: "Profil speichern", profileDelete: "Profil löschen",
   profileSource: "Referenzquelle (eigene Angabe)", profileUnit: "Bezugseinheit", profileMissing: "Kein gespeichertes Profil",
   profileSaved: "Profil gespeichert", profileDeleted: "Profil gelöscht", profileError: "Profilaktion fehlgeschlagen",
   adaptiveTitle: "Adaptive Prognose", adaptiveModel: "Gewähltes Modell", adaptiveTotal: "Alternative nächste 7 Tage",
   adaptiveDays: "Unabhängige Testtage", adaptiveError: "Adaptiver MAE/Tag", baselineError: "Basis-MAE/Tag",
+  adaptiveRmse: "Adaptiver RMSE/Tag", baselineRmse: "Basis-RMSE/Tag", adaptiveBias: "Adaptiver Bias/Tag", baselineBias: "Basis-Bias/Tag",
   mean: "Wochentagsmittel", recent_weighted: "Gewichtetes Mittel", last_week: "Letzte Woche",
-  adaptiveNote: "Die Auswahl nutzt Woche 3, der Test Woche 4. Die Standardprognose bleibt unverändert. Fehler werden an denselben verfügbaren Tagen verglichen.",
+  adaptiveNote: "Die Auswahl nutzt Woche 3, der Test Woche 4. Die Standardprognose bleibt unverändert. Fehler werden an denselben verfügbaren Tagen verglichen. Bias ist Prognose minus Messwert: positiv bedeutet Überschätzung.",
   date: "Datum (UTC)", actual: "Ist", predicted: "Prognose", range: "Beobachtete Spanne",
   note: "Die Prognose nutzt die letzten 28 vollständigen UTC-Tage. Beobachtete Spannen sind keine Konfidenzintervalle. Längere Szenarien setzen eine unveränderte Wochenrate voraus.",
   gaps: "Fehlende Statistikwerte sind nicht null. HA Eco speichert teilweise keine unveränderten Stunden; lückenhafte Daten können eine Prognose verhindern.",
@@ -109,6 +128,12 @@ const DE = {
   forecastLoaded: "Verfügbare Prognosestunden", calculate: "Berechnen", priceList: "Stundenpreise (Währung/kWh)", surplusList: "Stündlicher PV-Überschuss (kWh)",
   energyList: "Stündlicher Netzbezug (kWh)", intensityList: "Stündliche CO₂-Faktoren (kg/kWh)",
   duration: "Dauer (Stunden)", energyInput: "Energie (kWh)", feedIn: "Einspeisevergütung je kWh",
+  intervals: "15-Minuten-Zeitfenster", intervalDuration: "Dauer (15-Minuten-Intervalle)", intervalReference: "Vergleichsstart (Intervalloffset)", intervalStart: "Erstes Intervall (ISO-Datum/Uhrzeit)", intervalPrices: "Preise je 15 Minuten (Währung/kWh)", intervalSurplus: "PV-Überschuss je 15 Minuten (kWh)", gridOnly: "Keinen PV-Überschuss annehmen",
+  intervalNote: "Aufeinanderfolgende 15-Minuten-Werte mit Komma oder Zeilenumbruch trennen. Leere Werte sind unbekannt. PV-Überschuss angeben oder ausdrücklich keinen annehmen. Höchstens 672 Intervalle (7 Tage). Die Simulation steuert keine Geräte.",
+  intervalSlots: "Prognoseintervalle (15 Minuten)", intervalForecastNote: "Sensorattribute mit ISO-Zeitstempeln für 15-Minuten-Preise und optional Überschussenergie je Intervall auswählen. Das Laden ersetzt die Intervalleingaben. Werte werden nicht interpoliert.",
+  priceTimeField: "Zeitfeld für Preise", priceValueField: "Wertefeld für Preise", surplusTimeField: "Zeitfeld für Überschuss", surplusValueField: "Wertefeld für Überschuss", listFieldsNote: "Bei Listenattributen die Feldnamen für Zeitstempel und Werte angeben. Werte müssen vollständige 15-Minuten-Intervalle beschreiben.",
+  earliestSlot: "Frühester Start (Intervalloffset)", latestSlot: "Spätestes Ende (Intervalloffset)",
+  intervalProfile: "Geräteenergie je Intervall (kWh, optional)", profileNote: "Für variable Leistung einen Wert je Betriebsintervall angeben. Das Profil ersetzt die Eingabe der Gesamtenergie; leer lassen für konstante Leistung.",
   referenceStart: "Vergleichsstart (Stundenoffset)", start: "Erste Stunde (ISO-Datum/Uhrzeit)",
   investment: "Investition", grants: "Förderungen", annualSaving: "Jährliche Ersparnis", annualCost: "Jährliche Kosten",
   growth: "Wachstum der Ersparnis (%)", degradation: "Alterung (%)", discount: "Abzinsung (%)",
@@ -118,8 +143,9 @@ const DE = {
   grid: "Netzbezug", solar: "PV-Strom", plannedSaving: "Abweichung zum Vergleich",
   validWindows: "Gültige Zeitfenster", noWindow: "Kein vollständiges Zeitfenster",
   nominal: "Nominale Bilanz", discounted: "Abgezinste Bilanz", payback: "Amortisation (Jahre)",
+  irr: "Interner Zinsfuß", irrNote: "Der Zinsfuß des Szenarios wird nur bei einem Vorzeichenwechsel und einer Lösung von −99,9 % bis 1000 % angezeigt. Andernfalls ist er nicht verfügbar.",
   discountedPayback: "Abgezinste Amortisation (Jahre)", dynamic: "Dynamischer Tarif", fixed: "Festtarif",
-  carbon: "Betriebsbedingtes CO₂", planNote: "Aufeinanderfolgende Stundenwerte mit Komma oder Zeilenumbruch trennen (Dezimalpunkt). Leere Werte sind unbekannt. Alle Szenarien sind lesend; keine Geräte werden gesteuert.",
+  carbon: "Betriebsbedingtes CO₂", planNote: "Aufeinanderfolgende Stundenwerte mit Komma oder Zeilenumbruch trennen (Dezimalpunkt). Leere Werte sind unbekannt. Eine vollständig leere PV-Überschussliste nimmt keinen PV-Überschuss an. Alle Szenarien sind lesend; keine Geräte werden gesteuert.",
   invalid: "Eingaben und Zeitraum prüfen.",
 };
 
@@ -143,6 +169,17 @@ export function parseSeries(value) {
     if (!Number.isFinite(number)) throw new Error("Invalid numeric value");
     return number;
   });
+}
+
+export function serializeSeries(values) {
+  return values.map((value) => value ?? "null").join(",");
+}
+
+export function jsonExport(result, supplements = {}) {
+  return JSON.stringify({ format: "ha-eco-analytics", version: 1, analysis: result, supplements }, (_key, value) => {
+    if (typeof value === "number" && !Number.isFinite(value)) throw new RangeError("Non-finite export value");
+    return value;
+  }, 2) + "\n";
 }
 
 export function alignTemperature(rows, start, count, timestampKey, valueKey, unit) {
@@ -299,6 +336,7 @@ const DASHBOARD_STYLE = `
   select,input,textarea,button { box-sizing:border-box; font:inherit; min-width:0; padding:11px 12px; border:1px solid var(--divider-color);
     border-radius:10px; background:var(--card-background-color); color:var(--primary-text-color); }
   input,select,textarea { width:100%; } textarea { min-height:84px; resize:vertical; }
+  input[type="checkbox"] { width:auto; justify-self:start; }
   button { cursor:pointer; font-weight:500; color:var(--primary-color); }
   button:disabled { opacity:.5; cursor:default; } button:hover:not(:disabled) { background:var(--secondary-background-color); }
   button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
@@ -329,7 +367,7 @@ const DASHBOARD_STYLE = `
   .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   .status { padding:16px; border:1px solid var(--divider-color); border-radius:12px; color:var(--secondary-text-color); }
   .result-panel { display:grid; gap:16px; }
-  .wide { grid-column:1/-1; } .scenario-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+  .wide { grid-column:1/-1; } .scenario-tabs { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); gap:8px; }
   .scenario-tabs button[aria-pressed="true"] { border-color:var(--primary-color); box-shadow:inset 0 -2px 0 var(--primary-color); }
   dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); gap:12px; margin:0; }
   dl .stat { margin:0; } dt,dd { margin:0; } dt { font-size:13px; color:var(--secondary-text-color); } dd { font-size:22px; font-weight:600; overflow-wrap:anywhere; }
@@ -360,7 +398,7 @@ function register() {
       this._operationThreshold = "100";
       this._weatherSensor = ""; this._weatherEntity = ""; this._weatherBase = "18";
       this._batteryInputs = {};
-      this._catalog = []; this._catalogId = ""; this._catalogCycles = "";
+      this._catalog = []; this._catalogId = ""; this._catalogCycles = ""; this._catalogMatchMessage = "";
       this._generation = 0;
       this._status = "loading";
     }
@@ -369,7 +407,7 @@ function register() {
 
     setConfig(config) {
       this._config = { ...config };
-      this._catalogId = ""; this._catalogCycles = ""; this._catalogComparison = undefined;
+      this._catalogId = ""; this._catalogCycles = ""; this._catalogComparison = undefined; this._catalogMatchMessage = "";
       this._area = config.area || "household";
       this._figure = config.figure || "energy";
       this._reference = config.reference == null ? "" : String(config.reference);
@@ -385,6 +423,7 @@ function register() {
       this._weather = undefined;
       this._profileMessage = "";
       this._result = undefined;
+      this._exportError = false;
       this._operation = undefined;
       this._areas = [];
       this._generation++;
@@ -418,6 +457,7 @@ function register() {
       this._busy = true;
       this._status = "loading";
       this._result = undefined;
+      this._exportError = false;
       this._operation = undefined;
       this._weather = undefined;
       this._weatherError = false;
@@ -465,8 +505,19 @@ function register() {
           type: DOMAIN + "/decision", mode: compare ? "compare_reference" : "reference_catalog", payload: JSON.stringify(payload),
         });
         if (generation !== this._generation) return;
-        if (compare) this._catalogComparison = response.result;
-        else this._catalog = response.result.references;
+        if (compare) this._catalogComparison = { ...response.result, inputs: payload };
+        else {
+          this._catalog = response.result.references;
+          this._catalogId = ""; this._catalogCycles = "";
+          try {
+            const match = await this._hass.callWS({ type: DOMAIN + "/reference_match", area: this._area });
+            if (generation !== this._generation) return;
+            if (match.reference) { this._catalogId = match.reference.id; this._catalogCycles = ""; }
+            this._catalogMatchMessage = match.reference ? "catalogMatch" : "catalogNoMatch";
+          } catch {
+            if (generation === this._generation) this._catalogMatchMessage = "catalogMatchUnavailable";
+          }
+        }
       } catch {
         if (generation === this._generation) this._catalogError = true;
       } finally {
@@ -495,7 +546,7 @@ function register() {
         const response = await this._hass.callWS({
           type: DOMAIN + "/decision", mode: "battery_analysis", payload: JSON.stringify(payload),
         });
-        if (generation === this._generation) this._battery = { ...response.result, currency: response.currency, start: charge.history_start, end: charge.forecast_start };
+        if (generation === this._generation) this._battery = { ...response.result, currency: response.currency, start: charge.history_start, end: charge.forecast_start, inputs: Object.fromEntries(Object.entries(payload).filter(([key]) => key !== "charge" && key !== "discharge")) };
       } catch {
         if (generation === this._generation) this._batteryError = true;
       } finally {
@@ -537,7 +588,7 @@ function register() {
         const result = await this._hass.callWS({
           type: DOMAIN + "/decision", mode: "weather_estimate", payload: JSON.stringify(payload),
         });
-        if (generation === this._generation) this._weather = result.result;
+        if (generation === this._generation) this._weather = { ...result.result, inputs: { temperature_sensor: sensor, weather_entity: weather, base_c: payload.base_c } };
       } catch {
         if (generation === this._generation) this._weatherError = true;
       } finally {
@@ -601,16 +652,23 @@ function register() {
       }
     }
 
-    _download() {
+    _download(kind = "csv") {
       if (!this._result) return;
-      const url = URL_GLOBAL().createObjectURL(new Blob([csvRows(this._result)], { type: "text/csv;charset=utf-8" }));
+      let contents;
+      const supplements = Object.fromEntries(Object.entries({ weather: this._weather, battery: this._battery, operation: this._operation, reference_comparison: this._catalogComparison }).filter(([, value]) => value != null));
+      try { contents = kind === "json" ? jsonExport(this._result, supplements) : csvRows(this._result); }
+      catch { this._exportError = true; this._render(); return; }
+      const hadError = this._exportError;
+      this._exportError = false;
+      const url = URL_GLOBAL().createObjectURL(new Blob([contents], { type: kind === "json" ? "application/json;charset=utf-8" : "text/csv;charset=utf-8" }));
       const anchor = el("a");
       anchor.href = url;
-      anchor.download = "ha-eco-analytics.csv";
+      anchor.download = "ha-eco-analytics." + kind;
       this.shadowRoot.append(anchor);
       anchor.click();
       anchor.remove();
       window.setTimeout(() => URL_GLOBAL().revokeObjectURL(url), 1000);
+      if (hadError) this._render();
     }
 
     _render() {
@@ -624,6 +682,22 @@ function register() {
       style.textContent = DASHBOARD_STYLE;
       const card = el("ha-card");
       const body = el("div", undefined, "body");
+      const analysisOutput = el("div", undefined, "body"); analysisOutput.style.padding = "0";
+      const additional = el("div", undefined, "body"); additional.style.padding = "0";
+      const dependentButtons = [];
+      const staleNotice = el("p", t.inputsChanged, "status");
+      let staleNoticeShown = false;
+      const invalidateSupplements = () => {
+        this._operation = undefined; this._battery = undefined; this._weather = undefined;
+        additional.remove();
+        if (!staleNoticeShown) { body.append(staleNotice); staleNoticeShown = true; }
+      };
+      const invalidateAnalysis = () => {
+        this._result = undefined;
+        analysisOutput.remove();
+        for (const button of dependentButtons) button.disabled = true;
+        invalidateSupplements();
+      };
       body.append(heading(this._config.title || t.title, t.chartNote, "mdi:chart-box-outline"));
       const filters = el("div", undefined, "filters");
       const controls = el("div", undefined, "controls");
@@ -643,7 +717,7 @@ function register() {
       };
       select(t.area, this._areas.map((a) => [a.id, a.id === "battery" ? t.battery : a.name]), this._area, (id) => {
         this._area = id;
-        this._catalogId = ""; this._catalogCycles = ""; this._catalogComparison = undefined;
+        this._catalogId = ""; this._catalogCycles = ""; this._catalogComparison = undefined; this._catalogMatchMessage = "";
         this._reference = "";
         this._budget = "";
         this._quantity = "";
@@ -672,7 +746,7 @@ function register() {
       ref.step = "any";
       ref.value = this._reference;
       ref.disabled = this._busy;
-      ref.addEventListener("input", () => { this._reference = ref.value; });
+      ref.addEventListener("input", () => { this._reference = ref.value; invalidateAnalysis(); });
       refLabel.append(ref);
       controls.append(refLabel);
       const numeric = (name, value, setter) => {
@@ -684,9 +758,9 @@ function register() {
         label.append(input); controls.append(label);
       };
       if (["cost", "import_cost"].includes(this._figure))
-        numeric(t.budget, this._budget, (v) => { this._budget = v; });
+        numeric(t.budget, this._budget, (v) => { this._budget = v; invalidateAnalysis(); });
       if (["energy", "cost", "heat", "saving", "export", "distance", "charge", "discharge", "import_cost", "battery_saving"].includes(this._figure))
-        numeric(t.quantity, this._quantity, (v) => { this._quantity = v; });
+        numeric(t.quantity, this._quantity, (v) => { this._quantity = v; invalidateAnalysis(); });
       const textInput = (name, value, limit, setter) => {
         const label = el("label", name);
         const input = el("input"); input.type = "text"; input.maxLength = limit;
@@ -695,17 +769,17 @@ function register() {
         label.append(input); controls.append(label);
       };
       textInput(t.profileSource, this._profileSource, 500, (v) => { this._profileSource = v; });
-      textInput(t.profileUnit, this._quantityUnit, 40, (v) => { this._quantityUnit = v; });
-      if (area?.kind === "device") numeric(t.operationThreshold, this._operationThreshold, (v) => { this._operationThreshold = v; });
+      textInput(t.profileUnit, this._quantityUnit, 40, (v) => { this._quantityUnit = v; invalidateAnalysis(); });
+      if (area?.kind === "device") numeric(t.operationThreshold, this._operationThreshold, (v) => { this._operationThreshold = v; invalidateSupplements(); });
       const heating = ["energy", "heat"].includes(this._figure) && !["solar", "grid", "wallbox", "battery"].includes(this._area);
       if (heating) {
-        textInput(t.weatherSensor, this._weatherSensor, 255, (v) => { this._weatherSensor = v; });
-        textInput(t.weatherEntity, this._weatherEntity, 255, (v) => { this._weatherEntity = v; });
-        numeric(t.weatherBase, this._weatherBase, (v) => { this._weatherBase = v; });
+        textInput(t.weatherSensor, this._weatherSensor, 255, (v) => { this._weatherSensor = v; invalidateSupplements(); });
+        textInput(t.weatherEntity, this._weatherEntity, 255, (v) => { this._weatherEntity = v; invalidateSupplements(); });
+        numeric(t.weatherBase, this._weatherBase, (v) => { this._weatherBase = v; invalidateSupplements(); });
       }
       if (this._area === "battery") {
         for (const [key, label] of [["capacity_kwh", "batteryCapacity"], ["start_soc", "batteryStartSoc"], ["end_soc", "batteryEndSoc"], ["period_saving", "batterySaving"], ["investment", "batteryInvestment"], ["annual_cost", "batteryAnnualCost"]]) {
-          numeric(t[label], this._batteryInputs[key] || "", (v) => { this._batteryInputs[key] = v; });
+          numeric(t[label], this._batteryInputs[key] || "", (v) => { this._batteryInputs[key] = v; invalidateSupplements(); });
         }
       }
       settings.append(controls);
@@ -721,7 +795,7 @@ function register() {
       }
       if (heating && this._result) {
         const button = el("button", t.weatherRun); button.disabled = this._busy;
-        button.addEventListener("click", () => void this._analyzeWeather()); actions.append(button);
+        button.addEventListener("click", () => void this._analyzeWeather()); actions.append(button); dependentButtons.push(button);
       }
       if (area?.kind === "device") {
         const operation = el("button", t.operationRun);
@@ -744,12 +818,20 @@ function register() {
         const download = el("button", t.export);
         download.addEventListener("click", () => this._download());
         toolbar.append(download);
+        dependentButtons.push(download);
+        const downloadJson = el("button", t.exportJson);
+        downloadJson.addEventListener("click", () => this._download("json"));
+        toolbar.append(downloadJson);
+        dependentButtons.push(downloadJson);
       }
+      if (this._exportError) { const message = el("p", t.exportError); message.setAttribute("role", "alert"); toolbar.append(message); }
       settings.append(actions);
       if (area?.kind === "device" && this._figure === "energy") {
+        const comparisonOutput = el("div");
         settings.append(el("h3", t.catalogTitle), el("p", t.catalogNote));
         const load = el("button", t.catalogLoad); load.disabled = this._busy;
         load.addEventListener("click", () => void this._referenceCatalog()); settings.append(load);
+        if (this._catalogMatchMessage) settings.append(el("p", t[this._catalogMatchMessage]));
         if (this._catalog.length) {
           const label = el("label", t.catalogSelect);
           const select = el("select");
@@ -759,7 +841,7 @@ function register() {
             option.value = reference.id; select.append(option);
           }
           select.value = this._catalogId; select.disabled = this._busy;
-          select.addEventListener("change", () => { this._catalogId = select.value; this._catalogCycles = ""; this._catalogComparison = undefined; this._render(); });
+          select.addEventListener("change", () => { this._catalogId = select.value; this._catalogCycles = ""; this._catalogComparison = undefined; this._catalogMatchMessage = ""; this._render(); });
           label.append(select); settings.append(label);
           const chosen = this._catalog.find((item) => item.id === this._catalogId);
           if (chosen) {
@@ -770,7 +852,10 @@ function register() {
               const cycleLabel = el("label", t.catalogCycles);
               const cycles = el("input"); cycles.type = "number"; cycles.min = "1"; cycles.step = "1";
               cycles.value = this._catalogCycles; cycles.disabled = this._busy;
-              cycles.addEventListener("input", () => { this._catalogCycles = cycles.value; this._catalogComparison = undefined; });
+              cycles.addEventListener("input", () => {
+                this._catalogCycles = cycles.value; this._catalogComparison = undefined;
+                comparisonOutput.replaceChildren(el("p", t.inputsChanged));
+              });
               cycleLabel.append(cycles); settings.append(cycleLabel);
             }
             const compare = el("button", t.catalogCompare); compare.disabled = this._busy || !this._result;
@@ -780,8 +865,8 @@ function register() {
         if (this._catalogError) settings.append(el("p", t.error));
         if (this._catalogComparison) {
           const comparison = this._catalogComparison;
-          settings.append(el("p", t.catalogExpected + ": " + format(comparison.expected_week_kwh, "kWh")));
-          settings.append(el("p", t.catalogDifference + ": " + format(comparison.difference_kwh, "kWh") + " (" + format(comparison.difference_percent, "%") + ")"));
+          comparisonOutput.append(el("p", t.catalogExpected + ": " + format(comparison.expected_week_kwh, "kWh")));
+          comparisonOutput.append(el("p", t.catalogDifference + ": " + format(comparison.difference_kwh, "kWh") + " (" + format(comparison.difference_percent, "%") + ")"));
           const apply = el("button", t.catalogApply); apply.disabled = this._busy;
           apply.addEventListener("click", () => {
             if (this._catalogComparison !== comparison) { this._render(); return; }
@@ -789,8 +874,9 @@ function register() {
             this._quantity = ""; this._quantityUnit = "";
             this._profileSource = "EPREL " + comparison.reference.id + " · " + comparison.reference.model + " · " + comparison.reference.source;
             void this._load();
-          }); settings.append(apply);
+          }); comparisonOutput.append(apply);
         }
+        settings.append(comparisonOutput);
       }
       if (this._profileMessage) {
         const status = el("p", t[this._profileMessage]); status.setAttribute("role", "status"); settings.append(status);
@@ -800,7 +886,6 @@ function register() {
         status.setAttribute("role", "status");
         body.append(status);
       }
-      const additional = el("div", undefined, "body"); additional.style.padding = "0";
       if (area?.kind === "device" && this._operationError) additional.append(el("p", t.error));
       if (area?.kind === "device" && this._operation) {
         const operation = this._operation;
@@ -855,10 +940,10 @@ function register() {
         stat(t.previous, result.previous_week);
         stat(t.future, result.next_week_total);
         stat(t.change, result.change_percent, "%");
-        body.append(stats);
+        analysisOutput.append(stats);
         const dates = [...result.daily_history.map((_, i) => utcDay(result.history_start, i).slice(5)), ...result.next_week.map((_, i) => utcDay(result.forecast_start, i).slice(5))];
-        body.append(dailyChart(result.daily_history, result.next_week, dates, t, format, unit));
-        if (result.coverage_percent < 100 || result.next_week_total == null) body.append(el("p", t.gaps, "status"));
+        analysisOutput.append(dailyChart(result.daily_history, result.next_week, dates, t, format, unit));
+        if (result.coverage_percent < 100 || result.next_week_total == null) analysisOutput.append(el("p", t.gaps, "status"));
         const diagnostic = detailsSection(t.diagnostics, Boolean(this._diagnosticsOpen));
         diagnostic.addEventListener("toggle", () => { if (diagnostic.isConnected) this._diagnosticsOpen = diagnostic.open; });
         stats = el("div", undefined, "stats");
@@ -872,11 +957,16 @@ function register() {
         stat(t.rmse, result.rmse);
         stat(t.bias, result.bias);
         stat(t.unusual, result.unusual_days.length, "/ 7");
+        if (result.range_test_days != null) {
+          stat(t.rangeTestDays, result.range_test_days, "/ 7");
+          stat(t.rangeTestCoverage, result.range_test_percent, "%");
+        }
         if (result.model === "weekday_mean") {
           stat(t.scenario30, result.scenario_30_days);
           stat(t.scenario365, result.scenario_365_days);
         }
         diagnostic.append(stats);
+        if (result.range_test_days != null) diagnostic.append(el("p", t.rangeTestNote));
         const wrapper = el("div", undefined, "table");
         const table = el("table");
         const head = el("thead");
@@ -899,7 +989,7 @@ function register() {
         const forecastDetails = detailsSection(t.forecastTable);
         forecastDetails.append(wrapper);
         diagnostic.append(forecastDetails, el("p", t.note));
-        body.append(diagnostic);
+        analysisOutput.append(diagnostic);
         if (heating && this._weatherError) additional.append(el("p", t.error));
         if (heating && this._weather) {
           const weather = this._weather;
@@ -932,10 +1022,15 @@ function register() {
           item(t.adaptiveDays, format(adaptive.test_days, "/ 7"));
           item(t.adaptiveError, format(adaptive.test_mae, unit));
           item(t.baselineError, format(adaptive.baseline_test_mae, unit));
+          item(t.adaptiveRmse, format(adaptive.test_rmse, unit));
+          item(t.baselineRmse, format(adaptive.baseline_test_rmse, unit));
+          item(t.adaptiveBias, format(adaptive.test_bias, unit));
+          item(t.baselineBias, format(adaptive.baseline_test_bias, unit));
           diagnostic.append(summary, el("p", t.adaptiveNote));
         }
 
       }
+      if (analysisOutput.childNodes.length) body.append(analysisOutput);
       if (additional.childNodes.length) body.append(additional);
       body.append(settings);
       card.append(body);
@@ -950,6 +1045,8 @@ function register() {
       this._mode = "schedule";
       this._values = {
         prices: "", surplus: "", energy: "1", duration: "1", feed_in: "0",
+        interval_prices: "", interval_surplus: "", interval_start: "", interval_duration: "1", interval_reference: "0", interval_slots: "96", interval_earliest: "", interval_latest: "", interval_profile: "",
+        price_time_field: "start", price_value_field: "value", surplus_time_field: "start", surplus_value_field: "value",
         reference_start: "0", start: "", investment: "", grants: "0",
         annual_saving: "", annual_cost: "0", growth_pct: "0", degradation_pct: "0",
         discount_pct: "0", years: "25", replacement_year: "0", replacement_cost: "0",
@@ -958,13 +1055,15 @@ function register() {
         surplus_entity: "", surplus_attribute: "forecast", surplus_unit: "kWh", forecast_hours: "48", base_load: "",
       };
       this._generation = 0;
+      this._gridOnly = false;
     }
     static getStubConfig() { return { mode: "schedule" }; }
     setConfig(config) {
       this._config = { ...config };
-      this._mode = ["schedule", "economics", "tariffs", "emissions"].includes(config.mode) ? config.mode : "schedule";
+      this._mode = ["schedule", "schedule_intervals", "economics", "tariffs", "emissions"].includes(config.mode) ? config.mode : "schedule";
+      this._gridOnly = config.grid_only === true;
       for (const key of Object.keys(this._values)) {
-        if (config[key] != null) this._values[key] = Array.isArray(config[key]) ? config[key].join(",") : String(config[key]);
+        if (config[key] != null) this._values[key] = Array.isArray(config[key]) ? serializeSeries(config[key]) : String(config[key]);
       }
       this._result = undefined;
       this._error = false;
@@ -987,16 +1086,24 @@ function register() {
       try {
         const attribute = (entity, name) => {
           const value = this._hass.states[entity.trim()]?.attributes?.[name.trim()];
-          if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Missing forecast mapping");
+          if (!value || typeof value !== "object" || (!intervalMode && Array.isArray(value))) throw new Error("Missing forecast mapping");
           return value;
         };
-        const start = new Date(Math.ceil(Date.now() / 3600000) * 3600000).toISOString();
+        const intervalMode = this._mode === "schedule_intervals";
+        const step = intervalMode ? 900000 : 3600000;
+        const start = new Date(Math.ceil(Date.now() / step) * step).toISOString();
         const payload = {
-          start, hours: Number(v.forecast_hours), prices: attribute(v.price_entity, v.price_attribute),
+          start, prices: attribute(v.price_entity, v.price_attribute),
           price_unit: v.price_unit.trim(), surplus_unit: v.surplus_unit.trim(),
         };
+        if (intervalMode) {
+          payload.slots = Number(v.interval_slots);
+          payload.price_timestamp_field = v.price_time_field.trim(); payload.price_value_field = v.price_value_field.trim();
+          payload.surplus_timestamp_field = v.surplus_time_field.trim(); payload.surplus_value_field = v.surplus_value_field.trim();
+        }
+        else payload.hours = Number(v.forecast_hours);
         if (v.surplus_entity.trim()) payload.surplus = attribute(v.surplus_entity, v.surplus_attribute);
-        else if (v.base_load.trim()) {
+        else if (!intervalMode && v.base_load.trim()) {
           const estimate = await this._hass.callWS({
             type: DOMAIN + "/pv_forecast", start, hours: v.forecast_hours, base_load: v.base_load,
           });
@@ -1005,16 +1112,18 @@ function register() {
           payload.surplus_unit = "kWh";
         }
         const response = await this._hass.callWS({
-          type: DOMAIN + "/decision", mode: "forecast_inputs", payload: JSON.stringify(payload),
+          type: DOMAIN + "/decision", mode: intervalMode ? "forecast_interval_inputs" : "forecast_inputs", payload: JSON.stringify(payload),
         });
         if (generation !== this._generation) return;
         const result = response.result;
-        v.start = result.start;
-        v.prices = result.prices.map((value) => value ?? "").join(",");
-        v.surplus = result.surplus ? result.surplus.map((value) => value ?? "").join(",") : "";
-        v.reference_start = "0";
-        this._forecastInfo = result.price_hours + "/" + result.prices.length +
-          (result.surplus ? " · PV " + result.surplus_hours + "/" + result.surplus.length : "");
+        v[intervalMode ? "interval_start" : "start"] = result.start;
+        v[intervalMode ? "interval_prices" : "prices"] = serializeSeries(result.prices);
+        v[intervalMode ? "interval_surplus" : "surplus"] = result.surplus ? serializeSeries(result.surplus) : "";
+        v[intervalMode ? "interval_reference" : "reference_start"] = "0";
+        if (intervalMode) { v.interval_earliest = ""; v.interval_latest = ""; }
+        if (intervalMode && result.surplus) this._gridOnly = false;
+        this._forecastInfo = (intervalMode ? result.price_slots : result.price_hours) + "/" + result.prices.length +
+          (result.surplus ? " · PV " + (intervalMode ? result.surplus_slots : result.surplus_hours) + "/" + result.surplus.length : "");
       } catch {
         if (generation === this._generation) this._error = true;
       } finally {
@@ -1040,6 +1149,17 @@ function register() {
           if (v.surplus.trim()) payload.surplus = parseSeries(v.surplus);
           if (v.start.trim() && (!/T.*(?:Z|[+-]\d\d:\d\d)$/.test(v.start) || !Number.isFinite(Date.parse(v.start))))
             throw new Error("Invalid offset-aware time");
+        } else if (this._mode === "schedule_intervals") {
+          payload = { prices: parseSeries(v.interval_prices), duration_slots: num("interval_duration"),
+            slot_minutes: 15, feed_in: num("feed_in"), reference_start_slot: num("interval_reference") };
+          if (v.interval_profile.trim()) payload.load_profile = parseSeries(v.interval_profile);
+          else payload.energy = num("energy");
+          if (v.interval_surplus.trim()) payload.surplus = parseSeries(v.interval_surplus);
+          if (this._gridOnly) payload.grid_only = true;
+          if (v.interval_earliest.trim()) payload.earliest_slot = num("interval_earliest");
+          if (v.interval_latest.trim()) payload.latest_slot = num("interval_latest");
+          if (v.interval_start.trim() && (!/T.*(?:Z|[+-]\d\d:\d\d)$/.test(v.interval_start) || !Number.isFinite(Date.parse(v.interval_start)) || Date.parse(v.interval_start) % 900000 !== 0))
+            throw new Error("Invalid interval start");
         } else if (this._mode === "economics") {
           payload = Object.fromEntries(["investment", "grants", "annual_saving", "annual_cost", "growth_pct", "degradation_pct", "discount_pct", "years", "replacement_year", "replacement_cost"].map((key) => [key, num(key)]));
         } else if (this._mode === "tariffs") {
@@ -1065,16 +1185,17 @@ function register() {
       const body = el("div", undefined, "body");
       body.append(heading(t.planTitle, t.planningNote, "mdi:calendar-clock"));
       const modes = el("div", undefined, "scenario-tabs");
-      for (const key of ["schedule", "economics", "tariffs", "emissions"]) {
-        const button = el("button", t[key]); button.disabled = this._busy;
+      for (const key of ["schedule", "schedule_intervals", "economics", "tariffs", "emissions"]) {
+        const button = el("button", t[key === "schedule_intervals" ? "intervals" : key]); button.disabled = this._busy;
         button.setAttribute("aria-pressed", String(this._mode === key));
         button.addEventListener("click", () => {
-          this._mode = key; this._result = undefined; this._error = false; this._render();
+          this._mode = key; this._result = undefined; this._error = false; this._forecastInfo = undefined; this._render();
         });
         modes.append(button);
       }
       body.append(modes);
       const results = el("div", undefined, "body"); results.style.padding = "0";
+      const invalidateResult = () => { this._result = undefined; results.remove(); };
       const form = el("div", undefined, "result-panel");
       const fields = el("div", undefined, "fields");
       const sourceFields = el("div", undefined, "fields");
@@ -1084,7 +1205,7 @@ function register() {
         const input = el(type === "textarea" ? "textarea" : "input");
         if (type !== "textarea") { input.type = type; if (type === "number") input.step = "any"; }
         input.value = this._values[key]; input.disabled = this._busy;
-        input.addEventListener("input", () => { this._values[key] = input.value; });
+        input.addEventListener("input", () => { this._values[key] = input.value; invalidateResult(); });
         label.append(input); target.append(label);
       };
       if (this._mode === "schedule") {
@@ -1097,6 +1218,24 @@ function register() {
         field("prices", "priceList", "textarea"); field("surplus", "surplusList", "textarea");
         field("start", "start", "text"); field("duration", "duration"); field("energy", "energyInput");
         field("feed_in", "feedIn"); field("reference_start", "referenceStart");
+      } else if (this._mode === "schedule_intervals") {
+        target = sourceFields;
+        field("price_entity", "priceEntity", "text"); field("price_attribute", "priceAttribute", "text");
+        field("price_unit", "priceUnit", "text"); field("interval_slots", "intervalSlots");
+        field("surplus_entity", "surplusEntity", "text"); field("surplus_attribute", "surplusAttribute", "text");
+        field("surplus_unit", "surplusUnit", "text");
+        field("price_time_field", "priceTimeField", "text"); field("price_value_field", "priceValueField", "text");
+        field("surplus_time_field", "surplusTimeField", "text"); field("surplus_value_field", "surplusValueField", "text");
+        target = fields;
+        field("interval_prices", "intervalPrices", "textarea"); field("interval_surplus", "intervalSurplus", "textarea");
+        field("interval_start", "intervalStart", "text"); field("interval_duration", "intervalDuration"); field("energy", "energyInput");
+        field("feed_in", "feedIn"); field("interval_reference", "intervalReference");
+        field("interval_earliest", "earliestSlot"); field("interval_latest", "latestSlot");
+        field("interval_profile", "intervalProfile", "textarea");
+        const label = el("label", t.gridOnly);
+        const checkbox = el("input"); checkbox.type = "checkbox"; checkbox.checked = this._gridOnly; checkbox.disabled = this._busy;
+        checkbox.addEventListener("change", () => { this._gridOnly = checkbox.checked; invalidateResult(); });
+        label.append(checkbox); fields.append(label);
       } else if (this._mode === "economics") {
         for (const [key, title] of [["investment","investment"],["grants","grants"],["annual_saving","annualSaving"],["annual_cost","annualCost"],["growth_pct","growth"],["degradation_pct","degradation"],["discount_pct","discount"],["years","years"],["replacement_year","replacementYear"],["replacement_cost","replacementCost"]]) field(key, title);
       } else {
@@ -1106,11 +1245,14 @@ function register() {
           field("dynamic_fee", "dynamicFee"); field("fixed_fee", "fixedFee");
         } else field("intensity", "intensityList", "textarea");
       }
-      form.append(fields, el("p", t.planNote));
-      if (this._mode === "schedule") {
+      form.append(fields, el("p", this._mode === "schedule_intervals" ? t.intervalNote : t.planNote));
+      if (this._mode === "schedule_intervals") form.append(el("p", t.profileNote));
+      if (this._mode === "schedule" || this._mode === "schedule_intervals") {
         const sources = detailsSection(t.sources, Boolean(this._sourcesOpen));
         sources.addEventListener("toggle", () => { if (sources.isConnected) this._sourcesOpen = sources.open; });
-        sources.append(sourceFields, el("p", t.forecastNote), el("p", t.nativePVNote));
+        sources.append(sourceFields, el("p", this._mode === "schedule_intervals" ? t.intervalForecastNote : t.forecastNote));
+        if (this._mode === "schedule_intervals") sources.append(el("p", t.listFieldsNote));
+        if (this._mode === "schedule") sources.append(el("p", t.nativePVNote));
         const load = el("button", t.loadForecast);
         load.disabled = this._busy || !this._hass;
         load.addEventListener("click", () => void this._loadForecast());
@@ -1132,20 +1274,23 @@ function register() {
         const format = (value, unit = "") => typeof value === "number" && Number.isFinite(value)
           ? new Intl.NumberFormat(language(this._hass), { maximumFractionDigits: 2 }).format(value) + (unit ? " " + unit : "") : "—";
         const row = (title, value) => { const tile = el("div", undefined, "stat"); tile.append(el("dt", t[title]), el("dd", value)); list.append(tile); };
-        if (this._mode === "schedule") {
+        if (this._mode === "schedule" || this._mode === "schedule_intervals") {
           if (data.best) {
-            const start = this._values.start.trim();
-            const hour = (offset) => start ? new Date(Date.parse(start) + offset * 3600000).toLocaleString(language(this._hass), {timeZone: "UTC", timeZoneName: "short"}) : "+" + offset + " h";
-            row("best", hour(data.best.start_hour) + " – " + hour(data.best.end_hour));
+            const intervalMode = this._mode === "schedule_intervals";
+            const start = (intervalMode ? this._values.interval_start : this._values.start).trim();
+            const minutes = intervalMode ? 15 : 60;
+            const time = (offset) => start ? new Date(Date.parse(start) + offset * minutes * 60000).toLocaleString(language(this._hass), {timeZone: "UTC", timeZoneName: "short"}) : "+" + offset * minutes + " min";
+            row("best", time(intervalMode ? data.best.start_slot : data.best.start_hour) + " – " + time(intervalMode ? data.best.end_slot : data.best.end_hour));
             row("plannedCost", format(data.best.cost, currency));
             row("grid", format(data.best.grid_kwh, "kWh")); row("solar", format(data.best.solar_kwh, "kWh"));
             row("referenceCost", format(data.reference?.cost, currency)); row("plannedSaving", format(data.saving, currency));
-          } else body.append(el("p", t.noWindow));
+          } else results.append(el("p", t.noWindow));
           row("validWindows", format(data.valid_windows));
         } else if (this._mode === "economics") {
           row("nominal", format(data.nominal_balance.at(-1), currency));
           row("discounted", format(data.discounted_balance.at(-1), currency));
           row("payback", format(data.payback_year)); row("discountedPayback", format(data.discounted_payback_year));
+          row("irr", format(data.irr_percent, "%"));
         } else if (this._mode === "tariffs") {
           row("grid", format(data.energy_kwh, "kWh")); row("dynamic", format(data.dynamic_cost, currency));
           row("fixed", format(data.fixed_cost, currency)); row("plannedSaving", format(data.saving, currency));
@@ -1154,6 +1299,7 @@ function register() {
         }
         results.append(el("h3", t.results), list);
         if (this._mode === "economics" && Array.isArray(data.discounted_balance)) {
+          results.append(el("p", t.irrNote));
           results.append(dailyChart(data.discounted_balance, [], data.discounted_balance.map((_, i) => String(i)), t, format, currency, t.cashflow, t.economics));
         }
       }

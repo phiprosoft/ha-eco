@@ -28,6 +28,7 @@ from homeassistant.components.recorder.statistics import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 from homeassistant.util import dt as dt_util, slugify
 
@@ -84,6 +85,23 @@ class DeviceMeter:
     included_in: str | None
     power: str | None = None
     """The sensor of its power right now, if the energy dashboard knows one."""
+
+
+def device_identity(hass: HomeAssistant, statistic_id: str) -> tuple[str, str] | None:
+    """Read complete manufacturer/model metadata for a registered meter.
+
+    External statistics and entities without a linked device have no identity.
+    Registry association alone does not prove which appliance a meter measures.
+    """
+    entity = er.async_get(hass).async_get(statistic_id)
+    if entity is None or entity.device_id is None:
+        return None
+    device = dr.async_get(hass).async_get(
+        entity.device_id, include_child_devices=False, include_composite_devices=False
+    )
+    if device is None or not device.manufacturer or not device.model:
+        return None
+    return device.manufacturer, device.model
 
 
 @dataclass(frozen=True, slots=True)

@@ -24,7 +24,10 @@ class AdaptiveForecast(TypedDict):
     test_days: int
     test_mae: float | None
     test_rmse: float | None
+    test_bias: float | None
     baseline_test_mae: float | None
+    baseline_test_rmse: float | None
+    baseline_test_bias: float | None
 
 
 def _predict(days: Sequence[float | None], model: Model) -> list[float | None]:
@@ -71,7 +74,11 @@ def adaptive_forecast(days: Sequence[float | None]) -> AdaptiveForecast:
         index
         for index, observed in enumerate(validation)
         if observed is not None
-        and all(predictions[index] is not None for predictions in candidates.values())
+        and all(
+            prediction is not None and math.isfinite(prediction - observed)
+            for predictions in candidates.values()
+            for prediction in [predictions[index]]
+        )
     ]
     scores: dict[Model, float] = {}
     if len(comparable) >= MIN_VALIDATION_DAYS:
@@ -90,7 +97,13 @@ def adaptive_forecast(days: Sequence[float | None]) -> AdaptiveForecast:
     paired_errors: list[float] = []
     baseline_errors: list[float] = []
     for predicted, reference, observed in zip(chosen, baseline, actual, strict=True):
-        if predicted is not None and reference is not None and observed is not None:
+        if (
+            predicted is not None
+            and reference is not None
+            and observed is not None
+            and math.isfinite(predicted - observed)
+            and math.isfinite(reference - observed)
+        ):
             paired_errors.append(predicted - observed)
             baseline_errors.append(reference - observed)
     forecast = _predict(days, selected)
@@ -107,10 +120,19 @@ def adaptive_forecast(days: Sequence[float | None]) -> AdaptiveForecast:
         "test_mae": mean(abs(error) for error in paired_errors)
         if paired_errors
         else None,
-        "test_rmse": math.hypot(*paired_errors) / math.sqrt(len(paired_errors))
+        "test_rmse": math.hypot(
+            *(error / math.sqrt(len(paired_errors)) for error in paired_errors)
+        )
         if paired_errors
         else None,
+        "test_bias": mean(paired_errors) if paired_errors else None,
         "baseline_test_mae": mean(abs(error) for error in baseline_errors)
         if baseline_errors
         else None,
+        "baseline_test_rmse": math.hypot(
+            *(error / math.sqrt(len(baseline_errors)) for error in baseline_errors)
+        )
+        if baseline_errors
+        else None,
+        "baseline_test_bias": mean(baseline_errors) if baseline_errors else None,
     }

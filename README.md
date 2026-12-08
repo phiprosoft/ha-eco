@@ -229,7 +229,11 @@ reference: 100
 
 The card offers the areas and figures actually configured in Home Assistant,
 a manual reference, historical comparisons, forecast days and observed weekday
-ranges, data coverage, backtest errors, rate scenarios and CSV export.
+ranges, data coverage, backtest errors, rate scenarios and CSV or JSON export.
+JSON exports the selected backend analysis, including its quality indicators,
+and any completed weather, battery, operating-period or reference comparison
+shown for that selection. Supplied scenario inputs accompany the relevant
+supplements; absent supplements are omitted rather than represented as zero.
 The reference is optional and is in the same unit as the weekly figure.
 For an additive figure, an optional `quantity` divides the observed weekly
 total by a user-supplied reference quantity (for example installed kWp, number
@@ -254,8 +258,8 @@ keeps its stored layout; only strategy-managed views receive the new layout.
 Each available analysis figure also registers an optional seven-day forecast
 sensor. Enable the desired entities on the HA Eco integration page to use
 them in automations. They are disabled by default, poll at most hourly when
-enabled, and expose coverage, backtest errors, recent and prior weekly
-figures, and rate scenarios as attributes. Reload the integration after
+enabled, and expose coverage, backtest errors, the held-out range check,
+recent and prior weekly figures, and rate scenarios as attributes. Reload the integration after
 changing the energy dashboard's available devices to refresh the sensor list.
 
 
@@ -286,6 +290,9 @@ energy affect it. Estimated car distances are still estimates.
 The result includes daily history, observation coverage, the historical
 minimum and maximum for each weekday, and days outside the earlier observed
 range. Those ranges are descriptive, not calibrated confidence intervals.
+The independent final week is also checked against the preceding weekday
+ranges, reporting the number of comparable days and their fraction inside the
+range. This test has at most seven days and does not establish calibration.
 For additive figures, 30- and 365-day scenarios hold the weekly forecast rate
 constant; they are not seasonally adjusted annual predictions.
 An optional `reference` numeric string compares the last complete week
@@ -299,7 +306,11 @@ and the fourth independently evaluates the selected and baseline models on
 identical days. With too little validation data it retains the mean. It then
 predicts using all four weeks. The dashboard and sensor attributes expose
 this alternative alongside the unchanged standard forecast. Its errors do
-not constitute calibrated uncertainty intervals.
+not constitute calibrated uncertainty intervals. MAE, RMSE and signed bias
+(forecast minus observation) compare both models on the same available test
+days. These metrics describe the short holdout, not long-term forecast quality.
+Days whose prediction errors cannot be represented as finite numbers are
+excluded from both sides of the adaptive comparison.
 
 The historical baseline never modifies recorded statistics or controls
 devices. Manufacturer reference datasets are not included.
@@ -317,15 +328,18 @@ The model fits nonnegative heating sensitivity to hourly degree-days, trains
 on the first 21 days and compares the independent final seven days against
 a constant-demand baseline. At least 14 valid training days, sufficient
 temperature variation and positive sensitivity are required. The model refits
-on all 28 days for the next seven UTC days. Missing hourly values invalidate
-a day; partial future days remain unavailable. Extrapolation is flagged.
+on all 28 days for the next seven UTC days. If its fitted base demand would be
+negative, it fits the sensitivity again with the base constrained to zero.
+Missing hourly values invalidate a day; partial future days remain
+unavailable. Extrapolation is flagged.
 The alternative estimate does not replace the ordinary forecast, use weather
 for cooling, or provide calibrated confidence intervals.
 
 ### Source-checked energy-label references
 
-Individual device energy analysis offers a small offline EPREL starter
-catalogue of five exact models (washing machines, dishwashers and a fridge).
+Individual device energy analysis offers an offline EPREL catalogue snapshot
+of nineteen exact models (washing machines, dishwashers, tumble dryers and
+fridges).
 Each record includes the original supplier-declared value, model, capacity,
 test basis, class, source document and verification date. The backend decision
 modes `reference_catalog` (optional search `query`) and `compare_reference`
@@ -333,10 +347,26 @@ modes `reference_catalog` (optional search `query`) and `compare_reference`
 for cycle-based labels) expose the catalogue and comparable weekly estimates.
 The fridge annual label is scaled by 7/365. Cycle-based comparisons require
 the actual number of comparable eco cycles, not estimated operating periods.
+Washer declarations combine full and partial loads under standardized test
+conditions; they are not a measured value for each individual wash. Dryer
+declarations are weighted per drying cycle under standardized test
+conditions. Refrigerator annual values are evenly distributed references, not
+measured or seasonally adjusted weekly forecasts.
 Select the exact model explicitly; names and device classes are not proof
-of model identity. The comparison can populate the existing weekly reference
+of model identity. When loading references, HA Eco also checks whether the
+energy meter's registered device has a unique exact manufacturer/model match
+and proposes it. Confirm the model and that the meter measures that appliance;
+smart-plug metadata may describe the plug instead. External statistics and
+unlinked or ambiguous registry entries yield no proposal. Manual selection
+remains available. The comparison can populate the existing weekly reference
 and source fields, then be saved as a local profile. No automatic market-wide
 ranking, independent lab verification, or live EPREL synchronization.
+The `match_reference` decision mode accepts explicit `brand` and `model`
+strings and returns a candidate only for a unique exact catalogue match
+(case and repeated whitespace are ignored; punctuation and suffixes matter).
+The caller must still verify that the meter belongs to that appliance. The
+separate `reference_match` command reads the configured meter's registry
+association locally; it does not apply or save a comparison automatically.
 
 ### Battery energy accounting
 
@@ -390,11 +420,30 @@ a JSON-encoded `payload` string. Supported scenarios:
   `reference_start` (hour offset). The result identifies the best contiguous
   constant-power window, its cost and the difference to the reference.
   Missing hours are excluded, negative prices are allowed, and PV consumption
-  includes the opportunity cost of forgone feed-in.
+  includes the opportunity cost of forgone feed-in. Omitting the entire
+  surplus list assumes zero surplus for every hour (a grid-only scenario);
+  provide a list with missing slots to represent unknown PV forecasts.
+- `schedule_intervals`: a separate API mode for 15- or 60-minute prices.
+  Supply `slot_minutes`, `duration_slots`, `energy`, and `prices`; optional
+  `reference_start_slot` and `feed_in` work as above. Supply per-interval
+  `surplus` in kWh, including null for unknown intervals, or explicitly set
+  `grid_only` to true. Start and end are returned as slot offsets, with an
+  exclusive end. Optional `earliest_slot` and `latest_slot` constrain the
+  whole operation, with an exclusive latest boundary; a reference outside
+  that window is unavailable. The limit is seven days: 672 quarter-hour or
+  168 hourly slots. Supply either total `energy` for constant power or a
+  complete nonnegative `load_profile` containing one kWh value per operating
+  slot; the profile length must match `duration_slots`. The card uses the
+  profile instead of total energy when the profile field is filled.
+  The planning card also offers a 15-minute window scenario with manual
+  interval lists or timestamped sensor attributes as described below.
 - `economics`: `investment`, optional `grants`, `annual_saving`,
   optional `annual_cost`, `growth_pct`, `degradation_pct`, `discount_pct`,
   `years`, `replacement_year` and `replacement_cost`. Returns nominal and
-  discounted cash flows and payback years for that scenario.
+  discounted cash flows, payback years and the internal rate of return (IRR)
+  for that scenario. IRR is available only with exactly one cash-flow sign
+  change and a solution between −99.9% and 1000% per year; otherwise it is
+  unavailable. It is not a measured return or a guarantee.
 - `tariffs`: hourly grid `energy` and `prices`, `fixed_price`, and optional
   `dynamic_fee` and `fixed_fee` for exactly that period.
 - `emissions`: hourly grid `energy` (kWh) and `intensity` (kg CO2/kWh).
@@ -417,7 +466,15 @@ ISO hourly timestamps to numeric values, for example
 per-kWh charges. Supply forecast *surplus*, not gross PV production.
 The backend `decision` mode `forecast_inputs` aligns the maps to UTC hours,
 normalizes units and leaves missing, invalid and duplicate hours unavailable.
-Quarter-hourly and provider-specific list formats are not yet supported.
+The 15-minute scenario can also load timestamp-to-value mappings via
+`forecast_interval_inputs`, with up to 672 slots. Values must describe the
+corresponding 15-minute interval; surplus is energy per interval, not power.
+Duplicate, missing and off-grid timestamps are unavailable. Provider-specific
+list entries can also be supplied with explicit `price_timestamp_field` and
+`price_value_field`, and separate `surplus_timestamp_field` and
+`surplus_value_field` for surplus. The values must describe 15-minute slots;
+the integration does not infer a provider's interval length or convert power
+to energy. Nested fields and provider-specific adapters are not supported.
 The load is on demand. Alternatively, leave the surplus sensor blank and
 enter `base_load` (W) to query the solar forecast providers already configured
 in the energy dashboard via `electricity_lens/pv_forecast`. Gross production

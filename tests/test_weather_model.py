@@ -31,6 +31,30 @@ def test_heating_model() -> None:
     assert result["total"] == 266
 
 
+def test_negative_intercept_refits_slope_at_zero() -> None:
+    degrees = [4, 6, 8, 10, 12, 14, 16] * 4
+    demand = [degree - 4 for degree in degrees]
+    result = weather_estimate(
+        {
+            "demand": demand,
+            "past_c": [18 - degree for degree in degrees for _ in range(24)],
+            "future_c": [8] * 168,
+        }
+    )
+    expected_slope = sum(x * y for x, y in zip(degrees, demand, strict=True)) / sum(
+        x * x for x in degrees
+    )
+    assert result["model"] is not None
+    assert result["model"]["base_kwh"] == 0
+    assert result["model"]["kwh_per_degree_day"] == pytest.approx(expected_slope)
+    assert result["daily"] == pytest.approx([10 * expected_slope] * 7)
+    old_error = sum((x - y) ** 2 for x, y in zip(degrees, demand, strict=True))
+    new_error = sum(
+        (expected_slope * x - y) ** 2 for x, y in zip(degrees, demand, strict=True)
+    )
+    assert new_error < old_error
+
+
 def test_holdout_and_extrapolation() -> None:
     data = _data()
     data["demand"] = [2 + 3 * (18 - t) for t in [2, 4, 6, 8, 10, 12, 14] * 3] + [

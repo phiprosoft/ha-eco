@@ -1,6 +1,194 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alignTemperature, chartGeometry, csvRows, metricUnit, parseSeries, utcDay } from "../src/ha-eco-analytics.mjs";
+import { alignTemperature, chartGeometry, csvRows, jsonExport, metricUnit, parseSeries, serializeSeries, utcDay } from "../src/ha-eco-analytics.mjs";
+
+test("forecast series retain missing values, including a single missing hour", () => {
+  for (const values of [[null], [0, null, -0.1]]) {
+    assert.deepEqual(parseSeries(serializeSeries(values)), values);
+  }
+});
+
+test("planning sends an unknown single-hour surplus to the backend", async () => {
+  const definitions = new Map();
+  const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
+  globalThis.HTMLElement = class { attachShadow() { this.shadowRoot = {}; } };
+  globalThis.customElements = registry;
+  globalThis.window = { customElements: registry, setInterval: () => 1 };
+  globalThis.document = { documentElement: { lang: "en" } };
+  try {
+    await import("../src/ha-eco-analytics.mjs?planning-test");
+    const PlanningCard = definitions.get("ha-eco-planning-card");
+    PlanningCard.prototype._render = () => {};
+    const card = new PlanningCard();
+    card.setConfig({ price_entity: "sensor.price", surplus_entity: "sensor.pv", forecast_hours: 1 });
+    let submitted, submittedMode, forecastPayload;
+    card.hass = {
+      language: "en",
+      states: { "sensor.price": { attributes: { forecast: {} } }, "sensor.pv": { attributes: { forecast: {} } } },
+      callWS: async (request) => {
+        if (request.mode === "forecast_inputs") return { result: { start: "2026-12-09T12:00:00+00:00", prices: [0.2], surplus: [null], price_hours: 1, surplus_hours: 0 } };
+        if (request.mode === "forecast_interval_inputs") { forecastPayload = JSON.parse(request.payload); return { result: { start: "2026-12-09T12:15:00+00:00", prices: [0.1, null], surplus: [null, 0.3], price_slots: 1, surplus_slots: 1 } }; }
+        submittedMode = request.mode;
+        submitted = JSON.parse(request.payload);
+        return {};
+      },
+    };
+    await card._loadForecast();
+    await card._calculate();
+    assert.deepEqual(submitted.surplus, [null]);
+    card.setConfig({ prices: [0.2], surplus: [null] });
+    await card._calculate();
+    assert.deepEqual(submitted.surplus, [null]);
+    card.setConfig({ mode: "schedule_intervals", interval_prices: [0.4, null, -0.1], interval_surplus: [0, null, 0.5], interval_duration: 2, interval_earliest: 1, interval_latest: 3 });
+    await card._calculate();
+    assert.deepEqual(submitted.prices, [0.4, null, -0.1]);
+    assert.deepEqual(submitted.surplus, [0, null, 0.5]);
+    assert.equal(submitted.slot_minutes, 15);
+    assert.equal(submittedMode, "schedule_intervals");
+    assert.equal(submitted.duration_slots, 2);
+    assert.equal(submitted.earliest_slot, 1);
+    assert.equal(submitted.latest_slot, 3);
+    assert.equal(submitted.grid_only, undefined);
+    card.setConfig({ mode: "schedule_intervals", interval_profile: [0, 1] });
+    await card._calculate();
+    assert.deepEqual(submitted.load_profile, [0, 1]);
+    assert.equal(submitted.energy, undefined);
+    card.setConfig({ mode: "schedule_intervals", interval_prices: [0.2], interval_surplus: "", interval_profile: "", grid_only: true, interval_duration: 1 });
+    await card._calculate();
+    assert.equal(submitted.grid_only, true);
+    assert.equal(submitted.surplus, undefined);
+    card._hass.states["sensor.price"].attributes.forecast = [{ start: "2026-12-09T12:15:00Z", value: 0.1 }];
+    card._hass.states["sensor.pv"].attributes.forecast = [{ start: "2026-12-09T12:30:00Z", value: 0.3 }];
+    await card._loadForecast();
+    assert.equal(forecastPayload.price_timestamp_field, "start");
+    assert.ok(Array.isArray(forecastPayload.prices));
+    await card._calculate();
+    assert.deepEqual(submitted.prices, [0.1, null]);
+    assert.deepEqual(submitted.surplus, [null, 0.3]);
+    assert.equal(submitted.grid_only, undefined);
+    assert.equal(submitted.earliest_slot, undefined);
+    assert.equal(submitted.latest_slot, undefined);
+  } finally {
+    delete globalThis.HTMLElement;
+    delete globalThis.customElements;
+    delete globalThis.window;
+    delete globalThis.document;
+  }
+});
+
+test("editing a planning input removes stale results and no-window messages", async () => {
+  class Element {
+    constructor(tag) { this.tag = tag; this.childNodes = []; this.style = {}; this.listeners = {}; }
+    append(...nodes) { for (const node of nodes) { node.parent = this; this.childNodes.push(node); } }
+    replaceChildren(...nodes) { this.childNodes = []; this.append(...nodes); }
+    insertBefore(node) { this.append(node); }
+    setAttribute() {}
+    addEventListener(type, handler) { this.listeners[type] = handler; }
+    remove() { if (this.parent) this.parent.childNodes = this.parent.childNodes.filter((node) => node !== this); }
+  }
+  const definitions = new Map();
+  const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
+  globalThis.HTMLElement = class { attachShadow() { this.shadowRoot = new Element("shadow"); } };
+  globalThis.customElements = registry;
+  globalThis.window = { customElements: registry, setInterval: () => 1 };
+  globalThis.document = { documentElement: { lang: "en" }, createElement: (tag) => new Element(tag) };
+  const descendants = (node) => [node, ...node.childNodes.flatMap(descendants)];
+  try {
+    await import("../src/ha-eco-analytics.mjs?invalidation-test");
+    const PlanningCard = definitions.get("ha-eco-planning-card");
+    const card = new PlanningCard();
+    card.setConfig({ mode: "schedule_intervals" });
+    card.hass = { language: "en" };
+    const showResult = () => {
+      card._result = { currency: "EUR", result: { best: null, valid_windows: 0 } };
+      card._render();
+      assert.ok(descendants(card.shadowRoot).some((node) => node.textContent === "No complete operating window"));
+    };
+    showResult();
+    const input = descendants(card.shadowRoot).find((node) => node.tag === "textarea");
+    input.value = "0.25";
+    input.listeners.input();
+    assert.equal(card._result, undefined);
+    assert.ok(!descendants(card.shadowRoot).some((node) => node.textContent === "No complete operating window"));
+    showResult();
+    const checkbox = descendants(card.shadowRoot).find((node) => node.type === "checkbox");
+    checkbox.checked = true;
+    checkbox.listeners.change();
+    assert.equal(card._result, undefined);
+    assert.ok(!descendants(card.shadowRoot).some((node) => node.textContent === "No complete operating window"));
+  } finally {
+    delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
+  }
+});
+
+test("editing analysis inputs removes stale results and disables export", async () => {
+  class Element {
+    constructor(tag) { this.tag = tag; this.childNodes = []; this.style = {}; this.listeners = {}; }
+    append(...nodes) { for (const node of nodes) { node.parent = this; this.childNodes.push(node); } }
+    replaceChildren(...nodes) { this.childNodes = []; this.append(...nodes); }
+    setAttribute() {}
+    addEventListener(type, handler) { this.listeners[type] = handler; }
+    remove() { if (this.parent) this.parent.childNodes = this.parent.childNodes.filter((node) => node !== this); }
+  }
+  const definitions = new Map();
+  const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
+  globalThis.HTMLElement = class { attachShadow() { this.shadowRoot = new Element("shadow"); } };
+  globalThis.customElements = registry;
+  globalThis.window = { customElements: registry, setInterval: () => 1 };
+  globalThis.document = {
+    documentElement: { lang: "en" }, createElement: (tag) => new Element(tag),
+    createElementNS: (_namespace, tag) => new Element(tag),
+    createTextNode: (text) => Object.assign(new Element("text"), { textContent: text }),
+  };
+  const descendants = (node) => [node, ...node.childNodes.flatMap(descendants)];
+  try {
+    await import("../src/ha-eco-analytics.mjs?analysis-invalidation-test");
+    const AnalyticsCard = definitions.get("ha-eco-analytics-card");
+    const card = new AnalyticsCard();
+    card.setConfig({ area: "household", figure: "energy" });
+    card._hass = { language: "en" };
+    card._areas = [{ id: "household", name: "Household", figures: ["energy"] }];
+    card._result = { area: "household", figure: "energy", currency: "EUR", daily_history: [1], next_week: [2], history_start: "2026-01-01T00:00:00Z", forecast_start: "2026-01-02T00:00:00Z", historical_low: [1], historical_high: [2], unusual_days: [], coverage_percent: 100, next_week_total: 2 };
+    const originalResult = card._result;
+    card._weather = { model: null, daily: [], extrapolated_days: [] };
+    card._render();
+    let nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent === "Weather-dependent heating forecast"));
+    const weatherLabel = nodes.find((node) => node.tag === "label" && node.textContent === "Outdoor temperature sensor");
+    weatherLabel.childNodes[0].value = "sensor.new_temperature";
+    weatherLabel.childNodes[0].listeners.input();
+    nodes = descendants(card.shadowRoot);
+    assert.equal(card._weather, undefined);
+    assert.ok(!nodes.some((node) => node.textContent === "Weather-dependent heating forecast"));
+    assert.ok(card._result);
+    const referenceLabel = nodes.find((node) => node.tag === "label" && node.textContent === "Weekly reference");
+    referenceLabel.childNodes[0].value = "100";
+    referenceLabel.childNodes[0].listeners.input();
+    nodes = descendants(card.shadowRoot);
+    assert.equal(card._result, undefined);
+    assert.ok(!nodes.some((node) => node.textContent === "History and forecast"));
+    assert.equal(nodes.find((node) => node.textContent === "Export JSON").disabled, true);
+    assert.ok(nodes.some((node) => node.textContent === "Inputs changed. Update or run the analysis again."));
+    card._area = "device.test";
+    card._areas = [{ id: "device.test", name: "Washer", kind: "device", figures: ["energy"] }];
+    card._result = originalResult;
+    card._catalog = [{ id: "1", brand: "Example", model: "A", capacity: "8 kg", basis: "eco_cycle", value: 1, energy_class: "A", source: "https://example.com", checked: "2026-01-01" }];
+    card._catalogId = "1";
+    card._catalogCycles = "2";
+    card._catalogComparison = { expected_week_kwh: 2, difference_kwh: 1, difference_percent: 50, reference: card._catalog[0] };
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent === "Apply as weekly reference"));
+    const cyclesLabel = nodes.find((node) => node.tag === "label" && node.textContent === "Confirmed comparable cycles in last 7 days");
+    cyclesLabel.childNodes[0].value = "3";
+    cyclesLabel.childNodes[0].listeners.input();
+    nodes = descendants(card.shadowRoot);
+    assert.equal(card._catalogComparison, undefined);
+    assert.ok(!nodes.some((node) => node.textContent === "Apply as weekly reference"));
+  } finally {
+    delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
+  }
+});
 
 test("metric units match the backend", () => {
   assert.equal(metricUnit("energy", "EUR"), "kWh");
@@ -19,6 +207,103 @@ test("UTC dates and CSV preserve missing values and zero", () => {
     next_week: [2, null], historical_low: [1, null], historical_high: [3, null],
   });
   assert.equal(csv, "date_utc,observed,forecast,observed_low,observed_high\n2026-03-28,0,,,\n2026-03-29,,,,\n2026-03-30,,2,1,3\n2026-03-31,,,,\n");
+});
+
+test("JSON export preserves analysis data and rejects non-finite numbers", () => {
+  const analysis = { area: "household", daily_history: [0, null], adaptive: { test_bias: -1.5 } };
+  assert.deepEqual(JSON.parse(jsonExport(analysis)), { format: "ha-eco-analytics", version: 1, analysis, supplements: {} });
+  const supplements = { weather: { inputs: { base_c: 18 }, daily: [0, null] }, battery: { inputs: { capacity_kwh: 10 } } };
+  assert.deepEqual(JSON.parse(jsonExport(analysis, supplements)).supplements, supplements);
+  assert.throws(() => jsonExport(analysis, { battery: { loss: Infinity } }), /Non-finite/);
+  assert.throws(() => jsonExport({ daily_history: [Infinity] }), /Non-finite/);
+  assert.throws(() => jsonExport({ adaptive: { test_bias: NaN } }), /Non-finite/);
+});
+
+test("registered model is proposed without automatically comparing or applying it", async () => {
+  const definitions = new Map();
+  const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
+  globalThis.HTMLElement = class { attachShadow() { this.shadowRoot = {}; } };
+  globalThis.customElements = registry;
+  globalThis.window = { customElements: registry, setInterval: () => 1 };
+  globalThis.document = { documentElement: { lang: "en" } };
+  try {
+    await import("../src/ha-eco-analytics.mjs?reference-match-test");
+    const AnalyticsCard = definitions.get("ha-eco-analytics-card");
+    AnalyticsCard.prototype._render = () => {};
+    const card = new AnalyticsCard();
+    card.setConfig({ area: "device.test", figure: "energy" });
+    const reference = { id: "1288108", brand: "Beko", model: "BDIS36120Q 7671502635" };
+    const calls = [];
+    card._hass = { callWS: async (request) => {
+      calls.push(request);
+      return request.type.endsWith("/reference_match") ? { reference } : { result: { references: [reference] } };
+    } };
+    await card._referenceCatalog();
+    assert.equal(card._catalogId, reference.id);
+    assert.equal(card._catalogMatchMessage, "catalogMatch");
+    assert.equal(card._catalogComparison, undefined);
+    assert.equal(card._reference, "");
+    assert.equal(calls.length, 2);
+    card._hass.callWS = async (request) => request.type.endsWith("/reference_match") ? { reference: null } : { result: { references: [reference] } };
+    await card._referenceCatalog();
+    assert.equal(card._catalogMatchMessage, "catalogNoMatch");
+    assert.equal(card._catalogId, "");
+    card._hass.callWS = async (request) => {
+      if (request.type.endsWith("/reference_match")) throw new Error("Unavailable");
+      return { result: { references: [reference] } };
+    };
+    await card._referenceCatalog();
+    assert.equal(card._catalogMatchMessage, "catalogMatchUnavailable");
+    assert.equal(card._catalogId, "");
+    assert.equal(card._catalog.length, 1);
+  } finally {
+    delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
+  }
+});
+
+test("JSON download includes completed supplements and stops on invalid data", async () => {
+  const definitions = new Map();
+  const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
+  const originalCreate = URL.createObjectURL, originalRevoke = URL.revokeObjectURL;
+  let blob, anchor, renders = 0;
+  globalThis.HTMLElement = class { attachShadow() { this.shadowRoot = { append() {} }; } };
+  globalThis.customElements = registry;
+  globalThis.window = { customElements: registry, setInterval: () => 1, setTimeout: () => 1 };
+  globalThis.document = {
+    documentElement: { lang: "en" },
+    createElement: () => (anchor = { click() { this.clicked = true; }, remove() {} }),
+  };
+  URL.createObjectURL = (value) => { blob = value; return "blob:test"; };
+  URL.revokeObjectURL = () => {};
+  try {
+    await import("../src/ha-eco-analytics.mjs?download-test");
+    const AnalyticsCard = definitions.get("ha-eco-analytics-card");
+    AnalyticsCard.prototype._render = () => { renders++; };
+    const card = new AnalyticsCard();
+    card._result = { area: "household", daily_history: [null, 0] };
+    card._weather = { daily: [1], inputs: { base_c: 18 } };
+    card._battery = undefined;
+    card._download("json");
+    const exported = JSON.parse(await blob.text());
+    assert.equal(anchor.download, "ha-eco-analytics.json");
+    assert.equal(anchor.clicked, true);
+    assert.deepEqual(exported.analysis.daily_history, [null, 0]);
+    assert.deepEqual(exported.supplements, { weather: card._weather });
+    card._weather = { daily: [Infinity] };
+    blob = undefined;
+    card._download("json");
+    assert.equal(blob, undefined);
+    assert.equal(card._exportError, true);
+    assert.equal(renders, 1);
+    card._weather = { daily: [2] };
+    card._download("json");
+    assert.equal(card._exportError, false);
+    assert.equal(renders, 2);
+    assert.deepEqual(JSON.parse(await blob.text()).supplements.weather, { daily: [2] });
+  } finally {
+    URL.createObjectURL = originalCreate; URL.revokeObjectURL = originalRevoke;
+    delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
+  }
 });
 
 test("hourly list input preserves unknown slots and rejects invalid numbers", () => {

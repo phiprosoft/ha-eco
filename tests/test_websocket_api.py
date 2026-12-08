@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 from unittest.mock import patch
 
@@ -464,12 +465,75 @@ async def test_decision_command(
     assert response["success"]
     assert response["result"]["result"]["best"]["start_hour"] == 1
 
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "schedule_intervals",
+            "payload": '{"prices":[0.4,0.1],"duration_slots":1,"energy":1,"slot_minutes":15,"grid_only":true}',
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["best"]["start_slot"] == 1
+
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "forecast_interval_inputs",
+            "payload": '{"start":"2026-10-25T00:15:00Z","slots":1,"prices":{"2026-10-25T00:15:00Z":0.2}}',
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["prices"] == [0.2]
+
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "forecast_interval_inputs",
+            "payload": json.dumps(
+                {
+                    "start": "2026-10-25T00:15:00Z",
+                    "slots": 1,
+                    "price_timestamp_field": "start",
+                    "price_value_field": "price",
+                    "prices": [{"start": "2026-10-25T00:15:00Z", "price": -0.1}],
+                }
+            ),
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["prices"] == [-0.1]
+
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "economics",
+            "payload": '{"investment":100,"annual_saving":110,"years":1}',
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["irr_percent"] == pytest.approx(10)
+
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "match_reference",
+            "payload": '{"brand":"Beko","model":"BDIS36120Q 7671502635"}',
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["reference"]["id"] == "1288108"
+
     for mode, payload in (
         ("wrong", "{}"),
         ("schedule", "[]"),
         ("schedule", "not-json"),
         ("schedule", "{}"),
-        ("schedule", " " * 32001),
+        ("schedule", " " * 128001),
     ):
         await client.send_json_auto_id(
             {"type": "electricity_lens/decision", "mode": mode, "payload": payload}
@@ -561,6 +625,71 @@ async def test_profile_not_loaded(
             "figure": "energy",
             "action": "get",
         }
+    )
+    assert (await client.receive_json())["error"]["code"] == "not_loaded"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_registered_reference_match(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    client = await hass_ws_client(hass)
+
+    async def command(area: str) -> Any:
+        await client.send_json_auto_id(
+            {"type": "electricity_lens/reference_match", "area": area}
+        )
+        return await client.receive_json()
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.device_identity",
+        return_value=("Beko", "BDIS36120Q 7671502635"),
+    ) as identity:
+        response = await command("device_sensor_washer")
+    identity.assert_called_once_with(hass, "sensor.washer")
+    assert response["result"]["reference"]["id"] == "1288108"
+    assert response["result"]["identity_available"] is True
+    with patch(
+        "custom_components.electricity_lens.websocket_api.device_identity",
+        return_value=None,
+    ):
+        response = await command("device_sensor_washer")
+    assert response["result"] == {
+        "identity_available": False,
+        "reference": None,
+        "candidates": 0,
+    }
+    with patch(
+        "custom_components.electricity_lens.websocket_api.device_identity",
+        return_value=("x" * 201, "Model"),
+    ):
+        response = await command("device_sensor_washer")
+    assert response["result"]["identity_available"] is True
+    assert response["result"]["reference"] is None
+    assert (await command("household"))["error"]["code"] == "unknown_device"
+    with (
+        patch(
+            "custom_components.electricity_lens.websocket_api.device_area",
+            return_value="collision",
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.device_identity"
+        ) as identity,
+    ):
+        assert (await command("collision"))["error"]["code"] == "ambiguous_device"
+        identity.assert_not_called()
+
+
+async def test_registered_reference_match_not_loaded(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "electricity_lens", {})
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {"type": "electricity_lens/reference_match", "area": "device_sensor_washer"}
     )
     assert (await client.receive_json())["error"]["code"] == "not_loaded"
 

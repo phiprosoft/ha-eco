@@ -88,6 +88,174 @@ CATALOG: tuple[Reference, ...] = (
         "source": "https://eprel.ec.europa.eu/informationsheet/Fiche_383945_EN.pdf",
         "checked": "2026-12-08",
     },
+    {
+        "id": "2040766",
+        "brand": "Powerpoint",
+        "model": "P35149SKW-A",
+        "category": "washer",
+        "capacity": "9 kg",
+        "value": 0.494,
+        "basis": "eco_40_60_cycle",
+        "energy_class": "A",
+        "source": "https://eprel.ec.europa.eu/fiches/washingmachines2019/Fiche_2040766_EN.pdf",
+        "checked": "2026-12-08",
+    },
+    {
+        "id": "1994653",
+        "brand": "Powerpoint",
+        "model": "P35148SKW-A",
+        "category": "washer",
+        "capacity": "8 kg",
+        "value": 0.473,
+        "basis": "eco_40_60_cycle",
+        "energy_class": "A",
+        "source": "https://eprel.ec.europa.eu/fiches/washingmachines2019/Fiche_1994653_EN.pdf",
+        "checked": "2026-12-08",
+    },
+    {
+        "id": "2764027",
+        "brand": "Powerpoint",
+        "model": "P351014ML386W",
+        "category": "washer",
+        "capacity": "10 kg",
+        "value": 0.359,
+        "basis": "eco_40_60_cycle",
+        "energy_class": "A",
+        "source": "https://eprel.ec.europa.eu/fiches/washingmachines2019/Fiche_2764027_EN.pdf",
+        "checked": "2026-12-08",
+    },
+    {
+        "id": "1288108",
+        "brand": "Beko",
+        "model": "BDIS36120Q 7671502635",
+        "category": "dishwasher",
+        "capacity": "11 place settings",
+        "value": 0.805,
+        "basis": "eco_cold_fill_cycle",
+        "energy_class": "E",
+        "source": "https://eprel.ec.europa.eu/fiches/dishwashers2019/Fiche_1288108_EN.pdf",
+        "checked": "2026-12-08",
+    },
+    {
+        "id": "2148940",
+        "brand": "FRIDGEMASTER",
+        "model": "MC55WD24EW/SA",
+        "category": "refrigerator",
+        "capacity": "274 L",
+        "value": 212,
+        "basis": "annual_kwh",
+        "energy_class": "E",
+        "source": "https://eprel.ec.europa.eu/fiches/refrigeratingappliances2019/Fiche_2148940_EN.pdf",
+        "checked": "2026-12-08",
+    },
+    {
+        "id": "2042398",
+        "brand": "WHIRLPOOL",
+        "model": "FFB 8469 WV UK",
+        "category": "washer",
+        "capacity": "8 kg",
+        "value": 0.472,
+        "basis": "eco_40_60_cycle",
+        "energy_class": "A",
+        "source": "https://eprel.ec.europa.eu/fiches/washingmachines2019/Fiche_2042398_EN.pdf",
+        "checked": "2026-12-08",
+    },
+    {
+        "id": "995881",
+        "brand": "Gorenje",
+        "model": "RKI418EE1",
+        "category": "refrigerator",
+        "capacity": "260 L",
+        "value": 218,
+        "basis": "annual_kwh",
+        "energy_class": "E",
+        "source": "https://eprel.ec.europa.eu/fiches/refrigeratingappliances2019/Fiche_995881_DE.pdf",
+        "checked": "2026-12-08",
+    },
+    {
+        "id": "2251449",
+        "brand": "Hoover",
+        "model": "HLE H9A2DE-80",
+        "category": "tumble_dryer",
+        "capacity": "9 kg",
+        "value": 1.40,
+        "basis": "weighted_drying_cycle",
+        "energy_class": "E",
+        "source": "https://eprel.ec.europa.eu/fiches/tumbledryers20232534/Fiche_2251449_EN.pdf",
+        "checked": "2026-12-08",
+    },
+    {
+        "id": "2254621",
+        "brand": "Candy",
+        "model": "CSE H8A2LE-80",
+        "category": "tumble_dryer",
+        "capacity": "8 kg",
+        "value": 1.28,
+        "basis": "weighted_drying_cycle",
+        "energy_class": "E",
+        "source": "https://eprel.ec.europa.eu/fiches/tumbledryers20232534/Fiche_2254621_EN.pdf",
+        "checked": "2026-12-08",
+    },
+    {
+        "id": "2463594",
+        "brand": "Candy",
+        "model": "GD 8N1B-S",
+        "category": "tumble_dryer",
+        "capacity": "8 kg",
+        "value": 1.44,
+        "basis": "weighted_drying_cycle",
+        "energy_class": "E",
+        "source": "https://eprel.ec.europa.eu/fiches/tumbledryers20232534/Fiche_2463594_EN.pdf",
+        "checked": "2026-12-08",
+    },
+    {
+        "id": "2215345",
+        "brand": "Beko",
+        "model": "B3T42240S",
+        "category": "tumble_dryer",
+        "capacity": "8 kg",
+        "value": 0.96,
+        "basis": "weighted_drying_cycle",
+        "energy_class": "C",
+        "source": "https://eprel.ec.europa.eu/fiches/tumbledryers20232534/Fiche_2215345_EN.pdf",
+        "checked": "2026-12-08",
+    },
+    {
+        "id": "2463570",
+        "brand": "Candy",
+        "model": "GD 9N2-80",
+        "category": "tumble_dryer",
+        "capacity": "9 kg",
+        "value": 1.28,
+        "basis": "weighted_drying_cycle",
+        "energy_class": "D",
+        "source": "https://eprel.ec.europa.eu/fiches/tumbledryers20232534/Fiche_2463570_EN.pdf",
+        "checked": "2026-12-08",
+    },
+    {
+        "id": "2155793",
+        "brand": "Candy",
+        "model": "BS H9N2B-S",
+        "category": "tumble_dryer",
+        "capacity": "9 kg",
+        "value": 1.28,
+        "basis": "weighted_drying_cycle",
+        "energy_class": "D",
+        "source": "https://eprel.ec.europa.eu/fiches/tumbledryers20232534/Fiche_2155793_EN.pdf",
+        "checked": "2026-12-08",
+    },
+    {
+        "id": "2365214",
+        "brand": "Candy",
+        "model": "GDL 8N1-80",
+        "category": "tumble_dryer",
+        "capacity": "8 kg",
+        "value": 1.38,
+        "basis": "weighted_drying_cycle",
+        "energy_class": "E",
+        "source": "https://eprel.ec.europa.eu/fiches/tumbledryers20232534/Fiche_2365214_EN.pdf",
+        "checked": "2026-12-08",
+    },
 )
 
 
@@ -105,6 +273,50 @@ class Comparison(TypedDict):
     observed_week_kwh: float | None
     difference_kwh: float | None
     difference_percent: float | None
+
+
+class ReferenceMatch(TypedDict):
+    """An exact candidate only when the catalogue match is unique."""
+
+    reference: Reference | None
+    candidates: int
+
+
+def match_reference(data: Mapping[str, object]) -> ReferenceMatch:
+    """Match manufacturer and model conservatively against the local catalogue.
+
+    Both fields must be complete; case and surrounding or repeated whitespace
+    are ignored, but punctuation and model suffixes are significant. Ambiguous
+    matches are never selected. A match is a candidate, not proof that the
+    energy meter measures that appliance.
+
+    Raises:
+        InputError: An identity field is not a supported string.
+    """
+    brand = data.get("brand")
+    model = data.get("model")
+    for field in (brand, model):
+        if field is not None and (not isinstance(field, str) or len(field) > 200):
+            raise InputError("Invalid device identity")
+    if not isinstance(brand, str) or not isinstance(model, str):
+        return {"reference": None, "candidates": 0}
+
+    def normalized(value: str) -> str:
+        return " ".join(value.split()).lower()
+
+    brand_key, model_key = normalized(brand), normalized(model)
+    if not brand_key or not model_key:
+        return {"reference": None, "candidates": 0}
+    matches = [
+        item
+        for item in CATALOG
+        if normalized(item["brand"]) == brand_key
+        and normalized(item["model"]) == model_key
+    ]
+    return {
+        "reference": matches[0].copy() if len(matches) == 1 else None,
+        "candidates": len(matches),
+    }
 
 
 def reference_catalog(data: Mapping[str, object]) -> CatalogResult:
@@ -131,7 +343,8 @@ def compare_reference(data: Mapping[str, object]) -> Comparison:
     """Compare a complete measured week with an explicitly chosen label.
 
     Cycle labels require a user-confirmed count for the same week and
-    comparable eco programme. Annual labels use a simple 7/365 conversion.
+    comparable eco programme; washer values are weighted over full and
+    partial loads. Annual labels use a simple 7/365 conversion.
     No efficiency grade or device identification is inferred from real use.
 
     Raises:

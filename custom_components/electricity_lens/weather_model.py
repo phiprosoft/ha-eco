@@ -90,8 +90,14 @@ def _fit(pairs: Sequence[tuple[float, float]]) -> HeatingModel | None:
     )
     if slope <= 0:
         return None
+    intercept = y_mean - slope * x_mean
+    if intercept < 0:
+        # With the intercept constrained to zero, refit the slope instead of
+        # retaining the unconstrained line's slope at a different intercept.
+        slope = sum(x * y for x, y in pairs) / sum(x * x for x in xs)
+        intercept = 0.0
     return {
-        "base_kwh": max(0.0, y_mean - slope * x_mean),
+        "base_kwh": intercept,
         "kwh_per_degree_day": slope,
         "min_degree_days": low,
         "max_degree_days": high,

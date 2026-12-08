@@ -1,23 +1,30 @@
 """Tests for source-labelled reference selection and compatible normalization."""
 
+from unittest.mock import patch
+
 import pytest
 
 from custom_components.electricity_lens.planning import InputError
 from custom_components.electricity_lens.references import (
     compare_reference,
+    match_reference,
     reference_catalog,
 )
 
 
 def test_catalogue() -> None:
     entries = reference_catalog({})["references"]
-    assert len(entries) == 5
-    assert len({entry["id"] for entry in entries}) == 5
+    assert len(entries) == 19
+    assert len({entry["id"] for entry in entries}) == 19
+    assert sum(entry["category"] == "tumble_dryer" for entry in entries) == 7
     assert all(
         entry["source"].startswith("https://eprel.ec.europa.eu/") for entry in entries
     )
     assert len(reference_catalog({"query": " MIELE "})["references"]) == 2
     assert reference_catalog({"query": "614075"})["references"][0]["value"] == 0.470
+    assert (
+        reference_catalog({"query": "P35149SKW-A"})["references"][0]["value"] == 0.494
+    )
     assert reference_catalog({"query": "unknown"})["references"] == []
     with pytest.raises(InputError, match="Invalid reference query"):
         reference_catalog({"query": True})
@@ -35,6 +42,61 @@ def test_annual_reference_and_unavailable_observation() -> None:
     assert result["expected_week_kwh"] == pytest.approx(114 * 7 / 365)
     assert result["difference_kwh"] is None
     assert result["difference_percent"] is None
+    assert compare_reference({"id": "2148940"})["expected_week_kwh"] == pytest.approx(
+        212 * 7 / 365
+    )
+
+
+def test_added_cycle_declarations() -> None:
+    assert compare_reference({"id": "2040766", "cycles": 2})[
+        "expected_week_kwh"
+    ] == pytest.approx(0.988)
+    assert compare_reference({"id": "1288108", "cycles": 2})[
+        "expected_week_kwh"
+    ] == pytest.approx(1.61)
+    assert compare_reference({"id": "2042398", "cycles": 2})[
+        "expected_week_kwh"
+    ] == pytest.approx(0.944)
+
+
+def test_weighted_dryer_cycle_declarations() -> None:
+    assert compare_reference({"id": "2215345", "cycles": 3})[
+        "expected_week_kwh"
+    ] == pytest.approx(2.88)
+    assert compare_reference({"id": "2251449", "cycles": 2})[
+        "expected_week_kwh"
+    ] == pytest.approx(2.8)
+    matched = match_reference({"brand": "Candy", "model": "GD 9N2-80"})
+    assert matched["reference"] is not None
+    assert matched["reference"]["id"] == "2463570"
+
+
+def test_model_match_requires_unique_complete_identity() -> None:
+    match = match_reference({"brand": "  BEKO ", "model": "BDIS36120Q   7671502635"})
+    assert match["candidates"] == 1
+    assert match["reference"] is not None
+    assert match["reference"]["id"] == "1288108"
+    assert (
+        match_reference({"brand": "Beko", "model": "BDIS36120Q"})["reference"] is None
+    )
+    assert (
+        match_reference({"brand": "Other", "model": "BDIS36120Q 7671502635"})[
+            "reference"
+        ]
+        is None
+    )
+    assert match_reference({"brand": "Beko"})["reference"] is None
+    assert match_reference({"brand": " ", "model": "BDIS36120Q"})["reference"] is None
+    with pytest.raises(InputError, match="identity"):
+        match_reference({"brand": True, "model": "A"})
+    with pytest.raises(InputError, match="identity"):
+        match_reference({"brand": "x" * 201, "model": "A"})
+    with patch(
+        "custom_components.electricity_lens.references.CATALOG",
+        (match["reference"], match["reference"]),
+    ):
+        ambiguous = match_reference({"brand": "Beko", "model": "BDIS36120Q 7671502635"})
+    assert ambiguous == {"reference": None, "candidates": 2}
 
 
 @pytest.mark.parametrize(

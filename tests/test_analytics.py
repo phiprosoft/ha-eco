@@ -19,6 +19,8 @@ def test_weekly_pattern() -> None:
     assert result["next_week_total"] == 672
     assert result["backtest_days"] == 7
     assert result["mae"] == result["rmse"] == result["bias"] == 0
+    assert result["range_test_days"] == result["range_test_hits"] == 7
+    assert result["range_test_percent"] == 100
 
 
 def test_backtest_excludes_final_week() -> None:
@@ -37,6 +39,8 @@ def test_missing_and_nonfinite() -> None:
     assert result["next_week_total"] is None
     assert result["backtest_days"] == 0
     assert result["mae"] is result["rmse"] is result["bias"] is None
+    assert result["range_test_days"] == result["range_test_hits"] == 0
+    assert result["range_test_percent"] is None
 
 
 def test_zero_and_negative_values() -> None:
@@ -45,6 +49,41 @@ def test_zero_and_negative_values() -> None:
     assert result["recent_week"] == -168
     assert result["change_percent"] is None
     assert result["next_week_total"] == -42
+
+
+def test_nonfinite_derived_change_and_scenario_are_unavailable() -> None:
+    hours = [
+        (1e-300 if day < 21 else 1e307) if hour == 0 else 0.0
+        for day in range(28)
+        for hour in range(24)
+    ]
+    result = analyze(hours)
+    assert result["previous_week"] is not None
+    assert result["recent_week"] is not None
+    assert result["change_percent"] is None
+    assert result["scenario_30_days"] is not None
+    assert result["scenario_365_days"] is None
+
+
+def test_extreme_errors_are_finite_or_excluded() -> None:
+    def history(training: float, test: float) -> list[float]:
+        return [
+            (training if day < 21 else test) if hour == 0 else 0.0
+            for day in range(28)
+            for hour in range(24)
+        ]
+
+    large = analyze(history(0.0, 1e308))
+    assert large["backtest_days"] == 7
+    assert large["rmse"] == pytest.approx(1e308)
+    assert large["adaptive"] is not None
+    assert large["adaptive"]["test_rmse"] == pytest.approx(1e308)
+    overflow = analyze(history(-1e308, 1e308))
+    assert overflow["backtest_days"] == 0
+    assert overflow["mae"] is overflow["rmse"] is overflow["bias"] is None
+    assert overflow["adaptive"] is not None
+    assert overflow["adaptive"]["test_days"] == 0
+    assert overflow["adaptive"]["test_rmse"] is None
 
 
 def test_hourly_totals() -> None:
@@ -73,8 +112,23 @@ def test_forecast_details() -> None:
     assert result["historical_high"] == [48] * 7
     assert result["backtest_predictions"] == [24] * 7
     assert result["unusual_days"] == list(range(7))
+    assert result["range_test_days"] == 7
+    assert result["range_test_hits"] == 0
+    assert result["range_test_percent"] == 0
     assert result["scenario_30_days"] == 900
     assert result["scenario_365_days"] == 10950
+
+
+def test_range_check_excludes_missing_days_and_insufficient_history() -> None:
+    hours: list[float | None] = [1.0] * 672
+    hours[0] = hours[7 * 24] = None
+    hours[22 * 24] = None
+    hours[23 * 24 : 24 * 24] = [2.0] * 24
+    result = analyze(hours)
+    assert result["range_test_days"] == 5
+    assert result["range_test_hits"] == 4
+    assert result["range_test_percent"] == 80
+    assert result["unusual_days"] == [2]
 
 
 def test_ratio_is_weighted_by_energy() -> None:
@@ -86,6 +140,8 @@ def test_ratio_is_weighted_by_energy() -> None:
     assert result["next_week_total"] == pytest.approx(44 / 16)
     assert result["next_week"] == [4] * 6 + [2]
     assert result["mae"] == result["rmse"] == 0
+    assert result["range_test_days"] == result["range_test_hits"] == 7
+    assert result["range_test_percent"] == 100
     assert result["scenario_30_days"] is None
     assert result["scenario_365_days"] is None
 

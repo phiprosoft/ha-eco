@@ -37,6 +37,9 @@ class Analytics(TypedDict):
     historical_high: list[float | None]
     backtest_predictions: list[float | None]
     unusual_days: list[int]
+    range_test_days: int
+    range_test_hits: int
+    range_test_percent: float | None
     scenario_30_days: float | None
     scenario_365_days: float | None
     adaptive: AdaptiveForecast | None
@@ -134,7 +137,15 @@ def _paired(
 def _change(recent: float | None, previous: float | None) -> float | None:
     if recent is None or previous is None or previous == 0:
         return None
-    return (recent - previous) / abs(previous) * 100
+    value = (recent - previous) / abs(previous) * 100
+    return value if math.isfinite(value) else None
+
+
+def _scenario(total: float | None, days: int) -> float | None:
+    if total is None:
+        return None
+    value = total / DAYS_PER_WEEK * days
+    return value if math.isfinite(value) else None
 
 
 def _summarize(
@@ -152,19 +163,19 @@ def _summarize(
     errors = [
         predicted - observed
         for predicted, observed in zip(held_out, actual, strict=True)
-        if predicted is not None and observed is not None
+        if predicted is not None
+        and observed is not None
+        and math.isfinite(predicted - observed)
     ]
     bounds = [_sample_bounds(days, offset) for offset in range(DAYS_PER_WEEK)]
     unusual: list[int] = []
+    range_test_days = 0
     for offset, observed in enumerate(actual):
         low, high = _sample_bounds(days[:-DAYS_PER_WEEK], offset)
-        if (
-            observed is not None
-            and low is not None
-            and high is not None
-            and not low <= observed <= high
-        ):
-            unusual.append(offset)
+        if observed is not None and low is not None and high is not None:
+            range_test_days += 1
+            if not low <= observed <= high:
+                unusual.append(offset)
     expected_hours = HISTORY_DAYS * HOURS_PER_DAY
     return {
         "valid_hours": valid_hours,
@@ -176,7 +187,9 @@ def _summarize(
         "next_week_total": total,
         "backtest_days": len(errors),
         "mae": mean(abs(error) for error in errors) if errors else None,
-        "rmse": math.hypot(*errors) / math.sqrt(len(errors)) if errors else None,
+        "rmse": math.hypot(*(error / math.sqrt(len(errors)) for error in errors))
+        if errors
+        else None,
         "bias": mean(errors) if errors else None,
         "coverage_percent": valid_hours / expected_hours * 100,
         "complete_days": sum(value is not None for value in days),
@@ -185,12 +198,13 @@ def _summarize(
         "historical_high": [high for _, high in bounds],
         "backtest_predictions": held_out,
         "unusual_days": unusual,
-        "scenario_30_days": total / DAYS_PER_WEEK * 30
-        if additive and total is not None
+        "range_test_days": range_test_days,
+        "range_test_hits": range_test_days - len(unusual),
+        "range_test_percent": (range_test_days - len(unusual)) / range_test_days * 100
+        if range_test_days
         else None,
-        "scenario_365_days": total / DAYS_PER_WEEK * 365
-        if additive and total is not None
-        else None,
+        "scenario_30_days": _scenario(total, 30) if additive else None,
+        "scenario_365_days": _scenario(total, 365) if additive else None,
         "adaptive": adaptive_forecast(days) if additive else None,
     }
 

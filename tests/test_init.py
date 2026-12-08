@@ -1577,6 +1577,10 @@ async def test_analytics_sensor(
     attributes = forecast.extra_state_attributes
     assert attributes is not None
     assert attributes["coverage_percent"] == 100
+    assert attributes["bias"] == 0
+    assert attributes["range_test_days"] == 7
+    assert attributes["range_test_hits"] == 7
+    assert attributes["range_test_percent"] == 100
 
     with patch(
         "custom_components.electricity_lens.sensor.async_figures",

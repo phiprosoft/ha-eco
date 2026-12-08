@@ -45,11 +45,18 @@ from .coordinator import (
     UNCOMPARED_FIGURES,
     ElectricityLensCoordinator,
 )
-from .forecast_inputs import forecast_inputs, solar_estimate
+from .forecast_inputs import forecast_inputs, forecast_interval_inputs, solar_estimate
 from .operation import analyze_operation
-from .planning import InputError, economics, emissions, schedule, tariffs
+from .planning import (
+    InputError,
+    economics,
+    emissions,
+    schedule,
+    schedule_intervals,
+    tariffs,
+)
 from .profiles import validate_profile
-from .references import compare_reference, reference_catalog
+from .references import compare_reference, match_reference, reference_catalog
 from .sources import (
     EnergyInterfaceError,
     EnergySetup,
@@ -58,6 +65,7 @@ from .sources import (
     async_solar_hourly_maps,
     category_statistic_id,
     device_area,
+    device_identity,
     household_statistic_id,
     saving_statistic_id,
 )
@@ -72,6 +80,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_decision)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_profile)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_operation)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_reference_match)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_pv_forecast)  # pyright: ignore[reportUnknownMemberType]
 
 
@@ -526,16 +535,19 @@ async def ws_analytics(
 
 _DECISIONS = {
     "schedule": schedule,
+    "schedule_intervals": schedule_intervals,
     "economics": economics,
     "tariffs": tariffs,
     "emissions": emissions,
     "forecast_inputs": forecast_inputs,
+    "forecast_interval_inputs": forecast_interval_inputs,
     "weather_estimate": weather_estimate,
     "battery_analysis": battery_analysis,
     "reference_catalog": reference_catalog,
+    "match_reference": match_reference,
     "compare_reference": compare_reference,
 }
-_MAX_DECISION_PAYLOAD = 32_000
+_MAX_DECISION_PAYLOAD = 128_000
 
 
 @websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
@@ -704,6 +716,48 @@ async def ws_operation(
     connection.send_result(
         msg["id"],
         {**result, "history_start": start.isoformat(), "threshold_watts": threshold},
+    )
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/reference_match",
+        probatio.Required("area"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_reference_match(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Suggest a catalogue reference using the configured meter's registry device."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
+        return
+    coordinator: ElectricityLensCoordinator = entries[0].runtime_data
+    try:
+        setup = coordinator.setup or await async_get_energy_setup(hass)
+    except EnergyInterfaceError as err:
+        connection.send_error(msg["id"], "energy_interface", str(err))
+        return
+    devices = [item for item in setup.devices if device_area(item.stat) == msg["area"]]
+    if not devices:
+        connection.send_error(msg["id"], "unknown_device", "Unknown individual device")
+        return
+    if len(devices) != 1:
+        connection.send_error(msg["id"], "ambiguous_device", "Ambiguous device area")
+        return
+    identity = device_identity(hass, devices[0].stat)
+    try:
+        matched = match_reference(
+            {"brand": identity[0], "model": identity[1]} if identity else {}
+        )
+    except InputError:
+        matched = {"reference": None, "candidates": 0}
+    connection.send_result(
+        msg["id"], {**matched, "identity_available": identity is not None}
     )
 
 

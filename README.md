@@ -243,6 +243,13 @@ Source notes are user-provided and not verified manufacturer datasets.
 Profiles survive restarts, are shared across dashboard users, and are removed
 with the integration. YAML defaults remain supported.
 The analytics dashboard is separate from the existing HA Eco dashboard.
+Its full-width responsive views show the four headline figures first, followed
+by a daily history and forecast chart with gaps explicitly marked. Reference
+inputs, profiles and optional analyses are in expandable settings; diagnostic
+figures and daily forecast tables remain available on demand. Planning uses
+scenario buttons, compact input groups and prominent results. Existing
+standalone cards use the same presentation. A manually taken-over dashboard
+keeps its stored layout; only strategy-managed views receive the new layout.
 
 Each available analysis figure also registers an optional seven-day forecast
 sensor. Enable the desired entities on the HA Eco integration page to use

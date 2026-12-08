@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alignTemperature, csvRows, metricUnit, parseSeries, utcDay } from "../src/ha-eco-analytics.mjs";
+import { alignTemperature, chartGeometry, csvRows, metricUnit, parseSeries, utcDay } from "../src/ha-eco-analytics.mjs";
 
 test("metric units match the backend", () => {
   assert.equal(metricUnit("energy", "EUR"), "kWh");
@@ -36,4 +36,19 @@ test("temperature alignment preserves gaps, duplicates and units", () => {
     {datetime: "2026-10-25T03:00:00Z", temperature: null},
   ], start, 4, "datetime", "temperature", "°F"), [0, null, null, null]);
   assert.throws(() => alignTemperature([], start, 1, "start", "mean", "K"));
+});
+
+test("chart geometry keeps missing days distinct from zero and supports negative values", () => {
+  const result = chartGeometry([2, null, 0, -2], [4, undefined]);
+  assert.equal(result.low, -2);
+  assert.equal(result.high, 4);
+  assert.equal(result.bars[1].value, null);
+  assert.equal(result.bars[2].value, 0);
+  assert.equal(result.bars[2].height, 0);
+  assert.equal(result.bars[3].y, result.zero);
+  assert.ok(result.bars[0].y < result.zero);
+  assert.equal(result.bars[4].forecast, true);
+  assert.equal(result.bars[5].value, null);
+  assert.ok(Number.isFinite(chartGeometry([null, NaN]).zero));
+  assert.equal(chartGeometry([], []).bars.length, 0);
 });

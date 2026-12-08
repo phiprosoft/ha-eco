@@ -5,6 +5,7 @@ const PLAN_CARD = "ha-eco-planning-card";
 const STRATEGY = "ha-eco-analytics";
 const URL = "https://github.com/phiprosoft/ha-eco";
 const EN = {
+  overview: "Overview", chartTitle: "History and forecast", chartNote: "Daily values · UTC", settings: "Reference and analysis settings", diagnostics: "Data quality and details", forecastTable: "Daily forecast table", missingDay: "Missing data", sources: "Forecast sources", results: "Results", cashflow: "Discounted balance over time", year: "Year", planningNote: "Choose a scenario and enter its assumptions.",
   title: "HA Eco Analytics", area: "Area", figure: "Figure", reference: "Weekly reference",
   refresh: "Update", export: "Export CSV", loading: "Loading…", missing: "Not available",
   error: "Analysis unavailable. Check HA Eco and try again.",
@@ -63,6 +64,7 @@ const EN = {
   invalid: "Check the entered values and time range.",
 };
 const DE = {
+  overview: "Übersicht", chartTitle: "Verlauf und Prognose", chartNote: "Tageswerte · UTC", settings: "Referenzen und Analyseeinstellungen", diagnostics: "Datenqualität und Details", forecastTable: "Tagesprognose als Tabelle", missingDay: "Fehlende Daten", sources: "Prognosequellen", results: "Ergebnisse", cashflow: "Abgezinste Bilanz im Verlauf", year: "Jahr", planningNote: "Szenario wählen und Annahmen eingeben.",
   title: "HA Eco Analyse", area: "Bereich", figure: "Kennzahl", reference: "Wochenreferenz",
   refresh: "Aktualisieren", export: "CSV exportieren", loading: "Lädt…", missing: "Nicht verfügbar",
   error: "Analyse nicht verfügbar. HA Eco prüfen und erneut versuchen.",
@@ -204,6 +206,142 @@ function labelFor(figure, area, t) {
     if (area === "heat_pump") return t.heat_energy;
   }
   return t[figure] || figure;
+}
+
+// The chart scales supplied backend values, without filling gaps or changing them.
+export function chartGeometry(history, forecast = []) {
+  const values = [...history, ...forecast].map((value) =>
+    typeof value === "number" && Number.isFinite(value) ? value : null);
+  const known = values.filter((value) => value !== null);
+  const low = Math.min(0, ...known);
+  const high = Math.max(0, ...known);
+  const span = high - low || 1;
+  const top = 12, bottom = 132;
+  const y = (value) => bottom - (value - low) / span * (bottom - top);
+  const zero = y(0);
+  const step = 620 / Math.max(1, values.length);
+  return {
+    low, high, zero, boundary: 52 + history.length * step,
+    bars: values.map((value, i) => ({
+      value, forecast: i >= history.length, x: 52 + i * step + step * .14,
+      width: step * .72, y: value === null ? zero : Math.min(zero, y(value)),
+      height: value === null ? 0 : Math.abs(y(value) - zero),
+    })),
+  };
+}
+
+function detailsSection(title, open = false) {
+  const node = el("details", undefined, "disclosure");
+  node.open = open;
+  node.append(el("summary", title));
+  return node;
+}
+
+function dailyChart(history, forecast, labels, t, format, unit, title = t.chartTitle, observedLabel = t.actual) {
+  const section = el("section", undefined, "chart-panel");
+  section.append(el("h3", title));
+  const legend = el("div", undefined, "legend");
+  for (const [label, kind] of [[observedLabel, "observed"], [t.predicted, "predicted"], [t.missingDay, "missing"]]) {
+    if (kind === "predicted" && !forecast.length) continue;
+    const item = el("span"); item.append(el("i", undefined, kind), document.createTextNode(label)); legend.append(item);
+  }
+  section.append(legend);
+  const g = chartGeometry(history, forecast);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 690 160");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", title + " (" + unit + ")");
+  const node = (tag, attrs, value) => {
+    const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, val] of Object.entries(attrs)) n.setAttribute(key, String(val));
+    if (value !== undefined) n.textContent = value;
+    return n;
+  };
+  if (forecast.length) {
+    svg.append(node("rect", { x: g.boundary, y: 8, width: Math.max(0, 672 - g.boundary), height: 128, rx: 5, class: "forecast-zone" }));
+    svg.append(node("line", { x1: g.boundary, y1: 8, x2: g.boundary, y2: 136, class: "chart-divider" }));
+  }
+  svg.append(node("line", { x1: 52, y1: g.zero, x2: 672, y2: g.zero, class: "axis" }));
+  const ticks = [...new Set([g.high, 0, g.low])];
+  for (const value of ticks) {
+    const y = value === 0 ? g.zero : value === g.high ? 12 : 132;
+    svg.append(node("text", { x: 47, y: y + 3, "text-anchor": "end", class: "axis-label" }, format(value)));
+  }
+  g.bars.forEach((bar, i) => {
+    const missing = bar.value === null;
+    const shape = node("rect", {
+      x: bar.x, y: missing ? Math.max(12, Math.min(129, g.zero - 2)) : Math.min(131, bar.y),
+      width: bar.width, height: missing ? 3 : Math.max(1, bar.height),
+      rx: Math.min(3, bar.width / 2), class: missing ? "missing" : bar.forecast ? "predicted" : "observed",
+    });
+    shape.append(node("title", {}, labels[i] + ": " + (missing ? t.missingDay : format(bar.value, unit))));
+    svg.append(shape);
+    if (i === 0 || i === g.bars.length - 1 || i === history.length || (i % 7 === 0 && i < history.length - 3)) {
+      svg.append(node("text", { x: bar.x + bar.width / 2, y: 151, "text-anchor": i === 0 ? "start" : i === g.bars.length - 1 ? "end" : "middle", class: "axis-label" }, labels[i]));
+    }
+  });
+  section.append(svg);
+  return section;
+}
+
+const DASHBOARD_STYLE = `
+  :host { display:block; min-width:0; container-type:inline-size; --eco-teal:var(--energy-solar-color,#168b80); --eco-forecast:var(--primary-color,#3886cb); }
+  ha-card { overflow:hidden; }
+  .body { padding:clamp(16px,3vw,32px); max-width:1100px; margin:auto; display:grid; gap:20px; }
+  .heading { display:flex; align-items:center; gap:12px; }
+  .heading ha-icon { color:var(--eco-teal); --mdc-icon-size:30px; }
+  h2,h3,p { margin:0; } h2 { font-size:clamp(21px,3vw,30px); font-weight:650; letter-spacing:-.025em; }
+  h3 { font-size:17px; font-weight:600; margin-bottom:8px; }
+  p,.subtitle { font-size:13px; color:var(--secondary-text-color); line-height:1.55; }
+  .controls,.fields,.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); gap:12px; align-items:start; }
+  .filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  label { display:grid; gap:6px; font-size:13px; font-weight:500; color:var(--secondary-text-color); min-width:0; }
+  select,input,textarea,button { box-sizing:border-box; font:inherit; min-width:0; padding:11px 12px; border:1px solid var(--divider-color);
+    border-radius:10px; background:var(--card-background-color); color:var(--primary-text-color); }
+  input,select,textarea { width:100%; } textarea { min-height:84px; resize:vertical; }
+  button { cursor:pointer; font-weight:500; color:var(--primary-color); }
+  button:disabled { opacity:.5; cursor:default; } button:hover:not(:disabled) { background:var(--secondary-background-color); }
+  button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+  button.primary { color:var(--text-primary-color,#fff); background:var(--primary-color); border-color:var(--primary-color); }
+  button.primary:hover:not(:disabled) { filter:brightness(.92); background:var(--primary-color); }
+  .stat { border:1px solid var(--divider-color); border-radius:14px; padding:16px; display:grid; gap:7px; min-width:0; background:var(--card-background-color); }
+  .stat span { color:var(--secondary-text-color); font-size:13px; line-height:1.4; }
+  .stat strong { font-size:clamp(19px,2.4vw,27px); font-weight:650; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; letter-spacing:-.035em; }
+  .hero { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .hero .stat:first-child { border-top:3px solid var(--eco-teal); }
+  .hero .stat:nth-child(3) { border-top:3px solid var(--eco-forecast); }
+  .chart-panel,.disclosure,.result-panel { border:1px solid var(--divider-color); border-radius:14px; padding:16px; min-width:0; }
+  .chart-panel svg { width:100%; display:block; overflow:visible; min-height:120px; }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; margin:4px 0 14px; color:var(--secondary-text-color); font-size:12px; }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .legend i { width:10px; height:10px; display:inline-block; border-radius:3px; }
+  .observed { fill:var(--eco-teal); background:var(--eco-teal); }
+  .predicted { fill:var(--eco-forecast); background:var(--eco-forecast); }
+  .missing { fill:var(--secondary-text-color); background:var(--secondary-text-color); opacity:.5; }
+  .forecast-zone { fill:var(--eco-forecast); opacity:.07; }
+  .chart-divider { stroke:var(--eco-forecast); stroke-dasharray:3 4; opacity:.65; }
+  .axis { stroke:var(--divider-color); } .axis-label { fill:var(--secondary-text-color); font-size:10px; }
+  summary { cursor:pointer; font-weight:600; font-size:14px; }
+  .disclosure[open] > summary { margin-bottom:16px; }
+  .disclosure > :not(summary) + :not(summary) { margin-top:12px; }
+  .table { overflow-x:auto; } table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:end; padding:9px 5px; border-bottom:1px solid var(--divider-color); } th:first-child,td:first-child { text-align:start; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .status { padding:16px; border:1px solid var(--divider-color); border-radius:12px; color:var(--secondary-text-color); }
+  .result-panel { display:grid; gap:16px; }
+  .wide { grid-column:1/-1; } .scenario-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+  .scenario-tabs button[aria-pressed="true"] { border-color:var(--primary-color); box-shadow:inset 0 -2px 0 var(--primary-color); }
+  dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); gap:12px; margin:0; }
+  dl .stat { margin:0; } dt,dd { margin:0; } dt { font-size:13px; color:var(--secondary-text-color); } dd { font-size:22px; font-weight:600; overflow-wrap:anywhere; }
+  @container(max-width:680px) { .hero,.scenario-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); } .body { gap:16px; } .stat { padding:12px; } }
+  @container(max-width:350px) { .filters { grid-template-columns:1fr; } }
+`;
+
+function heading(title, subtitle, icon) {
+  const row = el("div", undefined, "heading");
+  const symbol = el("ha-icon"); symbol.setAttribute("icon", icon);
+  const words = el("div"); words.append(el("h2", title), el("p", subtitle, "subtitle"));
+  row.append(symbol, words); return row;
 }
 
 function register() {
@@ -483,24 +621,11 @@ function register() {
         ? new Intl.NumberFormat(language(this._hass), { maximumFractionDigits: 2 }).format(n) + (unit ? " " + unit : "")
         : "—";
       const style = el("style");
-      style.textContent = `
-        :host { display:block; } .body { padding:16px; }
-        .controls,.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:12px; }
-        label { display:grid; gap:4px; font-size:13px; color:var(--secondary-text-color); }
-        select,input,button { font:inherit; padding:8px; border:1px solid var(--divider-color);
-          border-radius:6px; background:var(--card-background-color); color:var(--primary-text-color); min-width:0; }
-        button { cursor:pointer; color:var(--primary-color); } button:disabled { opacity:.5; cursor:default; }
-        .stat { border-bottom:1px solid var(--divider-color); padding:10px 0; }
-        .stat span { display:block; color:var(--secondary-text-color); font-size:12px; }
-        .stat strong { font-size:20px; font-weight:500; overflow-wrap:anywhere; }
-        .table { overflow-x:auto; } table { width:100%; border-collapse:collapse; font-size:13px; }
-        th,td { text-align:end; padding:7px 3px; border-bottom:1px solid var(--divider-color); }
-        th:first-child,td:first-child { text-align:start; } p { font-size:13px; color:var(--secondary-text-color); }
-        .status { padding:12px 0; } .actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
-      `;
+      style.textContent = DASHBOARD_STYLE;
       const card = el("ha-card");
-      card.setAttribute("header", this._config.title || t.title);
       const body = el("div", undefined, "body");
+      body.append(heading(this._config.title || t.title, t.chartNote, "mdi:chart-box-outline"));
+      const filters = el("div", undefined, "filters");
       const controls = el("div", undefined, "controls");
       const select = (name, options, selected, onChange) => {
         const label = el("label", name);
@@ -514,7 +639,7 @@ function register() {
         input.disabled = this._busy;
         input.addEventListener("change", () => onChange(input.value));
         label.append(input);
-        controls.append(label);
+        filters.append(label);
       };
       select(t.area, this._areas.map((a) => [a.id, a.id === "battery" ? t.battery : a.name]), this._area, (id) => {
         this._area = id;
@@ -538,6 +663,9 @@ function register() {
         this._profileMessage = "";
         void this._load();
       });
+      body.append(filters);
+      const settings = detailsSection(t.settings, Boolean(this._settingsOpen));
+      settings.addEventListener("toggle", () => { if (settings.isConnected) this._settingsOpen = settings.open; });
       const refLabel = el("label", t.reference);
       const ref = el("input");
       ref.type = "number";
@@ -580,12 +708,13 @@ function register() {
           numeric(t[label], this._batteryInputs[key] || "", (v) => { this._batteryInputs[key] = v; });
         }
       }
-      body.append(controls);
+      settings.append(controls);
       const actions = el("div", undefined, "actions");
-      const refresh = el("button", t.refresh);
+      const refresh = el("button", t.refresh, "primary");
       refresh.disabled = this._busy;
       refresh.addEventListener("click", () => void this._load(true));
-      actions.append(refresh);
+      const toolbar = el("div", undefined, "actions"); toolbar.append(refresh);
+      body.append(toolbar);
       if (this._area === "battery") {
         const button = el("button", t.batteryRun); button.disabled = this._busy;
         button.addEventListener("click", () => void this._analyzeBattery()); actions.append(button);
@@ -614,13 +743,13 @@ function register() {
       if (this._result) {
         const download = el("button", t.export);
         download.addEventListener("click", () => this._download());
-        actions.append(download);
+        toolbar.append(download);
       }
-      body.append(actions);
+      settings.append(actions);
       if (area?.kind === "device" && this._figure === "energy") {
-        body.append(el("h3", t.catalogTitle), el("p", t.catalogNote));
+        settings.append(el("h3", t.catalogTitle), el("p", t.catalogNote));
         const load = el("button", t.catalogLoad); load.disabled = this._busy;
-        load.addEventListener("click", () => void this._referenceCatalog()); body.append(load);
+        load.addEventListener("click", () => void this._referenceCatalog()); settings.append(load);
         if (this._catalog.length) {
           const label = el("label", t.catalogSelect);
           const select = el("select");
@@ -631,28 +760,28 @@ function register() {
           }
           select.value = this._catalogId; select.disabled = this._busy;
           select.addEventListener("change", () => { this._catalogId = select.value; this._catalogCycles = ""; this._catalogComparison = undefined; this._render(); });
-          label.append(select); body.append(label);
+          label.append(select); settings.append(label);
           const chosen = this._catalog.find((item) => item.id === this._catalogId);
           if (chosen) {
             const source = el("a", "EPREL " + chosen.id + " · " + chosen.checked);
             source.href = chosen.source; source.target = "_blank"; source.rel = "noopener noreferrer";
-            body.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " kWh/cycle") + " · " + chosen.basis + " · " + chosen.energy_class), source);
+            settings.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " kWh/cycle") + " · " + chosen.basis + " · " + chosen.energy_class), source);
             if (chosen.basis !== "annual_kwh") {
               const cycleLabel = el("label", t.catalogCycles);
               const cycles = el("input"); cycles.type = "number"; cycles.min = "1"; cycles.step = "1";
               cycles.value = this._catalogCycles; cycles.disabled = this._busy;
               cycles.addEventListener("input", () => { this._catalogCycles = cycles.value; this._catalogComparison = undefined; });
-              cycleLabel.append(cycles); body.append(cycleLabel);
+              cycleLabel.append(cycles); settings.append(cycleLabel);
             }
             const compare = el("button", t.catalogCompare); compare.disabled = this._busy || !this._result;
-            compare.addEventListener("click", () => void this._referenceCatalog(true)); body.append(compare);
+            compare.addEventListener("click", () => void this._referenceCatalog(true)); settings.append(compare);
           }
         }
-        if (this._catalogError) body.append(el("p", t.error));
+        if (this._catalogError) settings.append(el("p", t.error));
         if (this._catalogComparison) {
           const comparison = this._catalogComparison;
-          body.append(el("p", t.catalogExpected + ": " + format(comparison.expected_week_kwh, "kWh")));
-          body.append(el("p", t.catalogDifference + ": " + format(comparison.difference_kwh, "kWh") + " (" + format(comparison.difference_percent, "%") + ")"));
+          settings.append(el("p", t.catalogExpected + ": " + format(comparison.expected_week_kwh, "kWh")));
+          settings.append(el("p", t.catalogDifference + ": " + format(comparison.difference_kwh, "kWh") + " (" + format(comparison.difference_percent, "%") + ")"));
           const apply = el("button", t.catalogApply); apply.disabled = this._busy;
           apply.addEventListener("click", () => {
             if (this._catalogComparison !== comparison) { this._render(); return; }
@@ -660,21 +789,22 @@ function register() {
             this._quantity = ""; this._quantityUnit = "";
             this._profileSource = "EPREL " + comparison.reference.id + " · " + comparison.reference.model + " · " + comparison.reference.source;
             void this._load();
-          }); body.append(apply);
+          }); settings.append(apply);
         }
       }
       if (this._profileMessage) {
-        const status = el("p", t[this._profileMessage]); status.setAttribute("role", "status"); body.append(status);
+        const status = el("p", t[this._profileMessage]); status.setAttribute("role", "status"); settings.append(status);
       }
       if (this._status) {
         const status = el("div", t[this._status] || t.error, "status");
         status.setAttribute("role", "status");
         body.append(status);
       }
-      if (area?.kind === "device" && this._operationError) body.append(el("p", t.error));
+      const additional = el("div", undefined, "body"); additional.style.padding = "0";
+      if (area?.kind === "device" && this._operationError) additional.append(el("p", t.error));
       if (area?.kind === "device" && this._operation) {
         const operation = this._operation;
-        body.append(el("h3", t.operationTitle));
+        additional.append(el("h3", t.operationTitle));
         const stats = el("div", undefined, "stats");
         for (const [label, value, unit] of [
           [t.operationCount, operation.periods.length, ""],
@@ -689,12 +819,12 @@ function register() {
           item.append(el("span", label), el("strong", format(value, unit)));
           stats.append(item);
         }
-        body.append(stats, el("p", t.operationNote));
+        additional.append(stats, el("p", t.operationNote));
       }
-      if (this._area === "battery" && this._batteryError) body.append(el("p", t.error));
+      if (this._area === "battery" && this._batteryError) additional.append(el("p", t.error));
       if (this._area === "battery" && this._battery) {
         const battery = this._battery;
-        body.append(el("h3", t.batteryTitle), el("p", utcDay(battery.start, 0) + " – " + utcDay(battery.end, -1) + " (UTC)"));
+        additional.append(el("h3", t.batteryTitle), el("p", utcDay(battery.start, 0) + " – " + utcDay(battery.end, -1) + " (UTC)"));
         const stats = el("div", undefined, "stats");
         for (const [label, value, unit] of [
           [t.batteryMatched, battery.matched_days, "/ 28"], [t.coverage, battery.coverage_percent, "%"],
@@ -710,12 +840,12 @@ function register() {
           const item = el("div", undefined, "stat");
           item.append(el("span", label), el("strong", format(value, unit))); stats.append(item);
         }
-        body.append(stats, el("p", t.batteryNote));
+        additional.append(stats, el("p", t.batteryNote));
       }
       const result = this._result;
       if (result) {
         const unit = metricUnit(result.figure, result.currency);
-        const stats = el("div", undefined, "stats");
+        let stats = el("div", undefined, "stats hero");
         const stat = (name, value, suffix = unit) => {
           const item = el("div", undefined, "stat");
           item.append(el("span", name), el("strong", format(value, suffix)));
@@ -725,6 +855,13 @@ function register() {
         stat(t.previous, result.previous_week);
         stat(t.future, result.next_week_total);
         stat(t.change, result.change_percent, "%");
+        body.append(stats);
+        const dates = [...result.daily_history.map((_, i) => utcDay(result.history_start, i).slice(5)), ...result.next_week.map((_, i) => utcDay(result.forecast_start, i).slice(5))];
+        body.append(dailyChart(result.daily_history, result.next_week, dates, t, format, unit));
+        if (result.coverage_percent < 100 || result.next_week_total == null) body.append(el("p", t.gaps, "status"));
+        const diagnostic = detailsSection(t.diagnostics, Boolean(this._diagnosticsOpen));
+        diagnostic.addEventListener("toggle", () => { if (diagnostic.isConnected) this._diagnosticsOpen = diagnostic.open; });
+        stats = el("div", undefined, "stats");
         if (result.quantity != null) stat(t.normalized, result.normalized_week, unit + "/" + (this._quantityUnit || (language(this._hass).startsWith("de") ? "Einheit" : "unit")));
         if (result.reference != null) stat(t.difference, result.reference_difference, result.quantity != null ? "" : unit);
         if (result.budget != null) stat(t.budgetDifference, result.budget_difference);
@@ -739,7 +876,7 @@ function register() {
           stat(t.scenario30, result.scenario_30_days);
           stat(t.scenario365, result.scenario_365_days);
         }
-        body.append(stats);
+        diagnostic.append(stats);
         const wrapper = el("div", undefined, "table");
         const table = el("table");
         const head = el("thead");
@@ -759,12 +896,15 @@ function register() {
         }
         table.append(rows);
         wrapper.append(table);
-        body.append(wrapper, el("p", t.note));
-        if (heating && this._weatherError) body.append(el("p", t.error));
+        const forecastDetails = detailsSection(t.forecastTable);
+        forecastDetails.append(wrapper);
+        diagnostic.append(forecastDetails, el("p", t.note));
+        body.append(diagnostic);
+        if (heating && this._weatherError) additional.append(el("p", t.error));
         if (heating && this._weather) {
           const weather = this._weather;
-          body.append(el("h3", t.weatherTitle));
-          if (!weather.model) body.append(el("p", t.weatherNoModel));
+          additional.append(el("h3", t.weatherTitle));
+          if (!weather.model) additional.append(el("p", t.weatherNoModel));
           const summary = el("div", undefined, "stats");
           const item = (name, value, suffix = "") => {
             const node = el("div", undefined, "stat");
@@ -776,11 +916,11 @@ function register() {
           item(t.weatherBaseLoad, weather.model?.base_kwh, "kWh");
           item(t.future, weather.total, unit); item(t.weatherExtrapolated, weather.extrapolated_days.length);
           for (let day = 0; day < weather.daily.length; day++) item(utcDay(result.forecast_start, day), weather.daily[day], unit);
-          body.append(summary, el("p", t.weatherNote));
+          additional.append(summary, el("p", t.weatherNote));
         }
         if (result.adaptive) {
           const adaptive = result.adaptive;
-          body.append(el("h3", t.adaptiveTitle));
+          diagnostic.append(el("h3", t.adaptiveTitle));
           const summary = el("div", undefined, "stats");
           const item = (name, value) => {
             const node = el("div", undefined, "stat");
@@ -792,10 +932,12 @@ function register() {
           item(t.adaptiveDays, format(adaptive.test_days, "/ 7"));
           item(t.adaptiveError, format(adaptive.test_mae, unit));
           item(t.baselineError, format(adaptive.baseline_test_mae, unit));
-          body.append(summary, el("p", t.adaptiveNote));
+          diagnostic.append(summary, el("p", t.adaptiveNote));
         }
-        if (result.coverage_percent < 100 || result.next_week_total == null) body.append(el("p", t.gaps));
+
       }
+      if (additional.childNodes.length) body.append(additional);
+      body.append(settings);
       card.append(body);
       root.replaceChildren(style, card);
     }
@@ -918,34 +1060,40 @@ function register() {
     _render() {
       const t = texts(this._hass);
       const style = el("style");
-      style.textContent = ":host{display:block}.body{padding:16px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}label{display:grid;gap:4px;font-size:13px;color:var(--secondary-text-color)}input,textarea,select,button{box-sizing:border-box;font:inherit;min-width:0;padding:8px;border:1px solid var(--divider-color);border-radius:6px;color:var(--primary-text-color);background:var(--card-background-color)}textarea{min-height:80px;resize:vertical}.wide{grid-column:1/-1}button{margin:12px 0;color:var(--primary-color);cursor:pointer}dl{display:grid;grid-template-columns:1fr auto;gap:8px}dt,dd{margin:0;padding:6px 0;border-bottom:1px solid var(--divider-color)}dd{text-align:end;font-weight:500}p{font-size:13px;color:var(--secondary-text-color)}";
+      style.textContent = DASHBOARD_STYLE;
       const card = el("ha-card");
-      card.setAttribute("header", t.planTitle);
       const body = el("div", undefined, "body");
-      const modeLabel = el("label", t.mode);
-      const mode = el("select");
+      body.append(heading(t.planTitle, t.planningNote, "mdi:calendar-clock"));
+      const modes = el("div", undefined, "scenario-tabs");
       for (const key of ["schedule", "economics", "tariffs", "emissions"]) {
-        const option = el("option", t[key]); option.value = key; mode.append(option);
+        const button = el("button", t[key]); button.disabled = this._busy;
+        button.setAttribute("aria-pressed", String(this._mode === key));
+        button.addEventListener("click", () => {
+          this._mode = key; this._result = undefined; this._error = false; this._render();
+        });
+        modes.append(button);
       }
-      mode.value = this._mode; mode.disabled = this._busy;
-      mode.addEventListener("change", () => {
-        this._mode = mode.value; this._result = undefined; this._error = false; this._render();
-      });
-      modeLabel.append(mode); body.append(modeLabel);
+      body.append(modes);
+      const results = el("div", undefined, "body"); results.style.padding = "0";
+      const form = el("div", undefined, "result-panel");
       const fields = el("div", undefined, "fields");
+      const sourceFields = el("div", undefined, "fields");
+      let target = fields;
       const field = (key, title, type = "number") => {
         const label = el("label", t[title], type === "textarea" ? "wide" : undefined);
         const input = el(type === "textarea" ? "textarea" : "input");
         if (type !== "textarea") { input.type = type; if (type === "number") input.step = "any"; }
         input.value = this._values[key]; input.disabled = this._busy;
         input.addEventListener("input", () => { this._values[key] = input.value; });
-        label.append(input); fields.append(label);
+        label.append(input); target.append(label);
       };
       if (this._mode === "schedule") {
+        target = sourceFields;
         field("price_entity", "priceEntity", "text"); field("price_attribute", "priceAttribute", "text");
         field("price_unit", "priceUnit", "text"); field("forecast_hours", "forecastHours");
         field("surplus_entity", "surplusEntity", "text"); field("surplus_attribute", "surplusAttribute", "text");
         field("surplus_unit", "surplusUnit", "text"); field("base_load", "nativePV");
+        target = fields;
         field("prices", "priceList", "textarea"); field("surplus", "surplusList", "textarea");
         field("start", "start", "text"); field("duration", "duration"); field("energy", "energyInput");
         field("feed_in", "feedIn"); field("reference_start", "referenceStart");
@@ -958,19 +1106,22 @@ function register() {
           field("dynamic_fee", "dynamicFee"); field("fixed_fee", "fixedFee");
         } else field("intensity", "intensityList", "textarea");
       }
-      body.append(fields, el("p", t.planNote));
+      form.append(fields, el("p", t.planNote));
       if (this._mode === "schedule") {
-        body.append(el("p", t.forecastNote), el("p", t.nativePVNote));
+        const sources = detailsSection(t.sources, Boolean(this._sourcesOpen));
+        sources.addEventListener("toggle", () => { if (sources.isConnected) this._sourcesOpen = sources.open; });
+        sources.append(sourceFields, el("p", t.forecastNote), el("p", t.nativePVNote));
         const load = el("button", t.loadForecast);
         load.disabled = this._busy || !this._hass;
         load.addEventListener("click", () => void this._loadForecast());
-        body.append(load);
-        if (this._forecastInfo) body.append(el("p", t.forecastLoaded + ": " + this._forecastInfo));
+        sources.append(load);
+        if (this._forecastInfo) sources.append(el("p", t.forecastLoaded + ": " + this._forecastInfo));
+        body.append(sources);
       }
-      const calculate = el("button", this._busy ? t.loading : t.calculate);
+      const calculate = el("button", this._busy ? t.loading : t.calculate, "primary");
       calculate.disabled = this._busy || !this._hass;
       calculate.addEventListener("click", () => void this._calculate());
-      body.append(calculate);
+      const formActions = el("div", undefined, "actions"); formActions.append(calculate); form.append(formActions);
       if (this._error) {
         const message = el("p", t.invalid); message.setAttribute("role", "alert"); body.append(message);
       }
@@ -980,7 +1131,7 @@ function register() {
         const list = el("dl");
         const format = (value, unit = "") => typeof value === "number" && Number.isFinite(value)
           ? new Intl.NumberFormat(language(this._hass), { maximumFractionDigits: 2 }).format(value) + (unit ? " " + unit : "") : "—";
-        const row = (title, value) => list.append(el("dt", t[title]), el("dd", value));
+        const row = (title, value) => { const tile = el("div", undefined, "stat"); tile.append(el("dt", t[title]), el("dd", value)); list.append(tile); };
         if (this._mode === "schedule") {
           if (data.best) {
             const start = this._values.start.trim();
@@ -1001,8 +1152,13 @@ function register() {
         } else {
           row("grid", format(data.energy_kwh, "kWh")); row("carbon", format(data.emissions_kg, "kg"));
         }
-        body.append(list);
+        results.append(el("h3", t.results), list);
+        if (this._mode === "economics" && Array.isArray(data.discounted_balance)) {
+          results.append(dailyChart(data.discounted_balance, [], data.discounted_balance.map((_, i) => String(i)), t, format, currency, t.cashflow, t.economics));
+        }
       }
+      if (results.childNodes.length) body.insertBefore(results, modes.nextSibling);
+      body.append(form);
       card.append(body); this.shadowRoot.replaceChildren(style, card);
     }
   }
@@ -1014,8 +1170,8 @@ function register() {
       return {
         title: t.title,
         views: [
-          { title: t.title, path: "analytics", cards: [{ type: "custom:" + CARD }] },
-          { title: t.planTitle, path: "planning", cards: [{ type: "custom:" + PLAN_CARD }] },
+          { title: t.overview, path: "analytics", icon: "mdi:chart-box-outline", type: "panel", cards: [{ type: "custom:" + CARD }] },
+          { title: t.planTitle, path: "planning", icon: "mdi:calendar-clock", type: "panel", cards: [{ type: "custom:" + PLAN_CARD }] },
         ],
       };
     }

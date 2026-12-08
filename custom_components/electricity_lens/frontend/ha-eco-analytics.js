@@ -894,7 +894,7 @@ function register() {
             compare.addEventListener("click", () => void this._referenceCatalog(true)); settings.append(compare);
           }
         }
-      if (this._catalogError) settings.append(announce(el("p", t.error), "alert"));
+        if (this._catalogError) settings.append(announce(el("p", t.error), "alert"));
         if (this._catalogComparison) {
           const comparison = this._catalogComparison;
           comparisonOutput.append(el("p", t.catalogExpected + ": " + format(comparison.expected_week_kwh, "kWh")));

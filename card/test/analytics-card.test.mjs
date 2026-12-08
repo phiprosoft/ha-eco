@@ -129,10 +129,10 @@ test("editing a planning input removes stale results and no-window messages", as
 
 test("editing analysis inputs removes stale results and disables export", async () => {
   class Element {
-    constructor(tag) { this.tag = tag; this.childNodes = []; this.style = {}; this.listeners = {}; }
+    constructor(tag) { this.tag = tag; this.childNodes = []; this.style = {}; this.listeners = {}; this.attributes = {}; }
     append(...nodes) { for (const node of nodes) { node.parent = this; this.childNodes.push(node); } }
     replaceChildren(...nodes) { this.childNodes = []; this.append(...nodes); }
-    setAttribute() {}
+    setAttribute(name, value) { this.attributes[name] = value; }
     addEventListener(type, handler) { this.listeners[type] = handler; }
     remove() { if (this.parent) this.parent.childNodes = this.parent.childNodes.filter((node) => node !== this); }
   }
@@ -154,11 +154,18 @@ test("editing analysis inputs removes stale results and disables export", async 
     card.setConfig({ area: "household", figure: "energy" });
     card._hass = { language: "en" };
     card._areas = [{ id: "household", name: "Household", figures: ["energy"] }];
+    card._status = "error";
+    card._render();
+    let nodes = descendants(card.shadowRoot);
+    const loadError = nodes.find((node) => node.textContent === "Analysis unavailable. Check HA Eco and try again.");
+    assert.equal(loadError.attributes.role, "alert");
+    assert.equal(loadError.attributes["aria-atomic"], "true");
+    card._status = "";
     card._result = { area: "household", figure: "energy", currency: "EUR", daily_history: [1], next_week: [2], history_start: "2026-01-01T00:00:00Z", forecast_start: "2026-01-02T00:00:00Z", historical_low: [1], historical_high: [2], unusual_days: [], coverage_percent: 100, next_week_total: 2 };
     const originalResult = card._result;
     card._weather = { model: null, daily: [], extrapolated_days: [] };
     card._render();
-    let nodes = descendants(card.shadowRoot);
+    nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent === "Weather-dependent heating forecast"));
     const weatherLabel = nodes.find((node) => node.tag === "label" && node.textContent === "Outdoor temperature sensor");
     weatherLabel.childNodes[0].value = "sensor.new_temperature";
@@ -174,7 +181,9 @@ test("editing analysis inputs removes stale results and disables export", async 
     assert.equal(card._result, undefined);
     assert.ok(!nodes.some((node) => node.textContent === "History and forecast"));
     assert.equal(nodes.find((node) => node.textContent === "Export JSON").disabled, true);
-    assert.ok(nodes.some((node) => node.textContent === "Inputs changed. Update or run the analysis again."));
+    const staleNotice = nodes.find((node) => node.textContent === "Inputs changed. Update or run the analysis again.");
+    assert.equal(staleNotice.attributes.role, "status");
+    assert.equal(staleNotice.attributes["aria-live"], "polite");
     card._area = "device.test";
     card._areas = [{ id: "device.test", name: "Washer", kind: "device", figures: ["energy"] }];
     card._result = originalResult;

@@ -241,6 +241,13 @@ function el(tag, value, className) {
   return element;
 }
 
+function announce(element, role = "status") {
+  element.setAttribute("role", role);
+  if (role === "status") element.setAttribute("aria-live", "polite");
+  element.setAttribute("aria-atomic", "true");
+  return element;
+}
+
 function labelFor(figure, area, t) {
   if (figure === "export") return t.export_energy;
   if (figure === "energy") {
@@ -710,7 +717,7 @@ function register() {
       const analysisOutput = el("div", undefined, "body"); analysisOutput.style.padding = "0";
       const additional = el("div", undefined, "body"); additional.style.padding = "0";
       const dependentButtons = [];
-      const staleNotice = el("p", t.inputsChanged, "status");
+      const staleNotice = announce(el("p", t.inputsChanged, "status"));
       let staleNoticeShown = false;
       const invalidateSupplements = () => {
         this._operation = undefined; this._battery = undefined; this._weather = undefined;
@@ -887,7 +894,7 @@ function register() {
             compare.addEventListener("click", () => void this._referenceCatalog(true)); settings.append(compare);
           }
         }
-        if (this._catalogError) settings.append(el("p", t.error));
+      if (this._catalogError) settings.append(announce(el("p", t.error), "alert"));
         if (this._catalogComparison) {
           const comparison = this._catalogComparison;
           comparisonOutput.append(el("p", t.catalogExpected + ": " + format(comparison.expected_week_kwh, "kWh")));
@@ -908,10 +915,9 @@ function register() {
       }
       if (this._status) {
         const status = el("div", t[this._status] || t.error, "status");
-        status.setAttribute("role", "status");
-        body.append(status);
+        body.append(announce(status, this._status === "error" ? "alert" : "status"));
       }
-      if (area?.kind === "device" && this._operationError) additional.append(el("p", t.error));
+      if (area?.kind === "device" && this._operationError) additional.append(announce(el("p", t.error), "alert"));
       if (area?.kind === "device" && this._operation) {
         const operation = this._operation;
         additional.append(el("h3", t.operationTitle));
@@ -931,7 +937,7 @@ function register() {
         }
         additional.append(stats, el("p", operation.method === "power_sensor" ? t.operationPowerNote : t.operationNote));
       }
-      if (this._area === "battery" && this._batteryError) additional.append(el("p", t.error));
+      if (this._area === "battery" && this._batteryError) additional.append(announce(el("p", t.error), "alert"));
       if (this._area === "battery" && this._battery) {
         const battery = this._battery;
         additional.append(el("h3", t.batteryTitle), el("p", utcDay(battery.start, 0) + " – " + utcDay(battery.end, -1) + " (UTC)"));
@@ -1024,7 +1030,7 @@ function register() {
         forecastDetails.append(wrapper);
         diagnostic.append(forecastDetails, el("p", t.note));
         analysisOutput.append(diagnostic);
-        if (heating && this._weatherError) additional.append(el("p", t.error));
+        if (heating && this._weatherError) additional.append(announce(el("p", t.error), "alert"));
         if (heating && this._weather) {
           const weather = this._weather;
           additional.append(el("h3", t.weatherTitle));

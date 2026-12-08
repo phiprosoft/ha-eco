@@ -77,7 +77,8 @@ def adaptive_forecast(days: Sequence[float | None]) -> AdaptiveForecast:
             errors: list[float] = []
             for index in comparable:
                 predicted, observed = predictions[index], validation[index]
-                assert predicted is not None and observed is not None
+                assert predicted is not None
+                assert observed is not None
                 errors.append(abs(predicted - observed))
             scores[model] = mean(errors)
     selected: Model = min(scores, key=lambda model: scores[model]) if scores else "mean"

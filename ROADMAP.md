@@ -66,6 +66,14 @@ separate authorization.
   Home Assistant imports Unix-only `fcntl`. GitHub Actions on Ubuntu passed the
   complete quality gate (334 tests), `hassfest` and `hacs` for draft PR #29 on
   2026-12-08. A visual Home Assistant check remains outstanding.
+- The optional cost forecast sensor now compares its existing 30-day rate
+  scenario with the saved per-area cost budget and exposes `budget_exceeded`
+  for Home Assistant automations. It is unknown when the profile budget or
+  complete forecast is unavailable. The integration does not send notifications
+  itself; users can choose the notification service and trigger in HA. The
+  local Home Assistant test gate still cannot initialize on Windows because
+  Home Assistant imports Unix-only `fcntl`; the new sensor test is included in
+  the next Linux quality run.
 - The standalone analytics card was manually rendered with synthetic WebSocket
   responses in a local browser mock on 2026-12-08. The 703px-wide view showed
   the controls, four summary metrics and history/forecast chart without visible

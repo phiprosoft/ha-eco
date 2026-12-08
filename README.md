@@ -259,8 +259,12 @@ Each available analysis figure also registers an optional seven-day forecast
 sensor. Enable the desired entities on the HA Eco integration page to use
 them in automations. They are disabled by default, poll at most hourly when
 enabled, and expose coverage, backtest errors, the held-out range check,
-recent and prior weekly figures, and rate scenarios as attributes. Reload the integration after
-changing the energy dashboard's available devices to refresh the sensor list.
+recent and prior weekly figures, and rate scenarios as attributes. Cost
+forecast sensors also expose the saved 30-day `budget` and a `budget_exceeded`
+boolean. Automations can notify when that attribute changes to `true`; it is
+unknown when either the forecast or the saved budget is unavailable. Reload the
+integration after changing the energy dashboard's available devices to refresh
+the sensor list.
 
 
 The experimental, read-only WebSocket command `electricity_lens/analytics`

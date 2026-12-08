@@ -1611,3 +1611,82 @@ async def test_analytics_sensor(
         figure="battery_throughput_ratio",
     )
     assert battery.native_unit_of_measurement == "%"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_cost_analytics_sensor_exposes_saved_budget_status(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    await setup_entry(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    forecast = AnalyticsSensor(
+        coordinator,
+        config_entry.entry_id,
+        area_id="household",
+        area_name="Household",
+        figure="cost",
+    )
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {
+            statistic_id: {start + hour * 3600: 1.0 for hour in range(672)}
+            for statistic_id in ids
+        }
+
+    with (
+        patch.object(
+            coordinator.profiles,
+            "async_get",
+            new=AsyncMock(return_value={"budget": 700.0}),
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            side_effect=hourly,
+        ),
+    ):
+        await forecast.async_update()
+
+    attributes = forecast.extra_state_attributes
+    assert attributes is not None
+    assert attributes["scenario_30_days"] == 720
+    assert attributes["budget"] == 700
+    assert attributes["budget_exceeded"] is True
+
+    with (
+        patch.object(
+            coordinator.profiles,
+            "async_get",
+            new=AsyncMock(return_value={"budget": 720.0}),
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            side_effect=hourly,
+        ),
+    ):
+        await forecast.async_update()
+    attributes = forecast.extra_state_attributes
+    assert attributes is not None
+    assert attributes["budget_exceeded"] is False
+
+    async def missing(
+        _hass: HomeAssistant, _ids: list[str], _start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {}
+
+    with (
+        patch.object(
+            coordinator.profiles,
+            "async_get",
+            new=AsyncMock(return_value={"budget": 700.0}),
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            side_effect=missing,
+        ),
+    ):
+        await forecast.async_update()
+    attributes = forecast.extra_state_attributes
+    assert attributes is not None
+    assert attributes["budget_exceeded"] is None

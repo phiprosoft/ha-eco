@@ -491,3 +491,19 @@ class AnalyticsSensor(SensorEntity):
             "scenario_365_days": result["scenario_365_days"],
             "adaptive": result["adaptive"],
         }
+        if self._figure in {"cost", "import_cost"}:
+            profile = await coordinator.profiles.async_get(
+                f"{self._area_id}:{self._figure}"
+            )
+            budget = profile["budget"] if profile is not None else None
+            projected = result["scenario_30_days"]
+            self._attr_extra_state_attributes.update(
+                {
+                    "budget": budget,
+                    "budget_exceeded": (
+                        projected > budget
+                        if projected is not None and budget is not None
+                        else None
+                    ),
+                }
+            )

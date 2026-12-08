@@ -58,30 +58,32 @@ separate authorization.
 
 ## Current work
 
+- Current validation snapshot: draft PR #29, head `38355ac`, has passed the
+  Linux `quality-check` (336 Python tests, 99% integration line coverage and
+  79 card tests), `hassfest` and HACS on 2026-12-08. The PR remains unmerged.
+  The local Windows pytest gate still stops during Home Assistant startup at
+  its Unix-only `fcntl` import. No Home Assistant window or local listener on
+  port 8123 is available for the runtime visual review.
+
 - The hourly schedule card now sends an explicit `grid_only` choice and asks
   users to provide PV surplus or select the no-surplus assumption. The backend
   rejects an explicit false choice without a PV series and conflicting
   grid-only plus PV input, while requests predating the field keep their
-  existing behavior. Regression tests cover the choice and compatibility.
-  Local targeted card checks and Ruff pass; the Python test file cannot be run
-  under the normal Home Assistant pytest fixture setup on this Windows host,
-  and GitHub Linux quality validation remains required.
+  existing behavior. Regression tests cover the choice and compatibility;
+  the complete Linux quality gate at the current PR head passed.
 
-- In progress: preserve an explicitly missing single-hour PV forecast when
-  transferring planning inputs, so it cannot become assumed zero surplus.
-  The card's 79 tests, TypeScript check, Ruff and Pyright passed locally on
-  2026-12-08. The local Windows quality gate cannot initialize pytest because
-  Home Assistant imports Unix-only `fcntl`. GitHub Actions on Ubuntu passed the
-  complete quality gate (334 tests), `hassfest` and `hacs` for draft PR #29 on
-  2026-12-08. A visual Home Assistant check remains outstanding.
+- The planning inputs preserve explicitly missing single-hour PV forecast
+  slots rather than turning them into zero surplus. Card regression tests and
+  the complete Linux quality gate passed at the current PR head. A visual
+  Home Assistant check remains outstanding.
 - The optional cost forecast sensor now compares its existing 30-day rate
   scenario with the saved per-area cost budget and exposes `budget_exceeded`
   for Home Assistant automations. It is unknown when the profile budget or
   complete forecast is unavailable. The integration does not send notifications
-  itself; users can choose the notification service and trigger in HA. The
-  local Home Assistant test gate still cannot initialize on Windows because
-  Home Assistant imports Unix-only `fcntl`; the new sensor test is included in
-  the next Linux quality run.
+  itself; users can choose the notification service and trigger in HA. Its
+  added sensor test passed in the current Linux quality gate. The local
+  Home Assistant test gate still cannot initialize on Windows because Home
+  Assistant imports Unix-only `fcntl`.
 - The standalone analytics card was manually rendered with synthetic WebSocket
   responses in a local browser mock on 2026-12-08. The 703px-wide view showed
   the controls, four summary metrics and history/forecast chart without visible
@@ -126,8 +128,8 @@ separate authorization.
   invalid or incomplete profiles. Automatic profile detection is not provided.
 - The explicit investment scenario reports an IRR for one-sign-change cash
   flows when a solution is bracketed between −99.9% and 1000%. Ambiguous or
-  out-of-range cases remain unavailable; a Home Assistant WebSocket test still
-  requires the Linux integration gate.
+  out-of-range cases remain unavailable. Its Home Assistant WebSocket test
+  passed in the current Linux integration gate.
 - Adaptive and baseline forecasts expose MAE, RMSE and signed bias on the
   same available independent test days. Isolated tests cover overestimation,
   underestimation, mixed errors and missing days; longer independent
@@ -137,7 +139,7 @@ separate authorization.
   not a calibrated prediction interval or evidence of long-term coverage.
 - The optional forecast sensor exposes the existing bias and the range check
   from the same calculation, without another recorder query. Its extended
-  Home Assistant test awaits the Linux integration gate.
+  Home Assistant test passed in the current Linux integration gate.
 - Analytics percentage changes and 30/365-day rate scenarios now return
   unavailable when finite inputs produce a non-finite result. Further audit
   of extreme-value overflow in other derived metrics remains open.
@@ -189,4 +191,5 @@ separate authorization.
   performance regression or improvement and excludes integration overhead.
 - A wider isolated run passed 140 calculation and analytics tests on Windows.
   It disabled the Home Assistant pytest plugin and did not exercise the full
-  integration, so the complete Linux quality gate remains necessary.
+  integration; the current PR head has since passed the complete Linux quality
+  gate separately.

@@ -335,8 +335,25 @@ a JSON-encoded `payload` string. Supported scenarios:
   The source and interpretation of the supplied factors remain the user's.
 
 All hourly lists have at most 168 entries, in chronological order. These
-are simulations with explicit inputs, not automatic future price or weather
-feeds, and they never send commands to devices.
+are simulations and never send commands to devices.
+
+### Forecast sensor inputs
+
+The planning card can load future prices and optional PV surplus from existing
+Home Assistant sensor attributes. Set the entity ID, attribute name and units,
+then select **Load sensor forecasts**. The card reads only states already
+available to the logged-in user. YAML defaults `price_entity`,
+`price_attribute`, `price_unit` (`currency` or `cent`), `surplus_entity`,
+`surplus_attribute`, `surplus_unit` (`kWh` or `Wh`) and `forecast_hours`
+(default 48) are supported. Attributes must be objects mapping offset-aware
+ISO hourly timestamps to numeric values, for example
+`{"2026-12-09T12:00:00+01:00": 0.25}`. Prices must include the intended
+per-kWh charges. Supply forecast *surplus*, not gross PV production.
+The backend `decision` mode `forecast_inputs` aligns the maps to UTC hours,
+normalizes units and leaves missing, invalid and duplicate hours unavailable.
+Quarter-hourly and provider-specific list formats are not yet supported.
+The load is on demand; weather forecasts and automatic provider discovery
+are not implemented.
 
 ## The dashboard
 

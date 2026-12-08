@@ -44,6 +44,7 @@ from .coordinator import (
     UNCOMPARED_FIGURES,
     ElectricityLensCoordinator,
 )
+from .forecast_inputs import forecast_inputs
 from .operation import analyze_operation
 from .planning import InputError, economics, emissions, schedule, tariffs
 from .profiles import validate_profile
@@ -523,6 +524,7 @@ _DECISIONS = {
     "economics": economics,
     "tariffs": tariffs,
     "emissions": emissions,
+    "forecast_inputs": forecast_inputs,
 }
 _MAX_DECISION_PAYLOAD = 32_000
 

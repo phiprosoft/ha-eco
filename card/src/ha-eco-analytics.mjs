@@ -39,7 +39,10 @@ const EN = {
   quantity: "Weekly reference quantity", normalized: "Per reference unit",
   planTitle: "Energy planning", mode: "Scenario", schedule: "Operating window",
   economics: "Investment scenario", tariffs: "Tariff comparison", emissions: "CO₂ calculation",
-  calculate: "Calculate", priceList: "Hourly prices (currency/kWh)", surplusList: "Hourly PV surplus (kWh)",
+  loadForecast: "Load sensor forecasts", priceEntity: "Price sensor", priceAttribute: "Price attribute", priceUnit: "Price unit: currency or cent",
+  surplusEntity: "PV surplus sensor (optional)", surplusAttribute: "Surplus attribute", surplusUnit: "Surplus unit: kWh or Wh", forecastHours: "Forecast hours",
+  forecastNote: "Use a sensor attribute mapping ISO timestamps to numeric hourly values. Select actual forecast surplus, not total PV generation. Loading replaces the planning inputs.",
+  forecastLoaded: "Available forecast hours", calculate: "Calculate", priceList: "Hourly prices (currency/kWh)", surplusList: "Hourly PV surplus (kWh)",
   energyList: "Hourly grid import (kWh)", intensityList: "Hourly CO₂ factors (kg/kWh)",
   duration: "Duration (hours)", energyInput: "Energy (kWh)", feedIn: "Feed-in price",
   referenceStart: "Reference start (hour offset)", start: "First hour (ISO date/time)",
@@ -90,7 +93,10 @@ const DE = {
   quantity: "Wöchentliche Bezugsmenge", normalized: "Je Bezugseinheit",
   planTitle: "Energieplanung", mode: "Szenario", schedule: "Betriebszeit",
   economics: "Investitionsszenario", tariffs: "Tarifvergleich", emissions: "CO₂-Berechnung",
-  calculate: "Berechnen", priceList: "Stundenpreise (Währung/kWh)", surplusList: "Stündlicher PV-Überschuss (kWh)",
+  loadForecast: "Sensorprognosen laden", priceEntity: "Strompreissensor", priceAttribute: "Preis-Attribut", priceUnit: "Preiseinheit: currency oder cent",
+  surplusEntity: "PV-Überschusssensor (optional)", surplusAttribute: "Überschuss-Attribut", surplusUnit: "Überschusseinheit: kWh oder Wh", forecastHours: "Prognosestunden",
+  forecastNote: "Sensorattribut mit ISO-Zeitstempeln und numerischen Stundenwerten verwenden. Tatsächlichen prognostizierten Überschuss wählen, nicht gesamte PV-Erzeugung. Das Laden ersetzt die Planungseingaben.",
+  forecastLoaded: "Verfügbare Prognosestunden", calculate: "Berechnen", priceList: "Stundenpreise (Währung/kWh)", surplusList: "Stündlicher PV-Überschuss (kWh)",
   energyList: "Stündlicher Netzbezug (kWh)", intensityList: "Stündliche CO₂-Faktoren (kg/kWh)",
   duration: "Dauer (Stunden)", energyInput: "Energie (kWh)", feedIn: "Einspeisevergütung je kWh",
   referenceStart: "Vergleichsstart (Stundenoffset)", start: "Erste Stunde (ISO-Datum/Uhrzeit)",
@@ -568,6 +574,8 @@ function register() {
         annual_saving: "", annual_cost: "0", growth_pct: "0", degradation_pct: "0",
         discount_pct: "0", years: "25", replacement_year: "0", replacement_cost: "0",
         energy_list: "", fixed_price: "", fixed_fee: "0", dynamic_fee: "0", intensity: "",
+        price_entity: "", price_attribute: "forecast", price_unit: "currency",
+        surplus_entity: "", surplus_attribute: "forecast", surplus_unit: "kWh", forecast_hours: "48",
       };
       this._generation = 0;
     }
@@ -590,6 +598,41 @@ function register() {
     connectedCallback() { this._render(); }
     disconnectedCallback() { this._generation++; this._busy = false; }
     getCardSize() { return 7; }
+
+    async _loadForecast() {
+      if (!this._hass || this._busy) return;
+      const generation = ++this._generation;
+      const v = this._values;
+      this._busy = true; this._error = false; this._result = undefined; this._forecastInfo = undefined; this._render();
+      try {
+        const attribute = (entity, name) => {
+          const value = this._hass.states[entity.trim()]?.attributes?.[name.trim()];
+          if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Missing forecast mapping");
+          return value;
+        };
+        const start = new Date(Math.ceil(Date.now() / 3600000) * 3600000).toISOString();
+        const payload = {
+          start, hours: Number(v.forecast_hours), prices: attribute(v.price_entity, v.price_attribute),
+          price_unit: v.price_unit.trim(), surplus_unit: v.surplus_unit.trim(),
+        };
+        if (v.surplus_entity.trim()) payload.surplus = attribute(v.surplus_entity, v.surplus_attribute);
+        const response = await this._hass.callWS({
+          type: DOMAIN + "/decision", mode: "forecast_inputs", payload: JSON.stringify(payload),
+        });
+        if (generation !== this._generation) return;
+        const result = response.result;
+        v.start = result.start;
+        v.prices = result.prices.map((value) => value ?? "").join(",");
+        v.surplus = result.surplus ? result.surplus.map((value) => value ?? "").join(",") : "";
+        v.reference_start = "0";
+        this._forecastInfo = result.price_hours + "/" + result.prices.length +
+          (result.surplus ? " · PV " + result.surplus_hours + "/" + result.surplus.length : "");
+      } catch {
+        if (generation === this._generation) this._error = true;
+      } finally {
+        if (generation === this._generation) { this._busy = false; this._render(); }
+      }
+    }
 
     async _calculate() {
       const generation = ++this._generation;
@@ -653,6 +696,10 @@ function register() {
         label.append(input); fields.append(label);
       };
       if (this._mode === "schedule") {
+        field("price_entity", "priceEntity", "text"); field("price_attribute", "priceAttribute", "text");
+        field("price_unit", "priceUnit", "text"); field("forecast_hours", "forecastHours");
+        field("surplus_entity", "surplusEntity", "text"); field("surplus_attribute", "surplusAttribute", "text");
+        field("surplus_unit", "surplusUnit", "text");
         field("prices", "priceList", "textarea"); field("surplus", "surplusList", "textarea");
         field("start", "start", "text"); field("duration", "duration"); field("energy", "energyInput");
         field("feed_in", "feedIn"); field("reference_start", "referenceStart");
@@ -666,6 +713,14 @@ function register() {
         } else field("intensity", "intensityList", "textarea");
       }
       body.append(fields, el("p", t.planNote));
+      if (this._mode === "schedule") {
+        body.append(el("p", t.forecastNote));
+        const load = el("button", t.loadForecast);
+        load.disabled = this._busy || !this._hass;
+        load.addEventListener("click", () => void this._loadForecast());
+        body.append(load);
+        if (this._forecastInfo) body.append(el("p", t.forecastLoaded + ": " + this._forecastInfo));
+      }
       const calculate = el("button", this._busy ? t.loading : t.calculate);
       calculate.disabled = this._busy || !this._hass;
       calculate.addEventListener("click", () => void this._calculate());

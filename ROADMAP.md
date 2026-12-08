@@ -65,15 +65,23 @@ separate authorization.
 
 ## Current work
 
-- **Latest PR state (2026-12-09):** draft PR #29 is open and unmerged at
-  `e159201`. GitHub Actions `Validate` and `CI/CD Pipeline` both completed
-  successfully on this exact head. The Linux quality gate reports 352 Python
-  tests, 99% total integration coverage, 100% in `analytics.py`, 80 card tests,
+- **Latest validated code state (2026-12-09):** draft PR #29 is open and
+  unmerged at `eedc29b`. GitHub Actions `Validate` and `CI/CD Pipeline` both
+  completed successfully on this exact head. The Linux quality gate reports
+  352 Python tests, 99% total integration coverage, 100% in `analytics.py`, 80
+  card tests,
   Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.
   The local Windows checks cover the isolated modules and card suite, since
   Home Assistant's pytest plugin cannot initialize there because it imports
   Unix-only `fcntl`. The PR branch is not installed in HA, so v0.38 is still
   under development and is not yet a HA installation package or release.
+
+- Analytics loading and input-change messages use polite live status, while
+  failures in the main analysis, catalogue, weather, battery and
+  operating-period views use alert semantics for assistive technology.
+  Regression coverage checks the role and announcement attributes; all 80 card
+  tests, the generated bundle and CI pass. A live keyboard and screen-reader
+  review in Home Assistant is still outstanding.
 
 - The baseline analytics response now includes an empirical 90% error band
   when at least 14 finite weekday leave-one-out errors exist. The band uses a

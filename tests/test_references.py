@@ -14,8 +14,8 @@ from custom_components.electricity_lens.references import (
 
 def test_catalogue() -> None:
     entries = reference_catalog({})["references"]
-    assert len(entries) == 25
-    assert len({entry["id"] for entry in entries}) == 25
+    assert len(entries) == 30
+    assert len({entry["id"] for entry in entries}) == 30
     assert sum(entry["category"] == "tumble_dryer" for entry in entries) == 7
     assert all(
         entry["source"].startswith("https://eprel.ec.europa.eu/") for entry in entries
@@ -47,6 +47,36 @@ def test_catalogue() -> None:
     assert reference_catalog({"query": "unknown"})["references"] == []
     with pytest.raises(InputError, match="Invalid reference query"):
         reference_catalog({"query": True})
+
+
+def test_samsung_and_siemens_reference_sheets() -> None:
+    samsung_11kg = reference_catalog({"query": "1853560"})["references"][0]
+    assert samsung_11kg["model"] == "WW11DG6B85LB"
+    assert samsung_11kg["capacity"] == "11 kg"
+    assert samsung_11kg["value"] == 0.477
+    assert samsung_11kg["energy_class"] == "A"
+
+    samsung_efficiency = reference_catalog({"query": "1936846"})["references"][0]
+    assert samsung_efficiency["model"] == "WW11DB8B95GB"
+    assert samsung_efficiency["value"] == 0.318
+    assert samsung_efficiency["basis"] == "eco_40_60_cycle"
+
+    samsung_9kg = reference_catalog({"query": "1936861"})["references"][0]
+    assert samsung_9kg["model"] == "WW90DG6U85LK"
+    assert samsung_9kg["capacity"] == "9 kg"
+    assert samsung_9kg["value"] == 0.444
+
+    siemens_14 = reference_catalog({"query": "1450863"})["references"][0]
+    assert siemens_14["model"] == "SN55ZS07CE"
+    assert siemens_14["capacity"] == "14 place settings"
+    assert siemens_14["value"] == 0.645
+    assert siemens_14["energy_class"] == "B"
+
+    siemens_10 = reference_catalog({"query": "1574047"})["references"][0]
+    assert siemens_10["model"] == "SR63HX74ME"
+    assert siemens_10["capacity"] == "10 place settings"
+    assert siemens_10["value"] == 0.755
+    assert siemens_10["energy_class"] == "E"
 
 
 def test_cycle_reference() -> None:

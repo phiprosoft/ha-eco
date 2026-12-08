@@ -180,12 +180,13 @@ separate authorization.
   interaction test covers reference and weather inputs; HA visual checks remain.
 - Editing the confirmed cycle count removes the previous energy-label
   comparison and its apply action until the comparison is calculated again.
-- The dated EPREL snapshot now contains twenty-five manually selectable models
-  across washers, dishwashers, tumble dryers and refrigerators. Twenty
-  entries have been added to the original five-model starter catalogue. The
-  latest fifteen were checked against official EPREL product sheets; washer
-  values combine full/partial loads and dryer values are weighted per drying
-  cycle. Broader device coverage and ongoing catalogue maintenance remain open.
+- The dated EPREL snapshot now contains thirty manually selectable models
+  across washers, dishwashers, tumble dryers and refrigerators. Twenty-five
+  entries have been added to the original five-model starter catalogue. Five
+  additional Samsung washer and Siemens dishwasher declarations were checked
+  against official EPREL product sheets on 2026-12-08. Washer values combine
+  full/partial loads and dryer values are weighted per drying cycle. Broader
+  device coverage and ongoing catalogue maintenance remain open.
 - The `match_reference` decision mode returns a candidate only for a unique
   complete manufacturer/model match; model punctuation and suffixes remain
   significant. The card proposes a match from the meter's registry device on

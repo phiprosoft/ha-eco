@@ -293,3 +293,400 @@ async def test_figures_battery_part_of_the_pv_plant(
         "electricity_lens:pv_battery_saving"
     ]
     assert areas["solar"]["investment"] is True
+
+
+async def _analytics(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    area: str = "household",
+    figure: str = "energy",
+    reference: str | None = None,
+    **options: str,
+) -> Any:
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/analytics",
+            "area": area,
+            "figure": figure,
+            **({"reference": reference} if reference is not None else {}),
+            **options,
+        }
+    )
+    return await client.receive_json()
+
+
+async def test_analytics_not_loaded(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "electricity_lens", {})
+    response = await _analytics(hass, hass_ws_client)
+    assert response["error"]["code"] == "not_loaded"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        assert ids == ["electricity_lens:household_energy"]
+        return {ids[0]: {start + hour * 3600: 1.0 for hour in range(672)}}
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await _analytics(hass, hass_ws_client, reference="100")
+    assert response["success"]
+    result = response["result"]
+    assert result["reference"] == 100
+    assert result["reference_difference"] == 68
+    assert result["valid_hours"] == 672
+    assert result["next_week"] == [24] * 7
+    assert result["next_week_total"] == 168
+    assert result["mae"] == 0
+    assert result["model"] == "weekday_mean"
+
+    response = await _analytics(hass, hass_ws_client, figure="unsupported")
+    assert response["error"]["code"] == "unknown_figure"
+    response = await _analytics(hass, hass_ws_client, quantity="0")
+    assert response["error"]["code"] == "invalid_input"
+    response = await _analytics(hass, hass_ws_client, budget="1")
+    assert response["error"]["code"] == "invalid_input"
+    response = await _analytics(hass, hass_ws_client, reference="nan")
+    assert response["error"]["code"] == "invalid_reference"
+    response = await _analytics(hass, hass_ws_client, reference="invalid")
+    assert response["error"]["code"] == "invalid_reference"
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_figures",
+        side_effect=EnergyInterfaceError("moved"),
+    ):
+        response = await _analytics(hass, hass_ws_client)
+    assert response["error"]["code"] == "energy_interface"
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_figures",
+        return_value={
+            "calculating": True,
+            "areas": [{"id": "household", "statistics": {"energy": ["sensor.meter"]}}],
+        },
+    ):
+        response = await _analytics(hass, hass_ws_client)
+    assert response["error"]["code"] == "calculating"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics_ratio(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("heat_pump", HEAT_PUMP_DATA)))
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {
+            stat: {
+                start + hour * 3600: 4.0 if stat.endswith("_heat") else 1.0
+                for hour in range(672)
+            }
+            for stat in ids
+        }
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await _analytics(hass, hass_ws_client, "heat_pump", "cop")
+    assert response["success"]
+    assert response["result"]["model"] == "weekday_ratio"
+    assert response["result"]["next_week_total"] == 4
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics_battery(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    battery = {
+        "type": "battery",
+        "stat_energy_from": "sensor.discharge",
+        "stat_energy_to": "sensor.charge",
+    }
+    await set_energy_prefs(
+        hass, {**PREFS, "energy_sources": [*PREFS["energy_sources"], battery]}
+    )
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {
+            stat: {
+                start + hour * 3600: 0.8 if stat == "sensor.discharge" else 1.0
+                for hour in range(672)
+            }
+            for stat in ids
+        }
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await _analytics(
+            hass, hass_ws_client, "battery", "battery_throughput_ratio"
+        )
+    assert response["success"]
+    assert response["result"]["next_week_total"] == pytest.approx(80)
+
+
+async def test_decision_command(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "electricity_lens", {})
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "schedule",
+            "payload": '{"prices":[0.4,0.1],"duration":1,"energy":2}',
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["best"]["start_hour"] == 1
+
+    for mode, payload in (
+        ("wrong", "{}"),
+        ("schedule", "[]"),
+        ("schedule", "not-json"),
+        ("schedule", "{}"),
+        ("schedule", " " * 32001),
+    ):
+        await client.send_json_auto_id(
+            {"type": "electricity_lens/decision", "mode": mode, "payload": payload}
+        )
+        response = await client.receive_json()
+        assert response["error"]["code"] == "invalid_input"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics_budget_and_quantity(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {ids[0]: {start + hour * 3600: 1.0 for hour in range(672)}}
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await _analytics(
+            hass,
+            hass_ws_client,
+            figure="cost",
+            reference="40",
+            quantity="4",
+            budget="500",
+        )
+    assert response["success"]
+    result = response["result"]
+    assert result["normalized_week"] == 42
+    assert result["reference_difference"] == 2
+    assert result["budget_difference"] == 220
+    assert result["budget_exceeded"] is True
+
+
+@pytest.mark.usefixtures("energy")
+async def test_profile_commands(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    entry = make_entry(("pv", PV_DATA))
+    await setup_entry(hass, entry)
+    client = await hass_ws_client(hass)
+
+    async def command(action: str, **fields: str) -> Any:
+        await client.send_json_auto_id(
+            {
+                "type": "electricity_lens/profile",
+                "area": "household",
+                "figure": "cost",
+                "action": action,
+                **fields,
+            }
+        )
+        return await client.receive_json()
+
+    assert (await command("get"))["result"] is None
+    response = await command(
+        "save",
+        payload='{"reference":25,"quantity":2,"budget":300,"source":"Energy label"}',
+    )
+    assert response["success"]
+    assert response["result"]["source"] == "Energy label"
+    assert (await command("get"))["result"] == response["result"]
+    assert (await command("save", payload='{"quantity":0}'))["error"]["code"] == (
+        "invalid_input"
+    )
+    assert (await command("save", payload="[]"))["error"]["code"] == "invalid_input"
+    assert (await command("save", figure="bad"))["error"]["code"] == "unknown_figure"
+    assert (await command("bad"))["error"]["code"] == "invalid_input"
+    assert (await command("delete"))["success"]
+    assert (await command("get"))["result"] is None
+
+
+async def test_profile_not_loaded(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "electricity_lens", {})
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/profile",
+            "area": "household",
+            "figure": "energy",
+            "action": "get",
+        }
+    )
+    assert (await client.receive_json())["error"]["code"] == "not_loaded"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_device_operation(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    client = await hass_ws_client(hass)
+
+    async def command(area: str, threshold: str) -> Any:
+        await client.send_json_auto_id(
+            {
+                "type": "electricity_lens/operation",
+                "area": area,
+                "threshold": threshold,
+            }
+        )
+        return await client.receive_json()
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        assert ids == ["sensor.washer"]
+        return {ids[0]: {start: 0, start + 3600: 0.4, start + 7200: 0}}
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await command("device_sensor_washer", "100")
+    assert response["success"]
+    assert response["result"]["average_energy_kwh"] == 0.4
+    assert response["result"]["valid_hours"] == 3
+    assert (await command("household", "100"))["error"]["code"] == "unknown_device"
+    assert (await command("device_sensor_washer", "nan"))["error"]["code"] == (
+        "invalid_input"
+    )
+
+
+@pytest.mark.usefixtures("energy")
+async def test_pv_forecast(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    client = await hass_ws_client(hass)
+
+    async def command(base_load: str) -> Any:
+        await client.send_json_auto_id(
+            {
+                "type": "electricity_lens/pv_forecast",
+                "start": "2026-12-09T12:00:00Z",
+                "hours": "2",
+                "base_load": base_load,
+            }
+        )
+        return await client.receive_json()
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_solar_hourly_maps",
+        return_value=[{"2026-12-09T12:00:00Z": 1500}],
+    ):
+        response = await command("500")
+    assert response["success"]
+    assert response["result"]["generation"] == [1.5, None]
+    assert response["result"]["surplus"] == {"2026-12-09T12:00:00+00:00": 1}
+    assert (await command("-1"))["error"]["code"] == "invalid_input"
+
+
+async def test_pv_forecast_not_loaded(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "electricity_lens", {})
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/pv_forecast",
+            "start": "2026-12-09T12:00:00Z",
+            "hours": "2",
+            "base_load": "500",
+        }
+    )
+    assert (await client.receive_json())["error"]["code"] == "not_loaded"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_pv_forecast_provider_error(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    client = await hass_ws_client(hass)
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_solar_hourly_maps",
+        side_effect=EnergyInterfaceError("Unavailable"),
+    ):
+        await client.send_json_auto_id(
+            {
+                "type": "electricity_lens/pv_forecast",
+                "start": "2026-12-09T12:00:00Z",
+                "hours": "2",
+                "base_load": "500",
+            }
+        )
+        assert (await client.receive_json())["error"]["code"] == "energy_interface"
+
+
+async def test_battery_decision(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "electricity_lens", {})
+    client = await hass_ws_client(hass)
+    charge = ",".join(["10"] * 28)
+    discharge = ",".join(["8"] * 28)
+    payload = f'{{"charge":[{charge}],"discharge":[{discharge}],"capacity_kwh":10}}'
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "battery_analysis",
+            "payload": payload,
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["equivalent_cycles"] == 22.4

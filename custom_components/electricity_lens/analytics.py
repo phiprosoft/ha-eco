@@ -1,0 +1,265 @@
+"""Local, read-only benchmarks and seasonal forecasts of hourly statistics."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping, Sequence
+from statistics import mean
+from typing import TypedDict
+
+from .adaptive import AdaptiveForecast, adaptive_forecast
+
+HOURS_PER_DAY = 24
+DAYS_PER_WEEK = 7
+HISTORY_DAYS = 28
+HOUR = 3600
+MIN_SAMPLES = 2
+
+
+class Analytics(TypedDict):
+    """Historical comparisons and forecasts in the statistic's own unit."""
+
+    valid_hours: int
+    expected_hours: int
+    recent_week: float | None
+    previous_week: float | None
+    change_percent: float | None
+    next_week: list[float | None]
+    next_week_total: float | None
+    backtest_days: int
+    mae: float | None
+    rmse: float | None
+    bias: float | None
+    coverage_percent: float
+    complete_days: int
+    daily_history: list[float | None]
+    historical_low: list[float | None]
+    historical_high: list[float | None]
+    backtest_predictions: list[float | None]
+    unusual_days: list[int]
+    scenario_30_days: float | None
+    scenario_365_days: float | None
+    adaptive: AdaptiveForecast | None
+
+
+def hourly_totals(
+    series: Mapping[str, Mapping[float, float]],
+    ids: Sequence[str],
+    start: float,
+) -> list[float | None]:
+    """Align four weeks of statistics without replacing missing data by zero."""
+    totals: list[float | None] = []
+    for index in range(HISTORY_DAYS * HOURS_PER_DAY):
+        hour = start + index * HOUR
+        values = [series.get(stat_id, {}).get(hour) for stat_id in ids]
+        if values and all(
+            value is not None and math.isfinite(value) for value in values
+        ):
+            total = sum(value for value in values if value is not None)
+            totals.append(total if math.isfinite(total) else None)
+        else:
+            totals.append(None)
+    return totals
+
+
+def _complete_sum(values: Sequence[float | None]) -> float | None:
+    if any(value is None for value in values):
+        return None
+    total = sum(value for value in values if value is not None)
+    return total if math.isfinite(total) else None
+
+
+def _daily(hours: Sequence[float | None]) -> list[float | None]:
+    return [
+        _complete_sum(hours[index : index + HOURS_PER_DAY])
+        for index in range(0, len(hours), HOURS_PER_DAY)
+    ]
+
+
+def _clean(hours: Sequence[float | None]) -> list[float | None]:
+    if len(hours) != HISTORY_DAYS * HOURS_PER_DAY:
+        raise ValueError("Expected 28 complete UTC days of hourly slots")
+    return [
+        value if value is not None and math.isfinite(value) else None for value in hours
+    ]
+
+
+def _sample_bounds(
+    days: Sequence[float | None], offset: int
+) -> tuple[float | None, float | None]:
+    samples = [value for value in days[offset::DAYS_PER_WEEK] if value is not None]
+    if len(samples) < MIN_SAMPLES:
+        return None, None
+    return min(samples), max(samples)
+
+
+def _forecast(days: Sequence[float | None]) -> list[float | None]:
+    result: list[float | None] = []
+    for offset in range(DAYS_PER_WEEK):
+        samples = [value for value in days[offset::DAYS_PER_WEEK] if value is not None]
+        result.append(mean(samples) if len(samples) >= MIN_SAMPLES else None)
+    return result
+
+
+def _ratio(
+    numerator: float | None, denominator: float | None, scale: float
+) -> float | None:
+    if numerator is None or denominator is None or denominator <= 0:
+        return None
+    value = numerator / denominator * scale
+    return value if math.isfinite(value) else None
+
+
+def _ratio_series(
+    numerator: Sequence[float | None],
+    denominator: Sequence[float | None],
+    scale: float,
+) -> list[float | None]:
+    return [
+        _ratio(top, bottom, scale)
+        for top, bottom in zip(numerator, denominator, strict=True)
+    ]
+
+
+def _paired(
+    numerator: Sequence[float | None], denominator: Sequence[float | None]
+) -> tuple[list[float | None], list[float | None]]:
+    pairs = [
+        (top, bottom) if top is not None and bottom is not None else (None, None)
+        for top, bottom in zip(numerator, denominator, strict=True)
+    ]
+    return [top for top, _ in pairs], [bottom for _, bottom in pairs]
+
+
+def _change(recent: float | None, previous: float | None) -> float | None:
+    if recent is None or previous is None or previous == 0:
+        return None
+    return (recent - previous) / abs(previous) * 100
+
+
+def _summarize(
+    *,
+    days: list[float | None],
+    valid_hours: int,
+    recent: float | None,
+    previous: float | None,
+    predictions: list[float | None],
+    total: float | None,
+    held_out: list[float | None],
+    additive: bool,
+) -> Analytics:
+    actual = days[-DAYS_PER_WEEK:]
+    errors = [
+        predicted - observed
+        for predicted, observed in zip(held_out, actual, strict=True)
+        if predicted is not None and observed is not None
+    ]
+    bounds = [_sample_bounds(days, offset) for offset in range(DAYS_PER_WEEK)]
+    unusual: list[int] = []
+    for offset, observed in enumerate(actual):
+        low, high = _sample_bounds(days[:-DAYS_PER_WEEK], offset)
+        if (
+            observed is not None
+            and low is not None
+            and high is not None
+            and not low <= observed <= high
+        ):
+            unusual.append(offset)
+    expected_hours = HISTORY_DAYS * HOURS_PER_DAY
+    return {
+        "valid_hours": valid_hours,
+        "expected_hours": expected_hours,
+        "recent_week": recent,
+        "previous_week": previous,
+        "change_percent": _change(recent, previous),
+        "next_week": predictions,
+        "next_week_total": total,
+        "backtest_days": len(errors),
+        "mae": mean(abs(error) for error in errors) if errors else None,
+        "rmse": math.hypot(*errors) / math.sqrt(len(errors)) if errors else None,
+        "bias": mean(errors) if errors else None,
+        "coverage_percent": valid_hours / expected_hours * 100,
+        "complete_days": sum(value is not None for value in days),
+        "daily_history": days,
+        "historical_low": [low for low, _ in bounds],
+        "historical_high": [high for _, high in bounds],
+        "backtest_predictions": held_out,
+        "unusual_days": unusual,
+        "scenario_30_days": total / DAYS_PER_WEEK * 30
+        if additive and total is not None
+        else None,
+        "scenario_365_days": total / DAYS_PER_WEEK * 365
+        if additive and total is not None
+        else None,
+        "adaptive": adaptive_forecast(days) if additive else None,
+    }
+
+
+def analyze(hours: Sequence[float | None]) -> Analytics:
+    """Compare complete weeks and backtest a seven-day seasonal baseline.
+
+    The 28 consecutive UTC days end at midnight. Backtesting withholds the
+    final week. Longer scenarios assume the weekly rate stays unchanged.
+
+    Raises:
+        ValueError: The history does not contain exactly 28 days of hours.
+    """
+    clean = _clean(hours)
+    days = _daily(clean)
+    predictions = _forecast(days)
+    return _summarize(
+        days=days,
+        valid_hours=sum(value is not None for value in clean),
+        recent=_complete_sum(days[-DAYS_PER_WEEK:]),
+        previous=_complete_sum(days[-2 * DAYS_PER_WEEK : -DAYS_PER_WEEK]),
+        predictions=predictions,
+        total=_complete_sum(predictions),
+        held_out=_forecast(days[:-DAYS_PER_WEEK]),
+        additive=True,
+    )
+
+
+def analyze_ratio(
+    numerator: Sequence[float | None],
+    denominator: Sequence[float | None],
+    *,
+    scale: float = 1.0,
+) -> Analytics:
+    """Analyze ratios of sums, not unweighted averages of hourly ratios.
+
+    Only matching complete hours count. Weekly forecasts divide the predicted
+    numerator by the predicted denominator. No ratio is reported for zero or
+    negative denominators. Historical ranges are observed daily ratios, not
+    calibrated confidence intervals.
+
+    Raises:
+        ValueError: Either history has a length other than 28 days.
+    """
+    top, bottom = _paired(_clean(numerator), _clean(denominator))
+    top_days, bottom_days = _paired(_daily(top), _daily(bottom))
+    top_prediction = _forecast(top_days)
+    bottom_prediction = _forecast(bottom_days)
+    return _summarize(
+        days=_ratio_series(top_days, bottom_days, scale),
+        valid_hours=sum(value is not None for value in top),
+        recent=_ratio(
+            _complete_sum(top_days[-DAYS_PER_WEEK:]),
+            _complete_sum(bottom_days[-DAYS_PER_WEEK:]),
+            scale,
+        ),
+        previous=_ratio(
+            _complete_sum(top_days[-2 * DAYS_PER_WEEK : -DAYS_PER_WEEK]),
+            _complete_sum(bottom_days[-2 * DAYS_PER_WEEK : -DAYS_PER_WEEK]),
+            scale,
+        ),
+        predictions=_ratio_series(top_prediction, bottom_prediction, scale),
+        total=_ratio(
+            _complete_sum(top_prediction), _complete_sum(bottom_prediction), scale
+        ),
+        held_out=_ratio_series(
+            _forecast(top_days[:-DAYS_PER_WEEK]),
+            _forecast(bottom_days[:-DAYS_PER_WEEK]),
+            scale,
+        ),
+        additive=False,
+    )

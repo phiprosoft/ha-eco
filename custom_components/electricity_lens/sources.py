@@ -633,3 +633,24 @@ def async_remove_statistics(hass: HomeAssistant, statistic_ids: Iterable[str]) -
 async def async_wait_recorder(hass: HomeAssistant) -> None:
     """Wait until the recorder has written the queued statistics."""
     await get_instance(hass).async_block_till_done()
+
+
+async def async_solar_hourly_maps(
+    hass: HomeAssistant, entry_ids: Iterable[str]
+) -> list[object]:
+    """Read each configured provider's hourly Wh map without filling gaps."""
+    results: list[object] = []
+    for entry_id in dict.fromkeys(entry_ids):
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is None:
+            results.append({})
+            continue
+        try:
+            integration = await async_get_integration(hass, entry.domain)
+            platform = await integration.async_get_platform("energy")
+            forecast = await platform.async_get_solar_forecast(hass, entry_id)
+        except IntegrationNotFound, ImportError, AttributeError, HomeAssistantError:
+            results.append({})
+            continue
+        results.append(forecast.get("wh_hours", {}) if forecast else {})
+    return results

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -15,17 +16,21 @@ from homeassistant.components.sensor import (
 from homeassistant.const import PERCENTAGE, UnitOfEnergy
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
+from .analytics import HISTORY_DAYS
 from .const import DOMAIN
 from .coordinator import ElectricityLensConfigEntry, ElectricityLensCoordinator
 from .entity import ElectricityLensEntity
 from .models import CategoryResult
-from .sources import async_get_energy_setup, saving_statistic_id
+from .sources import EnergyInterfaceError, async_get_energy_setup, saving_statistic_id
+from .websocket_api import analytics_selection, async_figures, async_read_analytics
 
 # Sensors only read the coordinator's data.
 PARALLEL_UPDATES = 0
+SCAN_INTERVAL = timedelta(hours=1)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -131,7 +136,8 @@ async def async_setup_entry(
         "sensor", DOMAIN, f"{entry.entry_id}_forecast_today"
     ):
         registry.async_remove(old)
-    coordinator.forecast_sensors = bool((await async_get_energy_setup(hass)).forecasts)
+    setup = await async_get_energy_setup(hass)
+    coordinator.forecast_sensors = bool(setup.forecasts)
     if coordinator.forecast_sensors:
         async_add_entities(
             ForecastSensor(coordinator, description, entry.entry_id)
@@ -144,6 +150,19 @@ async def async_setup_entry(
                 "sensor", DOMAIN, f"{entry.entry_id}_{description.key}"
             ):
                 registry.async_remove(forecast)
+    figures = await async_figures(hass, coordinator, setup=setup)
+    analytics_areas: list[dict[str, Any]] = figures["analytics_areas"]
+    async_add_entities(
+        AnalyticsSensor(
+            coordinator,
+            entry.entry_id,
+            area_id=area["id"],
+            area_name=area["name"],
+            figure=figure,
+        )
+        for area in analytics_areas
+        for figure in area["figures"]
+    )
     for subentry_id, subentry in entry.subentries.items():
         config = coordinator.configs.get(subentry_id)
         if config is not None and not config.is_compared:
@@ -353,3 +372,118 @@ class CategorySensor(ElectricityLensEntity, SensorEntity):  # pyright: ignore[re
                 "counting_since": battery.counting_since.isoformat(),
             }
         return attributes
+
+
+# Forecasts are not measured energy, so these sensors have no state class.
+# Disabled by default: even hundreds of devices add no recurring queries
+# unless the user explicitly enables the corresponding entities.
+_ANALYTICS_UNITS = {
+    "energy": "kWh",
+    "cost": "{currency}",
+    "heat": "kWh",
+    "export": "kWh",
+    "saving": "{currency}",
+    "import_cost": "{currency}",
+    "distance": "km",
+    "charge": "kWh",
+    "discharge": "kWh",
+    "battery_saving": "{currency}",
+    "cop": "",
+    "cost_per_kwh": "{currency}/kWh",
+    "heat_price": "{currency}/kWh",
+    "kwh_per_100km": "kWh/100 km",
+    "cost_per_100km": "{currency}/100 km",
+    "solar_share": PERCENTAGE,
+    "battery_throughput_ratio": PERCENTAGE,
+}
+_ENERGY_TRANSLATIONS = {
+    "solar": "production",
+    "grid": "grid_import",
+    "wallbox": "charged_energy",
+    "heat_pump": "heating_energy",
+}
+
+
+class AnalyticsSensor(SensorEntity):
+    """Optional read-only seven-day forecast for any supported analytics figure."""
+
+    _attr_has_entity_name = True
+    _attr_entity_registry_enabled_default = False
+    _attr_should_poll = True
+    _attr_native_value = None
+
+    def __init__(
+        self,
+        coordinator: ElectricityLensCoordinator,
+        entry_id: str,
+        *,
+        area_id: str,
+        area_name: str,
+        figure: str,
+    ) -> None:
+        """Register a stable entity without scheduling queries while disabled."""
+        self._coordinator = coordinator
+        self._area_id = area_id
+        self._figure = figure
+        self._attr_unique_id = f"{entry_id}_analytics_{area_id}_{figure}"
+        key = (
+            _ENERGY_TRANSLATIONS.get(area_id, figure) if figure == "energy" else figure
+        )
+        self.entity_description = SensorEntityDescription(
+            key=f"analytics_{figure}",
+            translation_key=f"analytics_{key}",
+            suggested_display_precision=2,
+        )
+        if area_id != "battery":
+            self._attr_translation_placeholders = {"area": area_name}
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry_id)},
+            entry_type=DeviceEntryType.SERVICE,
+            translation_key="total",
+        )
+        self._attr_native_unit_of_measurement = (
+            _ANALYTICS_UNITS[figure].format(currency=coordinator.hass.config.currency)
+            or None
+        )
+
+    async def async_update(self) -> None:
+        """Read the forecast from the same calculation used by the dashboard."""
+        self._attr_native_value = None
+        self._attr_extra_state_attributes = {}
+        coordinator = self._coordinator
+        try:
+            figures = await async_figures(coordinator.hass, coordinator)
+        except EnergyInterfaceError:
+            return
+        if figures["calculating"]:
+            return
+        selection = analytics_selection(
+            coordinator, figures, self._area_id, self._figure
+        )
+        if selection is None:
+            return
+        ids, denominator_ids, scale = selection
+        end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+        start = end - timedelta(days=HISTORY_DAYS)
+        result = await async_read_analytics(
+            coordinator.hass,
+            ids,
+            denominator_ids,
+            start.timestamp(),
+            end.timestamp(),
+            scale=scale,
+        )
+        self._attr_native_value = result["next_week_total"]
+        self._attr_extra_state_attributes = {
+            "forecast_start": end.isoformat(),
+            "coverage_percent": result["coverage_percent"],
+            "backtest_days": result["backtest_days"],
+            "mae": result["mae"],
+            "rmse": result["rmse"],
+            "recent_week": result["recent_week"],
+            "previous_week": result["previous_week"],
+            "change_percent": result["change_percent"],
+            "scenario_30_days": result["scenario_30_days"],
+            "scenario_365_days": result["scenario_365_days"],
+            "adaptive": result["adaptive"],
+        }

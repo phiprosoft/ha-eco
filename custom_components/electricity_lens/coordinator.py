@@ -85,6 +85,7 @@ from .models import (
     PaybackData,
     settings_hash,
 )
+from .profiles import ProfileStore
 from .sources import (
     DeviceMeter,
     EnergyInterfaceError,
@@ -316,6 +317,7 @@ class ElectricityLensCoordinator(DataUpdateCoordinator[PaybackData]):
             update_interval=UPDATE_INTERVAL,
         )
         self._store = coordinator_store(hass, entry)
+        self.profiles = ProfileStore(hass, entry.entry_id)
         self.configs: dict[str, CategoryConfig] = {}
         self.states: dict[str, CategoryState] = {}
         self.household = HouseholdConfig.from_options(entry.options)

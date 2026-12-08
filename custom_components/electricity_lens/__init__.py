@@ -48,6 +48,7 @@ from .coordinator import (
     async_remove_issues,
     coordinator_store,
 )
+from .profiles import profile_store
 from .sources import (
     EnergyInterfaceError,
     async_get_energy_setup,
@@ -71,6 +72,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # The version in the URL makes browsers fetch the card again after an update.
     frontend.add_extra_js_url(
         hass, f"{FRONTEND_URL}/{CARD_FILENAME}?v={integration.version}"
+    )
+    frontend.add_extra_js_url(
+        hass, f"{FRONTEND_URL}/ha-eco-analytics.js?v={integration.version}"
     )
 
     websocket_api.async_register(hass)
@@ -217,3 +221,4 @@ async def async_remove_entry(
     async_remove_issues(hass)
     async_remove_statistics(hass, await async_statistic_ids(hass))
     await coordinator_store(hass, entry).async_remove()
+    await profile_store(hass, entry.entry_id).async_remove()

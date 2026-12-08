@@ -1525,6 +1525,69 @@
       "forecast_tomorrow": {
         "name": "PV morgen"
       },
+      "analytics_energy": {
+        "name": "{area}: Verbrauch nächste 7 Tage"
+      },
+      "analytics_production": {
+        "name": "{area}: Erzeugung nächste 7 Tage"
+      },
+      "analytics_grid_import": {
+        "name": "{area}: Netzbezug nächste 7 Tage"
+      },
+      "analytics_charged_energy": {
+        "name": "{area}: Geladene Energie nächste 7 Tage"
+      },
+      "analytics_heating_energy": {
+        "name": "{area}: Stromverbrauch nächste 7 Tage"
+      },
+      "analytics_cost": {
+        "name": "{area}: Kosten nächste 7 Tage"
+      },
+      "analytics_heat": {
+        "name": "{area}: Wärme nächste 7 Tage"
+      },
+      "analytics_export": {
+        "name": "{area}: Einspeisung nächste 7 Tage"
+      },
+      "analytics_saving": {
+        "name": "{area}: Ersparnis nächste 7 Tage"
+      },
+      "analytics_import_cost": {
+        "name": "{area}: Netzkosten nächste 7 Tage"
+      },
+      "analytics_distance": {
+        "name": "{area}: Geschätzte Strecke nächste 7 Tage"
+      },
+      "analytics_charge": {
+        "name": "Batterieladung nächste 7 Tage"
+      },
+      "analytics_discharge": {
+        "name": "Batterieentladung nächste 7 Tage"
+      },
+      "analytics_battery_saving": {
+        "name": "{area}: Batterieersparnis nächste 7 Tage"
+      },
+      "analytics_cop": {
+        "name": "{area}: COP nächste 7 Tage"
+      },
+      "analytics_cost_per_kwh": {
+        "name": "{area}: Ø Strompreis nächste 7 Tage"
+      },
+      "analytics_heat_price": {
+        "name": "{area}: Wärmepreis nächste 7 Tage"
+      },
+      "analytics_kwh_per_100km": {
+        "name": "{area}: Geschätzte kWh/100 km nächste 7 Tage"
+      },
+      "analytics_cost_per_100km": {
+        "name": "{area}: Kosten/100 km nächste 7 Tage"
+      },
+      "analytics_solar_share": {
+        "name": "{area}: PV-Anteil nächste 7 Tage"
+      },
+      "analytics_battery_throughput_ratio": {
+        "name": "Batterie Entladung / Ladung nächste 7 Tage"
+      },
       "payback": {
         "name": "Amortisiert",
         "state_attributes": {

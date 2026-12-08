@@ -1,0 +1,79 @@
+"""Tests for weather-dependent daily demand and independent validation."""
+
+import pytest
+
+from custom_components.electricity_lens.planning import InputError
+from custom_components.electricity_lens.weather_model import weather_estimate
+
+
+def _data() -> dict[str, object]:
+    temperatures = [2, 4, 6, 8, 10, 12, 14] * 4
+    return {
+        "demand": [2 + 3 * (18 - t) for t in temperatures],
+        "past_c": [t for t in temperatures for _ in range(24)],
+        "future_c": [6] * 168,
+    }
+
+
+def test_heating_model() -> None:
+    result = weather_estimate(_data())
+    assert result["model"] == {
+        "base_kwh": 2,
+        "kwh_per_degree_day": 3,
+        "min_degree_days": 4,
+        "max_degree_days": 16,
+    }
+    assert result["train_days"] == 21
+    assert result["test_days"] == 7
+    assert result["test_mae"] == 0
+    assert result["baseline_mae"] == pytest.approx(72 / 7)
+    assert result["daily"] == [38] * 7
+    assert result["total"] == 266
+
+
+def test_holdout_and_extrapolation() -> None:
+    data = _data()
+    data["demand"] = [2 + 3 * (18 - t) for t in [2, 4, 6, 8, 10, 12, 14] * 3] + [
+        100
+    ] * 7
+    data["future_c"] = [-10] * 24 + [None] + [6] * 143
+    result = weather_estimate(data)
+    assert result["test_mae"] == 68
+    assert result["extrapolated_days"] == [0]
+    assert result["daily"][1] is None
+    assert result["total"] is None
+
+
+def test_insufficient_or_unrelated_training() -> None:
+    for past, demand in (
+        ([None] * 672, [1] * 28),
+        ([10] * 672, [1] * 28),
+        (_data()["past_c"], [1] * 28),
+    ):
+        result = weather_estimate({**_data(), "past_c": past, "demand": demand})
+        assert result["model"] is None
+        assert result["daily"] == [None] * 7
+        assert result["test_mae"] is None
+
+
+def test_invalid_values_are_missing() -> None:
+    result = weather_estimate(
+        {**_data(), "future_c": [True, 100, float("nan"), "6"] + [6] * 164}
+    )
+    assert result["daily"][0] is None
+    assert result["total"] is None
+
+
+@pytest.mark.parametrize(
+    ("overrides", "error"),
+    [
+        ({"base_c": False}, "heating base"),
+        ({"base_c": 40}, "heating base"),
+        ({"demand": []}, "28 values"),
+        ({"past_c": None}, "672 values"),
+        ({"future_c": []}, "168 values"),
+    ],
+)
+def test_invalid_inputs(overrides: dict[str, object], error: str) -> None:
+    with pytest.raises(InputError, match=error):
+        weather_estimate({**_data(), **overrides})

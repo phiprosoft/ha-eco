@@ -8,12 +8,24 @@ Home Assistant already records, such as a device's consumption.
 
 from __future__ import annotations
 
-from typing import Any
+import json
+import math
+from datetime import timedelta
+from typing import Any, cast
 
 import probatio
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 
+from .analytics import (
+    HISTORY_DAYS,
+    Analytics,
+    analyze,
+    analyze_ratio,
+    hourly_totals,
+)
+from .battery_analysis import battery_analysis
 from .calculation import (
     AREA_HOUSEHOLD,
     AREA_OTHER,
@@ -33,20 +45,34 @@ from .coordinator import (
     UNCOMPARED_FIGURES,
     ElectricityLensCoordinator,
 )
+from .forecast_inputs import forecast_inputs, solar_estimate
+from .operation import analyze_operation
+from .planning import InputError, economics, emissions, schedule, tariffs
+from .profiles import validate_profile
+from .references import compare_reference, reference_catalog
 from .sources import (
     EnergyInterfaceError,
+    EnergySetup,
     async_get_energy_setup,
+    async_hourly_changes,
+    async_solar_hourly_maps,
     category_statistic_id,
     device_area,
     household_statistic_id,
     saving_statistic_id,
 )
+from .weather_model import weather_estimate
 
 
 @callback
 def async_register(hass: HomeAssistant) -> None:
     """Register the websocket command."""
     websocket_api.async_register_command(hass, ws_figures)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_analytics)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_decision)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_profile)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_operation)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_pv_forecast)  # pyright: ignore[reportUnknownMemberType]
 
 
 @websocket_api.websocket_command({probatio.Required("type"): f"{DOMAIN}/figures"})  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
@@ -71,7 +97,10 @@ async def ws_figures(
 
 
 async def async_figures(
-    hass: HomeAssistant, coordinator: ElectricityLensCoordinator
+    hass: HomeAssistant,
+    coordinator: ElectricityLensCoordinator,
+    *,
+    setup: EnergySetup | None = None,
 ) -> dict[str, Any]:
     """Return the areas with the statistics of each of their figures.
 
@@ -79,7 +108,7 @@ async def async_figures(
     import meters of several grid connections. Consumers and the sources also
     name the energy dashboard's power sensors, for the power right now.
     """
-    setup = coordinator.setup or await async_get_energy_setup(hass)
+    setup = setup or coordinator.setup or await async_get_energy_setup(hass)
     text = await coordinator.async_texts()
     # The levels the grid price has had: the start of each one's last hour.
     seen = coordinator.household_state.levels
@@ -270,6 +299,7 @@ async def async_figures(
         "progress": coordinator.progress(),
         "levels": {level: seen.get(level) for level in (LEVEL_CHEAP, LEVEL_EXPENSIVE)},
         "areas": areas,
+        "analytics_areas": _analytics_catalog(areas, bool(setup.batteries)),
         # The sensors of the power right now: the grid's positive while
         # importing, the batteries' positive while discharging.
         "power": {
@@ -278,3 +308,439 @@ async def async_figures(
             "battery": list(setup.battery_power),
         },
     }
+
+
+# Additive quantities are summed; efficiency metrics use ratios of sums.
+_ANALYTICS_FIGURES = frozenset(
+    {
+        "energy",
+        "cost",
+        "heat",
+        "export",
+        "saving",
+        "import_cost",
+        "distance",
+        "charge",
+        "discharge",
+        "battery_saving",
+    }
+)
+
+# Numerator, denominator, scale. The battery ratio is not round-trip efficiency:
+# energy stored at the beginning and end of the period can differ.
+_ANALYTICS_RATIOS: dict[str, tuple[str, str, float]] = {
+    "cop": ("heat", "energy", 1.0),
+    "cost_per_kwh": ("cost", "energy", 1.0),
+    "heat_price": ("cost", "heat", 1.0),
+    "kwh_per_100km": ("energy", "distance", 100.0),
+    "cost_per_100km": ("cost", "distance", 100.0),
+    "solar_share": ("solar", "energy", 100.0),
+    "battery_throughput_ratio": ("discharge", "charge", 100.0),
+}
+
+
+def _analytics_catalog(
+    areas: list[dict[str, Any]], has_battery: bool
+) -> list[dict[str, Any]]:
+    """Expose supported analysis figures without changing the existing areas."""
+    result: list[dict[str, Any]] = []
+    for area in areas:
+        stats: dict[str, list[str]] = area["statistics"]
+        available = [
+            figure for figure in sorted(_ANALYTICS_FIGURES) if stats.get(figure)
+        ]
+        available.extend(
+            figure
+            for figure, (top, bottom, _) in _ANALYTICS_RATIOS.items()
+            if stats.get(top) and stats.get(bottom)
+        )
+        if available:
+            result.append(
+                {
+                    "id": area["id"],
+                    "name": area["name"],
+                    "kind": area["kind"],
+                    "figures": available,
+                }
+            )
+    if has_battery:
+        result.append(
+            {
+                "id": "battery",
+                "name": "battery",
+                "kind": "battery",
+                "figures": ["charge", "discharge", "battery_throughput_ratio"],
+            }
+        )
+    return result
+
+
+def analytics_selection(
+    coordinator: ElectricityLensCoordinator,
+    figures: dict[str, Any],
+    area_id: str,
+    figure: str,
+) -> tuple[list[str], list[str], float] | None:
+    """Resolve the additive sources or ratio sources of a supported figure."""
+    areas: list[dict[str, Any]] = figures["areas"]
+    statistics: dict[str, list[str]] = {}
+    for area in areas:
+        if area["id"] == area_id:
+            statistics = area["statistics"]
+            break
+    if area_id == "battery" and coordinator.setup is not None:
+        statistics = {
+            "charge": [battery.charge_stat for battery in coordinator.setup.batteries],
+            "discharge": [
+                battery.discharge_stat for battery in coordinator.setup.batteries
+            ],
+        }
+    ratio = _ANALYTICS_RATIOS.get(figure)
+    ids = statistics.get(ratio[0] if ratio else figure, [])
+    denominator_ids = statistics.get(ratio[1], []) if ratio else []
+    if not ids or (not denominator_ids if ratio else figure not in _ANALYTICS_FIGURES):
+        return None
+    return ids, denominator_ids, ratio[2] if ratio else 1.0
+
+
+async def async_read_analytics(
+    hass: HomeAssistant,
+    ids: list[str],
+    denominator_ids: list[str],
+    start: float,
+    end: float,
+    *,
+    scale: float,
+) -> Analytics:
+    """Read each unique statistic once and calculate a read-only forecast."""
+    all_ids = list(dict.fromkeys([*ids, *denominator_ids]))
+    rows = await async_hourly_changes(hass, all_ids, start, end)
+    numerator = hourly_totals(rows, ids, start)
+    if denominator_ids:
+        return analyze_ratio(
+            numerator, hourly_totals(rows, denominator_ids, start), scale=scale
+        )
+    return analyze(numerator)
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/analytics",
+        probatio.Required("area"): str,
+        probatio.Required("figure"): str,
+        probatio.Optional("reference"): str,
+        probatio.Optional("budget"): str,
+        probatio.Optional("quantity"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_analytics(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Return read-only historical benchmarks and a seven-day forecast."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
+        return
+    coordinator: ElectricityLensCoordinator = entries[0].runtime_data
+    try:
+        figures = await async_figures(hass, coordinator)
+    except EnergyInterfaceError as err:
+        connection.send_error(msg["id"], "energy_interface", str(err))
+        return
+    figure: str = msg["figure"]
+    selection = analytics_selection(coordinator, figures, msg["area"], figure)
+    if selection is None:
+        connection.send_error(msg["id"], "unknown_figure", "Unsupported area or figure")
+        return
+    ids, denominator_ids, scale = selection
+    ratio = bool(denominator_ids)
+    reference: float | None = None
+    if "reference" in msg:
+        try:
+            reference = float(msg["reference"])
+        except ValueError:
+            reference = None
+        if reference is None or not math.isfinite(reference):
+            connection.send_error(msg["id"], "invalid_reference", "Expected a number")
+            return
+    budget = quantity = None
+    try:
+        if "budget" in msg:
+            budget = float(msg["budget"])
+            if (
+                figure not in {"cost", "import_cost"}
+                or not math.isfinite(budget)
+                or budget < 0
+            ):
+                raise ValueError("Invalid 30-day cost budget")
+        if "quantity" in msg:
+            quantity = float(msg["quantity"])
+            if ratio or not math.isfinite(quantity) or quantity <= 0:
+                raise ValueError("Invalid reference quantity")
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_input", str(err))
+        return
+    if figures["calculating"]:
+        connection.send_error(msg["id"], "calculating", "Statistics are being computed")
+        return
+    end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    start = end - timedelta(days=HISTORY_DAYS)
+    result = await async_read_analytics(
+        hass, ids, denominator_ids, start.timestamp(), end.timestamp(), scale=scale
+    )
+    recent = result["recent_week"]
+    projected = result["scenario_30_days"]
+    normalized = recent / quantity if recent is not None and quantity else None
+    if normalized is not None and not math.isfinite(normalized):
+        normalized = None
+    compared = normalized if quantity else recent
+    connection.send_result(
+        msg["id"],
+        {
+            **result,
+            "area": msg["area"],
+            "figure": msg["figure"],
+            "history_start": start.isoformat(),
+            "forecast_start": end.isoformat(),
+            "model": "weekday_ratio" if ratio else "weekday_mean",
+            "reference": reference,
+            "reference_difference": compared - reference
+            if compared is not None and reference is not None
+            else None,
+            "quantity": quantity,
+            "normalized_week": normalized,
+            "budget": budget,
+            "budget_difference": projected - budget
+            if budget is not None and projected is not None
+            else None,
+            "budget_exceeded": projected > budget
+            if budget is not None and projected is not None
+            else None,
+            "currency": hass.config.currency,
+        },
+    )
+
+
+_DECISIONS = {
+    "schedule": schedule,
+    "economics": economics,
+    "tariffs": tariffs,
+    "emissions": emissions,
+    "forecast_inputs": forecast_inputs,
+    "weather_estimate": weather_estimate,
+    "battery_analysis": battery_analysis,
+    "reference_catalog": reference_catalog,
+    "compare_reference": compare_reference,
+}
+_MAX_DECISION_PAYLOAD = 32_000
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/decision",
+        probatio.Required("mode"): str,
+        probatio.Required("payload"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_decision(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Evaluate an explicitly supplied local scenario without changing any state."""
+    handler = _DECISIONS.get(msg["mode"])
+    payload: str = msg["payload"]
+    if handler is None or len(payload) > _MAX_DECISION_PAYLOAD:
+        connection.send_error(msg["id"], "invalid_input", "Unsupported scenario")
+        return
+    try:
+        raw = json.loads(payload)
+        if not isinstance(raw, dict):
+            raise InputError("Expected a JSON object")
+        result = handler(cast(dict[str, object], raw))
+    except (ValueError, RecursionError) as err:
+        connection.send_error(msg["id"], "invalid_input", str(err))
+        return
+    connection.send_result(
+        msg["id"], {"result": result, "currency": hass.config.currency}
+    )
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/profile",
+        probatio.Required("area"): str,
+        probatio.Required("figure"): str,
+        probatio.Required("action"): str,
+        probatio.Optional("payload"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_profile(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Read or manage a saved benchmark profile; only administrators may edit."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
+        return
+    coordinator: ElectricityLensCoordinator = entries[0].runtime_data
+    action: str = msg["action"]
+    area: str = msg["area"]
+    figure: str = msg["figure"]
+    if (
+        action not in {"get", "save", "delete"}
+        or not area
+        or not figure
+        or ":" in area
+        or ":" in figure
+        or len(area) > 300
+        or len(figure) > 100
+    ):
+        connection.send_error(msg["id"], "invalid_input", "Invalid profile request")
+        return
+    key = f"{area}:{figure}"
+    if action == "get":
+        connection.send_result(msg["id"], await coordinator.profiles.async_get(key))
+        return
+    if not connection.user.is_admin:
+        connection.send_error(msg["id"], "unauthorized", "Administrator required")
+        return
+    if action == "delete":
+        await coordinator.profiles.async_delete(key)
+        connection.send_result(msg["id"], None)
+        return
+    await _async_save_profile(hass, connection, msg, coordinator, key)
+
+
+async def _async_save_profile(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+    coordinator: ElectricityLensCoordinator,
+    key: str,
+) -> None:
+    area: str = msg["area"]
+    figure: str = msg["figure"]
+    try:
+        figures = await async_figures(hass, coordinator)
+    except EnergyInterfaceError as err:
+        connection.send_error(msg["id"], "energy_interface", str(err))
+        return
+    selection = analytics_selection(coordinator, figures, area, figure)
+    if selection is None:
+        connection.send_error(msg["id"], "unknown_figure", "Unsupported area or figure")
+        return
+    try:
+        payload: str = msg.get("payload", "")
+        if len(payload) > 4096:
+            raise ValueError("Profile is too large")
+        raw = json.loads(payload)
+        if not isinstance(raw, dict):
+            raise ValueError("Expected a JSON object")
+        profile = validate_profile(
+            cast(dict[str, object], raw),
+            additive=not selection[1],
+            allows_budget=figure in {"cost", "import_cost"},
+        )
+        await coordinator.profiles.async_put(key, profile)
+    except (ValueError, RecursionError) as err:
+        connection.send_error(msg["id"], "invalid_input", str(err))
+        return
+    connection.send_result(msg["id"], profile)
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/operation",
+        probatio.Required("area"): str,
+        probatio.Required("threshold"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_operation(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Analyze the hourly operating periods of a configured individual device."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
+        return
+    coordinator: ElectricityLensCoordinator = entries[0].runtime_data
+    try:
+        threshold = float(msg["threshold"])
+        if not math.isfinite(threshold) or not 0 < threshold <= 1e6:
+            raise ValueError("Invalid operating threshold")
+        setup = coordinator.setup or await async_get_energy_setup(hass)
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_input", str(err))
+        return
+    except EnergyInterfaceError as err:
+        connection.send_error(msg["id"], "energy_interface", str(err))
+        return
+    device = next(
+        (device for device in setup.devices if device_area(device.stat) == msg["area"]),
+        None,
+    )
+    if device is None:
+        connection.send_error(msg["id"], "unknown_device", "Unknown individual device")
+        return
+    end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    start = end - timedelta(days=HISTORY_DAYS)
+    rows = await async_hourly_changes(
+        hass, [device.stat], start.timestamp(), end.timestamp()
+    )
+    result = analyze_operation(
+        hourly_totals(rows, [device.stat], start.timestamp()), threshold
+    )
+    connection.send_result(
+        msg["id"],
+        {**result, "history_start": start.isoformat(), "threshold_watts": threshold},
+    )
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/pv_forecast",
+        probatio.Required("start"): str,
+        probatio.Required("hours"): str,
+        probatio.Required("base_load"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_pv_forecast(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Estimate surplus using configured solar providers and an explicit base load."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
+        return
+    coordinator: ElectricityLensCoordinator = entries[0].runtime_data
+    try:
+        hours = int(msg["hours"])
+        base_load = float(msg["base_load"])
+        # Validate before accessing forecast providers.
+        solar_estimate([{}], start=msg["start"], hours=hours, base_load_watts=base_load)
+        setup = coordinator.setup or await async_get_energy_setup(hass)
+        maps = await async_solar_hourly_maps(hass, setup.forecasts)
+        result = solar_estimate(
+            maps, start=msg["start"], hours=hours, base_load_watts=base_load
+        )
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_input", str(err))
+        return
+    except EnergyInterfaceError as err:
+        connection.send_error(msg["id"], "energy_interface", str(err))
+        return
+    connection.send_result(msg["id"], result)

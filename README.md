@@ -47,6 +47,7 @@ The original project and the portions derived from it are provided under the MIT
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Setup](#setup)
+- [Historical benchmarks and forecasts](#historical-benchmarks-and-forecasts)
 - [The dashboard](#the-dashboard)
 - [The cards](#the-cards)
 - [How it calculates](#how-it-calculates)
@@ -213,6 +214,211 @@ household needs it.
    nothing, only the own tariff (optional).
 
 Then assign areas to the new devices if you like.
+
+## Historical benchmarks and forecasts
+
+Add the **HA Eco Analytics** dashboard under Community dashboards, or add its
+standalone card to an existing dashboard:
+
+```yaml
+type: custom:ha-eco-analytics-card
+area: household
+figure: energy
+reference: 100
+```
+
+The card offers the areas and figures actually configured in Home Assistant,
+a manual reference, historical comparisons, forecast days and observed weekday
+ranges, data coverage, backtest errors, rate scenarios and CSV export.
+The reference is optional and is in the same unit as the weekly figure.
+For an additive figure, an optional `quantity` divides the observed weekly
+total by a user-supplied reference quantity (for example installed kWp, number
+of cycles, people or square metres). Set `quantity_unit` for the label; this
+is not automatic cycle detection. An optional `budget` compares the 30-day
+cost scenario to a nonnegative amount. In-card entries can be saved using **Save profile** (administrator only).
+One profile per area and figure is stored locally in the integration entry,
+with optional reference, quantity, quantity unit, budget and a source note.
+**Load profile** applies the stored values; **Delete profile** removes them.
+Source notes are user-provided and not verified manufacturer datasets.
+Profiles survive restarts, are shared across dashboard users, and are removed
+with the integration. YAML defaults remain supported.
+The analytics dashboard is separate from the existing HA Eco dashboard.
+
+Each available analysis figure also registers an optional seven-day forecast
+sensor. Enable the desired entities on the HA Eco integration page to use
+them in automations. They are disabled by default, poll at most hourly when
+enabled, and expose coverage, backtest errors, recent and prior weekly
+figures, and rate scenarios as attributes. Reload the integration after
+changing the energy dashboard's available devices to refresh the sensor list.
+
+
+The experimental, read-only WebSocket command `electricity_lens/analytics`
+provides a historical comparison and a local seven-day forecast for an area
+and an additive figure listed by `electricity_lens/figures`. For example:
+
+```json
+{"type": "electricity_lens/analytics", "area": "household", "figure": "energy"}
+```
+
+It reads the last 28 complete UTC calendar days, reports coverage and compares
+the last seven days with the seven before them. The forecast averages complete
+days of the same weekday, requiring at least two observations per weekday.
+It reports MAE, RMSE and signed bias on the held-out final week. Missing and
+non-finite readings are reported as unavailable, not zero; a weekly total
+requires all seven daily totals. Sparse statistics may therefore not yield a
+forecast. Energy is in kWh, costs in the configured currency and distance in
+km. UTC day boundaries can differ from local day boundaries.
+
+The command also supports ratios of sums where the relevant statistics exist:
+`cop`, `cost_per_kwh`, `heat_price`, `kwh_per_100km`,
+`cost_per_100km`, `solar_share` and `battery_throughput_ratio`
+(the last uses area `battery`). Battery discharge divided by charge is a
+throughput ratio, not measured round-trip efficiency; changes in stored
+energy affect it. Estimated car distances are still estimates.
+
+The result includes daily history, observation coverage, the historical
+minimum and maximum for each weekday, and days outside the earlier observed
+range. Those ranges are descriptive, not calibrated confidence intervals.
+For additive figures, 30- and 365-day scenarios hold the weekly forecast rate
+constant; they are not seasonally adjusted annual predictions.
+An optional `reference` numeric string compares the last complete week
+(or weekly ratio) against an independently supplied target in the same unit.
+No external reference values are assumed.
+
+For additive figures, the alternative `adaptive` forecast compares weekday
+mean, recency-weighted mean and previous-week models. The first two weeks
+train candidates, the third selects on at least five common observed days,
+and the fourth independently evaluates the selected and baseline models on
+identical days. With too little validation data it retains the mean. It then
+predicts using all four weeks. The dashboard and sensor attributes expose
+this alternative alongside the unchanged standard forecast. Its errors do
+not constitute calibrated uncertainty intervals.
+
+The historical baseline never modifies recorded statistics or controls
+devices. Manufacturer reference datasets are not included.
+
+### Weather-dependent heating forecast
+
+For household, heating and individual-device energy or heat figures, the
+analytics card accepts an outdoor-temperature sensor with long-term hourly
+mean statistics and a Home Assistant weather entity supporting hourly
+`weather.get_forecasts`. It queries the recorder and the weather service as
+the logged-in user, and sends aligned Celsius values and daily consumption
+to the read-only `decision` mode `weather_estimate`. YAML defaults are
+`temperature_sensor`, `weather_entity` and `heating_base_c` (default 18).
+The model fits nonnegative heating sensitivity to hourly degree-days, trains
+on the first 21 days and compares the independent final seven days against
+a constant-demand baseline. At least 14 valid training days, sufficient
+temperature variation and positive sensitivity are required. The model refits
+on all 28 days for the next seven UTC days. Missing hourly values invalidate
+a day; partial future days remain unavailable. Extrapolation is flagged.
+The alternative estimate does not replace the ordinary forecast, use weather
+for cooling, or provide calibrated confidence intervals.
+
+### Source-checked energy-label references
+
+Individual device energy analysis offers a small offline EPREL starter
+catalogue of five exact models (washing machines, dishwashers and a fridge).
+Each record includes the original supplier-declared value, model, capacity,
+test basis, class, source document and verification date. The backend decision
+modes `reference_catalog` (optional search `query`) and `compare_reference`
+(exact `id`, optional `observed` complete-week kWh and confirmed `cycles`
+for cycle-based labels) expose the catalogue and comparable weekly estimates.
+The fridge annual label is scaled by 7/365. Cycle-based comparisons require
+the actual number of comparable eco cycles, not estimated operating periods.
+Select the exact model explicitly; names and device classes are not proof
+of model identity. The comparison can populate the existing weekly reference
+and source fields, then be saved as a local profile. No automatic market-wide
+ranking, independent lab verification, or live EPREL synchronization.
+
+### Battery energy accounting
+
+Select the battery area and **Analyze battery** to compare charge and
+discharge over the same 28 complete UTC days. The local decision mode
+`battery_analysis` consumes two 28-slot daily lists (`charge`, `discharge`).
+It reports paired-day coverage, measured energy totals on those days,
+throughput and charge-minus-discharge balance. An optional usable capacity
+(`capacity_kwh`) estimates equivalent discharged full cycles, not BMS
+cycle counts. Complete data are required for an annual cycle scenario.
+
+Optional boundary SOC percentages (`start_soc`, `end_soc`) and usable
+capacity estimate storage change and, with complete data, energy losses.
+Negative apparent losses are unavailable. An efficiency estimate requires
+equal boundary SOC, nonnegative estimated loss and positive charge.
+Compatible meter boundaries and accurate SOC are essential. This is not
+a laboratory round-trip efficiency or capacity degradation measurement.
+
+For economics, optional `period_saving` is a separately determined saving
+for the 28-day period, before annual maintenance (`annual_cost`). Annual
+net savings assume a constant rate; an optional `investment` gives simple
+payback. No savings are inferred from charge/discharge totals. The card
+supports YAML defaults with a `battery_` prefix for these optional inputs.
+The battery analysis currently covers all configured batteries together;
+supply aggregate usable capacity and representative aggregate SOC.
+
+### Device operating periods
+
+For individual energy-dashboard devices, the analytics card can analyze the
+last 28 complete UTC days using an adjustable average-power threshold (W).
+The read-only `electricity_lens/operation` command takes `area` and a numeric
+string `threshold`. It detects consecutive above-threshold hourly energy
+slots bounded by observed idle slots, reports average energy and duration,
+idle-hour average power and excluded periods. Missing, negative and invalid
+slots censor a run. This is hourly operating-period analysis, not exact
+appliance-cycle recognition; short cycles and recorder gaps cannot be
+resolved. No device controls are invoked.
+
+### Explicit decision scenarios
+
+The analytics dashboard's **Energy planning** view includes interactive forms
+for these four simulations. It also works as a standalone
+`custom:ha-eco-planning-card` on any dashboard. Inputs are explicit hourly
+lists or manually entered scenario parameters; no external source is guessed.
+
+The local read-only command `electricity_lens/decision` accepts a `mode` and
+a JSON-encoded `payload` string. Supported scenarios:
+
+- `schedule`: hourly `prices` (currency/kWh), optional hourly `surplus` (kWh),
+  `duration` (whole hours), `energy` (kWh), optional `feed_in` price and
+  `reference_start` (hour offset). The result identifies the best contiguous
+  constant-power window, its cost and the difference to the reference.
+  Missing hours are excluded, negative prices are allowed, and PV consumption
+  includes the opportunity cost of forgone feed-in.
+- `economics`: `investment`, optional `grants`, `annual_saving`,
+  optional `annual_cost`, `growth_pct`, `degradation_pct`, `discount_pct`,
+  `years`, `replacement_year` and `replacement_cost`. Returns nominal and
+  discounted cash flows and payback years for that scenario.
+- `tariffs`: hourly grid `energy` and `prices`, `fixed_price`, and optional
+  `dynamic_fee` and `fixed_fee` for exactly that period.
+- `emissions`: hourly grid `energy` (kWh) and `intensity` (kg CO2/kWh).
+  The source and interpretation of the supplied factors remain the user's.
+
+All hourly lists have at most 168 entries, in chronological order. These
+are simulations and never send commands to devices.
+
+### Forecast sensor inputs
+
+The planning card can load future prices and optional PV surplus from existing
+Home Assistant sensor attributes. Set the entity ID, attribute name and units,
+then select **Load sensor forecasts**. The card reads only states already
+available to the logged-in user. YAML defaults `price_entity`,
+`price_attribute`, `price_unit` (`currency` or `cent`), `surplus_entity`,
+`surplus_attribute`, `surplus_unit` (`kWh` or `Wh`) and `forecast_hours`
+(default 48) are supported. Attributes must be objects mapping offset-aware
+ISO hourly timestamps to numeric values, for example
+`{"2026-12-09T12:00:00+01:00": 0.25}`. Prices must include the intended
+per-kWh charges. Supply forecast *surplus*, not gross PV production.
+The backend `decision` mode `forecast_inputs` aligns the maps to UTC hours,
+normalizes units and leaves missing, invalid and duplicate hours unavailable.
+Quarter-hourly and provider-specific list formats are not yet supported.
+The load is on demand. Alternatively, leave the surplus sensor blank and
+enter `base_load` (W) to query the solar forecast providers already configured
+in the energy dashboard via `electricity_lens/pv_forecast`. Gross production
+is aligned across all configured providers, requiring every provider to
+report a value for an hour. Estimated surplus subtracts the explicit constant
+base load, excluding the planned device, and does not model batteries,
+curtailment or other variable consumption. It is an estimate, not measured
+surplus. Weather-dependent demand forecasts are not implemented.
 
 ## The dashboard
 

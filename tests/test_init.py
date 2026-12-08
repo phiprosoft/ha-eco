@@ -39,6 +39,7 @@ from custom_components.electricity_lens.coordinator import (
     value_with_entity,
 )
 from custom_components.electricity_lens.models import CategoryConfig, CategoryState
+from custom_components.electricity_lens.sensor import AnalyticsSensor
 from custom_components.electricity_lens.sources import EnergyInterfaceError
 
 from .conftest import (
@@ -1034,6 +1035,10 @@ async def test_card_is_served(
         url.startswith("/electricity_lens_static/electricity-lens.js?v=")
         for url in modules.urls
     )
+    assert any(
+        url.startswith("/electricity_lens_static/ha-eco-analytics.js?v=")
+        for url in modules.urls
+    )
 
 
 async def test_calculating_without_data(hass: HomeAssistant) -> None:
@@ -1533,3 +1538,72 @@ async def test_unreadable_energy_dashboard_change_only_refreshes(
         await hass.async_block_till_done()
     refresh.assert_awaited_once()
     assert config_entry.runtime_data is coordinator
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics_sensor(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    await setup_entry(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{config_entry.entry_id}_analytics_household_energy"
+    )
+    assert entity_id is not None
+    registered = registry.async_get(entity_id)
+    assert registered is not None
+    assert registered.disabled_by is not None
+    forecast = AnalyticsSensor(
+        coordinator,
+        config_entry.entry_id,
+        area_id="household",
+        area_name="Household",
+        figure="energy",
+    )
+    assert forecast.native_unit_of_measurement == "kWh"
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {ids[0]: {start + hour * 3600: 1.0 for hour in range(672)}}
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        await forecast.async_update()
+    assert forecast.native_value == 168
+    attributes = forecast.extra_state_attributes
+    assert attributes is not None
+    assert attributes["coverage_percent"] == 100
+
+    with patch(
+        "custom_components.electricity_lens.sensor.async_figures",
+        side_effect=EnergyInterfaceError("moved"),
+    ):
+        await forecast.async_update()
+    assert forecast.native_value is None
+
+    with patch(
+        "custom_components.electricity_lens.sensor.async_figures",
+        return_value={"calculating": True},
+    ):
+        await forecast.async_update()
+    assert forecast.native_value is None
+
+    with patch(
+        "custom_components.electricity_lens.sensor.async_figures",
+        return_value={"calculating": False, "areas": []},
+    ):
+        await forecast.async_update()
+    assert forecast.native_value is None
+
+    battery = AnalyticsSensor(
+        coordinator,
+        config_entry.entry_id,
+        area_id="battery",
+        area_name="battery",
+        figure="battery_throughput_ratio",
+    )
+    assert battery.native_unit_of_measurement == "%"

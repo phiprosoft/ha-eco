@@ -13,6 +13,7 @@ const EN = {
   complete: "Complete days", accuracy: "Backtest days", mae: "MAE per day",
   rmse: "RMSE per day", bias: "Bias per day", unusual: "Days outside earlier range",
   scenario30: "30-day rate scenario", scenario365: "365-day rate scenario",
+  weatherTitle: "Weather-dependent heating forecast", weatherSensor: "Outdoor temperature sensor", weatherEntity: "Hourly weather entity", weatherBase: "Heating base (°C)", weatherRun: "Calculate weather forecast", weatherTrain: "Training days", weatherTest: "Test days", weatherSlope: "Demand per heating degree-day", weatherBaseLoad: "Estimated daily base demand", weatherNoModel: "No identifiable heating model", weatherExtrapolated: "Days outside training range", weatherNote: "Requires complete UTC days of energy and hourly temperature. Today may be incomplete. Compare test errors with a constant-demand baseline; extrapolation is uncertain. No device control.",
   operationTitle: "Operating periods", operationThreshold: "Active threshold (W)", operationRun: "Analyze operation",
   operationCount: "Complete periods", operationExcluded: "Incomplete periods", operationEnergy: "Average energy per period",
   operationDuration: "Average duration", operationIdle: "Average idle-hour power", operationActive: "Active hours",
@@ -68,6 +69,7 @@ const DE = {
   complete: "Vollständige Tage", accuracy: "Testtage", mae: "MAE pro Tag",
   rmse: "RMSE pro Tag", bias: "Bias pro Tag", unusual: "Tage außerhalb der bisherigen Spanne",
   scenario30: "30-Tage-Szenario", scenario365: "365-Tage-Szenario",
+  weatherTitle: "Wetterabhängige Heizprognose", weatherSensor: "Außentemperatursensor", weatherEntity: "Wetter-Entität mit Stundenprognose", weatherBase: "Heizgrenze (°C)", weatherRun: "Wetterprognose berechnen", weatherTrain: "Trainingstage", weatherTest: "Testtage", weatherSlope: "Bedarf je Heizgradtag", weatherBaseLoad: "Geschätzter täglicher Grundbedarf", weatherNoModel: "Kein identifizierbares Heizmodell", weatherExtrapolated: "Tage außerhalb des Trainingsbereichs", weatherNote: "Benötigt vollständige UTC-Tage mit Energie- und stündlichen Temperaturwerten. Heute kann unvollständig sein. Testfehler mit konstantem Bedarf vergleichen; Extrapolation ist unsicher. Keine Gerätesteuerung.",
   operationTitle: "Betriebsphasen", operationThreshold: "Aktiv-Schwelle (W)", operationRun: "Betrieb analysieren",
   operationCount: "Vollständige Phasen", operationExcluded: "Unvollständige Phasen", operationEnergy: "Mittlere Energie je Phase",
   operationDuration: "Mittlere Dauer", operationIdle: "Mittlere Leistung in Ruhe-Stunden", operationActive: "Aktive Stunden",
@@ -137,6 +139,25 @@ export function parseSeries(value) {
   });
 }
 
+export function alignTemperature(rows, start, count, timestampKey, valueKey, unit) {
+  if (!["°C", "°F"].includes(unit)) throw new Error("Unsupported temperature unit");
+  const values = Array(count).fill(null);
+  const seen = new Set();
+  const first = Date.parse(start);
+  for (const row of rows) {
+    const raw = row[timestampKey];
+    const time = typeof raw === "number" ? raw : Date.parse(raw);
+    const index = (time - first) / 3600000;
+    if (!Number.isInteger(index) || index < 0 || index >= count) continue;
+    if (seen.has(index)) { values[index] = null; continue; }
+    seen.add(index);
+    const value = row[valueKey];
+    if (typeof value !== "number" || !Number.isFinite(value)) continue;
+    values[index] = unit === "°F" ? (value - 32) * 5 / 9 : value;
+  }
+  return values;
+}
+
 export function utcDay(start, offset) {
   return new Date(Date.parse(start) + offset * 86400000).toISOString().slice(0, 10);
 }
@@ -195,6 +216,7 @@ function register() {
       this._profileSource = "";
       this._profileMessage = "";
       this._operationThreshold = "100";
+      this._weatherSensor = ""; this._weatherEntity = ""; this._weatherBase = "18";
       this._generation = 0;
       this._status = "loading";
     }
@@ -210,6 +232,10 @@ function register() {
       this._quantity = config.quantity == null ? "" : String(config.quantity);
       this._quantityUnit = config.quantity_unit || "";
       this._profileSource = config.reference_source || "";
+      this._weatherSensor = config.temperature_sensor || "";
+      this._weatherEntity = config.weather_entity || "";
+      this._weatherBase = String(config.heating_base_c ?? 18);
+      this._weather = undefined;
       this._profileMessage = "";
       this._result = undefined;
       this._operation = undefined;
@@ -246,6 +272,8 @@ function register() {
       this._status = "loading";
       this._result = undefined;
       this._operation = undefined;
+      this._weather = undefined;
+      this._weatherError = false;
       this._lastDay = new Date().toISOString().slice(0, 10);
       this._render();
       try {
@@ -273,6 +301,48 @@ function register() {
           this._busy = false;
           this._render();
         }
+      }
+    }
+
+    async _analyzeWeather() {
+      if (!this._hass || !this._result || this._busy) return;
+      const generation = ++this._generation;
+      const history = this._result;
+      this._busy = true; this._weather = undefined; this._weatherError = false; this._render();
+      try {
+        const sensor = this._weatherSensor.trim();
+        const weather = this._weatherEntity.trim();
+        const sensorState = this._hass.states[sensor];
+        const weatherState = this._hass.states[weather];
+        if (!sensor.startsWith("sensor.") || sensorState?.attributes?.device_class !== "temperature" ||
+            !weather.startsWith("weather.") || !weatherState) throw new Error("Select temperature and weather entities");
+        const rows = await this._hass.callWS({
+          type: "recorder/statistics_during_period", start_time: history.history_start,
+          end_time: history.forecast_start, statistic_ids: [sensor], period: "hour",
+          types: ["mean"], units: { temperature: "°C" },
+        });
+        if (generation !== this._generation) return;
+        const response = await this._hass.callWS({
+          type: "call_service", domain: "weather", service: "get_forecasts",
+          target: { entity_id: weather }, service_data: { type: "hourly" }, return_response: true,
+        });
+        if (generation !== this._generation) return;
+        const forecast = response.response?.[weather]?.forecast;
+        if (!Array.isArray(forecast)) throw new Error("No hourly forecast");
+        const payload = {
+          demand: history.daily_history,
+          past_c: alignTemperature(rows[sensor] || [], history.history_start, 672, "start", "mean", "°C"),
+          future_c: alignTemperature(forecast, history.forecast_start, 168, "datetime", "temperature", weatherState.attributes.temperature_unit),
+          base_c: Number(this._weatherBase),
+        };
+        const result = await this._hass.callWS({
+          type: DOMAIN + "/decision", mode: "weather_estimate", payload: JSON.stringify(payload),
+        });
+        if (generation === this._generation) this._weather = result.result;
+      } catch {
+        if (generation === this._generation) this._weatherError = true;
+      } finally {
+        if (generation === this._generation) { this._busy = false; this._render(); }
       }
     }
 
@@ -437,12 +507,22 @@ function register() {
       textInput(t.profileSource, this._profileSource, 500, (v) => { this._profileSource = v; });
       textInput(t.profileUnit, this._quantityUnit, 40, (v) => { this._quantityUnit = v; });
       if (area?.kind === "device") numeric(t.operationThreshold, this._operationThreshold, (v) => { this._operationThreshold = v; });
+      const heating = ["energy", "heat"].includes(this._figure) && !["solar", "grid", "wallbox", "battery"].includes(this._area);
+      if (heating) {
+        textInput(t.weatherSensor, this._weatherSensor, 255, (v) => { this._weatherSensor = v; });
+        textInput(t.weatherEntity, this._weatherEntity, 255, (v) => { this._weatherEntity = v; });
+        numeric(t.weatherBase, this._weatherBase, (v) => { this._weatherBase = v; });
+      }
       body.append(controls);
       const actions = el("div", undefined, "actions");
       const refresh = el("button", t.refresh);
       refresh.disabled = this._busy;
       refresh.addEventListener("click", () => void this._load(true));
       actions.append(refresh);
+      if (heating && this._result) {
+        const button = el("button", t.weatherRun); button.disabled = this._busy;
+        button.addEventListener("click", () => void this._analyzeWeather()); actions.append(button);
+      }
       if (area?.kind === "device") {
         const operation = el("button", t.operationRun);
         operation.disabled = this._busy;
@@ -542,6 +622,24 @@ function register() {
         table.append(rows);
         wrapper.append(table);
         body.append(wrapper, el("p", t.note));
+        if (heating && this._weatherError) body.append(el("p", t.error));
+        if (heating && this._weather) {
+          const weather = this._weather;
+          body.append(el("h3", t.weatherTitle));
+          if (!weather.model) body.append(el("p", t.weatherNoModel));
+          const summary = el("div", undefined, "stats");
+          const item = (name, value, suffix = "") => {
+            const node = el("div", undefined, "stat");
+            node.append(el("span", name), el("strong", format(value, suffix))); summary.append(node);
+          };
+          item(t.weatherTrain, weather.train_days, "/ 21"); item(t.weatherTest, weather.test_days, "/ 7");
+          item(t.mae, weather.test_mae, unit); item(t.baselineError, weather.baseline_mae, unit);
+          item(t.weatherSlope, weather.model?.kwh_per_degree_day, "kWh");
+          item(t.weatherBaseLoad, weather.model?.base_kwh, "kWh");
+          item(t.future, weather.total, unit); item(t.weatherExtrapolated, weather.extrapolated_days.length);
+          for (let day = 0; day < weather.daily.length; day++) item(utcDay(result.forecast_start, day), weather.daily[day], unit);
+          body.append(summary, el("p", t.weatherNote));
+        }
         if (result.adaptive) {
           const adaptive = result.adaptive;
           body.append(el("h3", t.adaptiveTitle));

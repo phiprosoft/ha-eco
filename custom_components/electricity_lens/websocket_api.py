@@ -59,6 +59,7 @@ from .sources import (
     household_statistic_id,
     saving_statistic_id,
 )
+from .weather_model import weather_estimate
 
 
 @callback
@@ -527,6 +528,7 @@ _DECISIONS = {
     "tariffs": tariffs,
     "emissions": emissions,
     "forecast_inputs": forecast_inputs,
+    "weather_estimate": weather_estimate,
 }
 _MAX_DECISION_PAYLOAD = 32_000
 

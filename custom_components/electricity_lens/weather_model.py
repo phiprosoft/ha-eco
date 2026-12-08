@@ -1,0 +1,162 @@
+"""Temperature-dependent daily energy estimates with an independent test week."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from statistics import mean
+from typing import TypedDict, cast
+
+from .planning import InputError
+
+HISTORY_DAYS = 28
+TEST_DAYS = 7
+HOURS = 24
+MIN_TRAIN = 14
+MIN_DEGREE_SPREAD = 2.0
+
+
+class HeatingModel(TypedDict):
+    """Nonnegative base demand and temperature sensitivity."""
+
+    base_kwh: float
+    kwh_per_degree_day: float
+    min_degree_days: float
+    max_degree_days: float
+
+
+class WeatherEstimate(TypedDict):
+    """An optional heating model, predictions and comparable holdout errors."""
+
+    model: HeatingModel | None
+    train_days: int
+    test_days: int
+    test_mae: float | None
+    baseline_mae: float | None
+    daily: list[float | None]
+    extrapolated_days: list[int]
+    total: float | None
+
+
+def _values(raw: object, size: int, *, low: float, high: float) -> list[float | None]:
+    if not isinstance(raw, list) or len(raw) != size:
+        raise InputError(f"Expected {size} values")
+    values = cast(list[object], raw)
+    return [
+        float(value)
+        if isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and low <= value <= high
+        else None
+        for value in values
+    ]
+
+
+def _degree_days(values: Sequence[float | None], base: float) -> list[float | None]:
+    result: list[float | None] = []
+    for index in range(0, len(values), HOURS):
+        day = values[index : index + HOURS]
+        if any(value is None for value in day):
+            result.append(None)
+        else:
+            result.append(
+                mean(max(0.0, base - value) for value in day if value is not None)
+            )
+    return result
+
+
+def _pairs(
+    demand: Sequence[float | None], degrees: Sequence[float | None]
+) -> list[tuple[float, float]]:
+    return [
+        (x, y)
+        for y, x in zip(demand, degrees, strict=True)
+        if x is not None and y is not None
+    ]
+
+
+def _fit(pairs: Sequence[tuple[float, float]]) -> HeatingModel | None:
+    if len(pairs) < MIN_TRAIN:
+        return None
+    xs = [x for x, _ in pairs]
+    ys = [y for _, y in pairs]
+    low, high = min(xs), max(xs)
+    if high - low < MIN_DEGREE_SPREAD:
+        return None
+    x_mean, y_mean = mean(xs), mean(ys)
+    slope = sum((x - x_mean) * (y - y_mean) for x, y in pairs) / sum(
+        (x - x_mean) ** 2 for x in xs
+    )
+    if slope <= 0:
+        return None
+    return {
+        "base_kwh": max(0.0, y_mean - slope * x_mean),
+        "kwh_per_degree_day": slope,
+        "min_degree_days": low,
+        "max_degree_days": high,
+    }
+
+
+def _predict(model: HeatingModel, degrees: float) -> float:
+    return model["base_kwh"] + model["kwh_per_degree_day"] * degrees
+
+
+def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
+    """Fit a heating-only degree-day model on daily nonnegative demand.
+
+    Past hourly temperatures and daily demand cover 28 UTC days; future
+    temperatures cover the following seven UTC days. No missing day is
+    filled. The first 21 days train the holdout model, the last seven test it
+    against a constant training mean on identical observed days. Refit on
+    all days for a forecast only if the independent model was identifiable.
+    This is an estimate, not a calibrated uncertainty interval.
+
+    Raises:
+        InputError: The input lengths or heating base temperature are invalid.
+    """
+    base = data.get("base_c", 18)
+    if (
+        isinstance(base, bool)
+        or not isinstance(base, int | float)
+        or not 5 <= base <= 30
+    ):
+        raise InputError("Expected heating base temperature between 5 and 30 C")
+    demand = _values(data.get("demand"), HISTORY_DAYS, low=0, high=1e9)
+    past = _degree_days(
+        _values(data.get("past_c"), HISTORY_DAYS * HOURS, low=-90, high=65), base
+    )
+    future = _degree_days(
+        _values(data.get("future_c"), TEST_DAYS * HOURS, low=-90, high=65), base
+    )
+    training = _pairs(demand[:-TEST_DAYS], past[:-TEST_DAYS])
+    testing = _pairs(demand[-TEST_DAYS:], past[-TEST_DAYS:])
+    held_out = _fit(training)
+    errors: list[float] = []
+    baseline: list[float] = []
+    if held_out is not None and testing:
+        average = mean(y for _, y in training)
+        errors = [abs(_predict(held_out, x) - y) for x, y in testing]
+        baseline = [abs(average - y) for _, y in testing]
+    model = _fit(_pairs(demand, past)) if held_out is not None else None
+    predictions = [
+        _predict(model, x) if model is not None and x is not None else None
+        for x in future
+    ]
+    extrapolated = [
+        index
+        for index, x in enumerate(future)
+        if model is not None
+        and x is not None
+        and not model["min_degree_days"] <= x <= model["max_degree_days"]
+    ]
+    return {
+        "model": model,
+        "train_days": len(training),
+        "test_days": len(errors),
+        "test_mae": mean(errors) if errors else None,
+        "baseline_mae": mean(baseline) if baseline else None,
+        "daily": predictions,
+        "extrapolated_days": extrapolated,
+        "total": sum(value for value in predictions if value is not None)
+        if all(value is not None for value in predictions)
+        else None,
+    }

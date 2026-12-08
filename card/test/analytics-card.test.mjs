@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { csvRows, metricUnit, parseSeries, utcDay } from "../src/ha-eco-analytics.mjs";
+import { alignTemperature, csvRows, metricUnit, parseSeries, utcDay } from "../src/ha-eco-analytics.mjs";
 
 test("metric units match the backend", () => {
   assert.equal(metricUnit("energy", "EUR"), "kWh");
@@ -25,4 +25,15 @@ test("hourly list input preserves unknown slots and rejects invalid numbers", ()
   assert.deepEqual(parseSeries("0.3,,0,\n-0.1,null"), [0.3, null, 0, null, -0.1, null]);
   assert.deepEqual(parseSeries(""), []);
   assert.throws(() => parseSeries("0.3,bad"));
+});
+
+test("temperature alignment preserves gaps, duplicates and units", () => {
+  const start = "2026-10-25T00:00:00Z";
+  assert.deepEqual(alignTemperature([
+    {datetime: "2026-10-25T02:00:00+02:00", temperature: 32},
+    {datetime: "2026-10-25T02:00:00+01:00", temperature: 50},
+    {datetime: "2026-10-25T01:00:00Z", temperature: 68},
+    {datetime: "2026-10-25T03:00:00Z", temperature: null},
+  ], start, 4, "datetime", "temperature", "°F"), [0, null, null, null]);
+  assert.throws(() => alignTemperature([], start, 1, "start", "mean", "K"));
 });

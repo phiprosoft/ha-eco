@@ -294,8 +294,26 @@ predicts using all four weeks. The dashboard and sensor attributes expose
 this alternative alongside the unchanged standard forecast. Its errors do
 not constitute calibrated uncertainty intervals.
 
-Weather, future tariff prices and manufacturer datasets are not included
-in this baseline. It never modifies recorded statistics or controls devices.
+The historical baseline never modifies recorded statistics or controls
+devices. Manufacturer reference datasets are not included.
+
+### Weather-dependent heating forecast
+
+For household, heating and individual-device energy or heat figures, the
+analytics card accepts an outdoor-temperature sensor with long-term hourly
+mean statistics and a Home Assistant weather entity supporting hourly
+`weather.get_forecasts`. It queries the recorder and the weather service as
+the logged-in user, and sends aligned Celsius values and daily consumption
+to the read-only `decision` mode `weather_estimate`. YAML defaults are
+`temperature_sensor`, `weather_entity` and `heating_base_c` (default 18).
+The model fits nonnegative heating sensitivity to hourly degree-days, trains
+on the first 21 days and compares the independent final seven days against
+a constant-demand baseline. At least 14 valid training days, sufficient
+temperature variation and positive sensitivity are required. The model refits
+on all 28 days for the next seven UTC days. Missing hourly values invalidate
+a day; partial future days remain unavailable. Extrapolation is flagged.
+The alternative estimate does not replace the ordinary forecast, use weather
+for cooling, or provide calibrated confidence intervals.
 
 ### Device operating periods
 

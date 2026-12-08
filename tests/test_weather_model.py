@@ -33,9 +33,9 @@ def test_heating_model() -> None:
 
 def test_holdout_and_extrapolation() -> None:
     data = _data()
-    data["demand"] = [
-        2 + 3 * (18 - t) for t in [2, 4, 6, 8, 10, 12, 14] * 3
-    ] + [100] * 7
+    data["demand"] = [2 + 3 * (18 - t) for t in [2, 4, 6, 8, 10, 12, 14] * 3] + [
+        100
+    ] * 7
     data["future_c"] = [-10] * 24 + [None] + [6] * 143
     result = weather_estimate(data)
     assert result["test_mae"] == 68

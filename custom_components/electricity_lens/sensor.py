@@ -20,7 +20,7 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .analytics import HISTORY_DAYS
+from .analytics import DAYS_PER_WEEK, HISTORY_DAYS
 from .const import DOMAIN
 from .coordinator import ElectricityLensConfigEntry, ElectricityLensCoordinator
 from .entity import ElectricityLensEntity
@@ -473,6 +473,16 @@ class AnalyticsSensor(SensorEntity):
             end.timestamp(),
             scale=scale,
         )
+        out_of_range_dates = (
+            [
+                (start + timedelta(days=HISTORY_DAYS - DAYS_PER_WEEK + offset))
+                .date()
+                .isoformat()
+                for offset in result["unusual_days"]
+            ]
+            if result["range_test_days"]
+            else None
+        )
         self._attr_native_value = result["next_week_total"]
         self._attr_extra_state_attributes = {
             "forecast_start": end.isoformat(),
@@ -484,6 +494,13 @@ class AnalyticsSensor(SensorEntity):
             "range_test_days": result["range_test_days"],
             "range_test_hits": result["range_test_hits"],
             "range_test_percent": result["range_test_percent"],
+            "out_of_range_dates": out_of_range_dates,
+            "out_of_range_days": (
+                len(out_of_range_dates) if out_of_range_dates is not None else None
+            ),
+            "has_out_of_range_days": (
+                bool(out_of_range_dates) if out_of_range_dates is not None else None
+            ),
             "recent_week": result["recent_week"],
             "previous_week": result["previous_week"],
             "change_percent": result["change_percent"],

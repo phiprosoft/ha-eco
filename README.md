@@ -265,6 +265,12 @@ boolean. Automations can notify when that attribute changes to `true`; it is
 unknown when either the forecast or the saved budget is unavailable. Reload the
 integration after changing the energy dashboard's available devices to refresh
 the sensor list.
+The sensors also expose `has_out_of_range_days`, `out_of_range_days` and
+`out_of_range_dates`. They compare the latest seven complete daily figures
+with the observed minimum and maximum of up to three earlier matching weekdays.
+The flag is unknown if no days are comparable. This is a descriptive check, not
+a calibrated alert probability; automations can use it to notify when it is
+true and choose their own notification service.
 
 
 The experimental, read-only WebSocket command `electricity_lens/analytics`

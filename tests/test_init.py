@@ -1581,6 +1581,9 @@ async def test_analytics_sensor(
     assert attributes["range_test_days"] == 7
     assert attributes["range_test_hits"] == 7
     assert attributes["range_test_percent"] == 100
+    assert attributes["out_of_range_dates"] == []
+    assert attributes["out_of_range_days"] == 0
+    assert attributes["has_out_of_range_days"] is False
 
     with patch(
         "custom_components.electricity_lens.sensor.async_figures",
@@ -1611,6 +1614,70 @@ async def test_analytics_sensor(
         figure="battery_throughput_ratio",
     )
     assert battery.native_unit_of_measurement == "%"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics_sensor_reports_out_of_range_dates(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    await setup_entry(hass, config_entry)
+    forecast = AnalyticsSensor(
+        config_entry.runtime_data,
+        config_entry.entry_id,
+        area_id="household",
+        area_name="Household",
+        figure="energy",
+    )
+
+    # Arrange: make every day in the latest week exceed the previous three
+    # observations for its weekday.
+    async def anomalous_hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {
+            ids[0]: {
+                start + hour * 3600: 2.0 if hour >= 21 * 24 else 1.0
+                for hour in range(672)
+            }
+        }
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=anomalous_hourly,
+    ):
+        # Act: calculate the forecast and its historical range check.
+        await forecast.async_update()
+
+    # Assert: expose the matching UTC dates for Home Assistant automations.
+    attributes = forecast.extra_state_attributes
+    assert attributes is not None
+    forecast_start = datetime.fromisoformat(attributes["forecast_start"])
+    assert attributes["out_of_range_dates"] == [
+        (forecast_start - timedelta(days=7 - offset)).date().isoformat()
+        for offset in range(7)
+    ]
+    assert attributes["out_of_range_days"] == 7
+    assert attributes["has_out_of_range_days"] is True
+
+    # Arrange: remove all recorded hours so that there are no comparable days.
+    async def missing(
+        _hass: HomeAssistant, _ids: list[str], _start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {}
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=missing,
+    ):
+        # Act: recalculate with no history.
+        await forecast.async_update()
+
+    # Assert: keep absent evidence unknown rather than presenting it as zero.
+    attributes = forecast.extra_state_attributes
+    assert attributes is not None
+    assert attributes["out_of_range_dates"] is None
+    assert attributes["out_of_range_days"] is None
+    assert attributes["has_out_of_range_days"] is None
 
 
 @pytest.mark.usefixtures("energy")

@@ -58,12 +58,13 @@ separate authorization.
 
 ## Current work
 
-- Current validation snapshot: draft PR #29, head `38355ac`, has passed the
-  Linux `quality-check` (336 Python tests, 99% integration line coverage and
-  79 card tests), `hassfest` and HACS on 2026-12-08. The PR remains unmerged.
-  The local Windows pytest gate still stops during Home Assistant startup at
-  its Unix-only `fcntl` import. No Home Assistant window or local listener on
-  port 8123 is available for the runtime visual review.
+- Last completed validation before the current change: draft PR #29, head
+  `d6ad465`, passed Linux `quality-check` (336 Python tests, 99% integration
+  line coverage and 79 card tests), `hassfest` and HACS on 2026-12-08. Current
+  sensor changes await a new run. The PR remains unmerged. The local Windows
+  pytest gate stops during Home Assistant startup at its Unix-only `fcntl`
+  import. No Home Assistant window or local listener on port 8123 is available
+  for the runtime visual review.
 
 - The hourly schedule card now sends an explicit `grid_only` choice and asks
   users to provide PV surplus or select the no-surplus assumption. The backend
@@ -84,6 +85,13 @@ separate authorization.
   added sensor test passed in the current Linux quality gate. The local
   Home Assistant test gate still cannot initialize on Windows because Home
   Assistant imports Unix-only `fcntl`.
+- Optional analytics forecast sensors expose out-of-range dates and a tri-state
+  flag from the existing 28-day calculation, without another recorder query.
+  It compares each of the latest seven complete daily figures with the minimum
+  and maximum of up to three earlier matching weekdays; the flag is unknown if
+  no day can be compared. This gives automations a descriptive trigger for
+  unusual use, not a calibrated alert probability. The new sensor test is
+  pending Linux CI; Home Assistant runtime review remains unavailable here.
 - The standalone analytics card was manually rendered with synthetic WebSocket
   responses in a local browser mock on 2026-12-08. The 703px-wide view showed
   the controls, four summary metrics and history/forecast chart without visible

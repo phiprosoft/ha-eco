@@ -92,9 +92,7 @@ def test_solar_estimate_requires_every_source() -> None:
     assert result["generation"] == [0.75, None, None]
     assert result["surplus"] == {START: 0}
     assert result["complete_hours"] == 1
-    result = solar_estimate(
-        [{START: 1500}], start=START, hours=1, base_load_watts=500
-    )
+    result = solar_estimate([{START: 1500}], start=START, hours=1, base_load_watts=500)
     assert result["surplus"] == {START: 1}
 
 

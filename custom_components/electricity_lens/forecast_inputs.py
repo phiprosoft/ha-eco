@@ -66,9 +66,7 @@ def _aligned(
     return result
 
 
-def _slots(
-    start_value: object, hours: object
-) -> tuple[datetime, dict[datetime, int]]:
+def _slots(start_value: object, hours: object) -> tuple[datetime, dict[datetime, int]]:
     start = _hour(start_value)
     if (
         isinstance(hours, bool)
@@ -150,9 +148,7 @@ def solar_estimate(
     beginning, slots = _slots(start, hours)
     if not forecasts:
         raise InputError("No solar forecasts configured")
-    aligned = [
-        _aligned(raw, slots, scale=0.001, nonnegative=True) for raw in forecasts
-    ]
+    aligned = [_aligned(raw, slots, scale=0.001, nonnegative=True) for raw in forecasts]
     generation: list[float | None] = []
     surplus: dict[str, float] = {}
     for moment, index in slots.items():

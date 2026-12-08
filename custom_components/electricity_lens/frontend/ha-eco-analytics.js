@@ -13,6 +13,7 @@ const EN = {
   complete: "Complete days", accuracy: "Backtest days", mae: "MAE per day",
   rmse: "RMSE per day", bias: "Bias per day", unusual: "Days outside earlier range",
   scenario30: "30-day rate scenario", scenario365: "365-day rate scenario",
+  batteryTitle: "Battery energy accounting", batteryRun: "Analyze battery", batteryCapacity: "Usable capacity (kWh)", batteryStartSoc: "SOC at period start (%)", batteryEndSoc: "SOC at period end (%)", batterySaving: "Net saving over 28 days", batteryInvestment: "Investment", batteryAnnualCost: "Annual maintenance cost", batteryMatched: "Matched complete days", batteryBalance: "Charge minus discharge", batteryThroughput: "Energy throughput", batteryCycles: "Equivalent discharge cycles", batteryAnnualCycles: "Annual cycle scenario", batteryDelta: "Estimated stored energy change", batteryLoss: "Estimated energy losses", batteryEfficiency: "Equal-SOC efficiency estimate", batteryAnnualSaving: "Annual net saving scenario", batteryPayback: "Simple payback (years)", batterySavingUnit: "Saving per discharged kWh", batteryNote: "Matched daily totals only. Capacity and boundary SOC are user assumptions. Losses require complete data and storage change; efficiency requires equal boundary SOC. Annual scenarios assume unchanged rates. Saving is supplied independently, not inferred from energy throughput.",
   weatherTitle: "Weather-dependent heating forecast", weatherSensor: "Outdoor temperature sensor", weatherEntity: "Hourly weather entity", weatherBase: "Heating base (°C)", weatherRun: "Calculate weather forecast", weatherTrain: "Training days", weatherTest: "Test days", weatherSlope: "Demand per heating degree-day", weatherBaseLoad: "Estimated daily base demand", weatherNoModel: "No identifiable heating model", weatherExtrapolated: "Days outside training range", weatherNote: "Requires complete UTC days of energy and hourly temperature. Today may be incomplete. Compare test errors with a constant-demand baseline; extrapolation is uncertain. No device control.",
   operationTitle: "Operating periods", operationThreshold: "Active threshold (W)", operationRun: "Analyze operation",
   operationCount: "Complete periods", operationExcluded: "Incomplete periods", operationEnergy: "Average energy per period",
@@ -69,6 +70,7 @@ const DE = {
   complete: "Vollständige Tage", accuracy: "Testtage", mae: "MAE pro Tag",
   rmse: "RMSE pro Tag", bias: "Bias pro Tag", unusual: "Tage außerhalb der bisherigen Spanne",
   scenario30: "30-Tage-Szenario", scenario365: "365-Tage-Szenario",
+  batteryTitle: "Batteriespeicherbilanz", batteryRun: "Speicher analysieren", batteryCapacity: "Nutzbare Kapazität (kWh)", batteryStartSoc: "Ladezustand zu Beginn (%)", batteryEndSoc: "Ladezustand am Ende (%)", batterySaving: "Nettoersparnis in 28 Tagen", batteryInvestment: "Investition", batteryAnnualCost: "Jährliche Wartungskosten", batteryMatched: "Gemeinsame vollständige Tage", batteryBalance: "Ladung minus Entladung", batteryThroughput: "Energieumsatz", batteryCycles: "Äquivalente Entladezyklen", batteryAnnualCycles: "Jährliches Zyklen-Szenario", batteryDelta: "Geschätzte Speicherenergieänderung", batteryLoss: "Geschätzte Energieverluste", batteryEfficiency: "Wirkungsgrad bei gleichem Ladezustand", batteryAnnualSaving: "Jährliches Nettoersparnis-Szenario", batteryPayback: "Einfache Amortisation (Jahre)", batterySavingUnit: "Ersparnis je entladener kWh", batteryNote: "Nur gemeinsame vollständige Tage. Kapazität und Ladezustände sind eigene Angaben. Verluste benötigen vollständige Daten und die Speicheränderung; Wirkungsgrad benötigt gleiche Ladezustände. Jahresszenarien setzen unveränderte Raten voraus. Ersparnis wird separat angegeben und nicht aus Energieumsatz abgeleitet.",
   weatherTitle: "Wetterabhängige Heizprognose", weatherSensor: "Außentemperatursensor", weatherEntity: "Wetter-Entität mit Stundenprognose", weatherBase: "Heizgrenze (°C)", weatherRun: "Wetterprognose berechnen", weatherTrain: "Trainingstage", weatherTest: "Testtage", weatherSlope: "Bedarf je Heizgradtag", weatherBaseLoad: "Geschätzter täglicher Grundbedarf", weatherNoModel: "Kein identifizierbares Heizmodell", weatherExtrapolated: "Tage außerhalb des Trainingsbereichs", weatherNote: "Benötigt vollständige UTC-Tage mit Energie- und stündlichen Temperaturwerten. Heute kann unvollständig sein. Testfehler mit konstantem Bedarf vergleichen; Extrapolation ist unsicher. Keine Gerätesteuerung.",
   operationTitle: "Betriebsphasen", operationThreshold: "Aktiv-Schwelle (W)", operationRun: "Betrieb analysieren",
   operationCount: "Vollständige Phasen", operationExcluded: "Unvollständige Phasen", operationEnergy: "Mittlere Energie je Phase",
@@ -217,6 +219,7 @@ function register() {
       this._profileMessage = "";
       this._operationThreshold = "100";
       this._weatherSensor = ""; this._weatherEntity = ""; this._weatherBase = "18";
+      this._batteryInputs = {};
       this._generation = 0;
       this._status = "loading";
     }
@@ -235,6 +238,8 @@ function register() {
       this._weatherSensor = config.temperature_sensor || "";
       this._weatherEntity = config.weather_entity || "";
       this._weatherBase = String(config.heating_base_c ?? 18);
+      this._batteryInputs = Object.fromEntries(["capacity_kwh", "start_soc", "end_soc", "period_saving", "investment", "annual_cost"].map((key) => [key, config["battery_" + key] == null ? "" : String(config["battery_" + key])]));
+      this._battery = undefined; this._batteryError = false;
       this._weather = undefined;
       this._profileMessage = "";
       this._result = undefined;
@@ -274,6 +279,7 @@ function register() {
       this._operation = undefined;
       this._weather = undefined;
       this._weatherError = false;
+      this._battery = undefined; this._batteryError = false;
       this._lastDay = new Date().toISOString().slice(0, 10);
       this._render();
       try {
@@ -301,6 +307,35 @@ function register() {
           this._busy = false;
           this._render();
         }
+      }
+    }
+
+    async _analyzeBattery() {
+      if (!this._hass || this._busy || this._area !== "battery") return;
+      const generation = ++this._generation;
+      this._busy = true; this._battery = undefined; this._batteryError = false; this._render();
+      try {
+        const [charge, discharge] = await Promise.all(["charge", "discharge"].map((figure) =>
+          this._hass.callWS({ type: DOMAIN + "/analytics", area: "battery", figure })
+        ));
+        if (generation !== this._generation) return;
+        if (charge.history_start !== discharge.history_start || charge.forecast_start !== discharge.forecast_start)
+          throw new Error("Different observation periods");
+        const payload = { charge: charge.daily_history, discharge: discharge.daily_history };
+        for (const [key, text] of Object.entries(this._batteryInputs)) {
+          if (!String(text).trim()) continue;
+          const number = Number(text);
+          if (!Number.isFinite(number)) throw new Error("Invalid battery input");
+          payload[key] = number;
+        }
+        const response = await this._hass.callWS({
+          type: DOMAIN + "/decision", mode: "battery_analysis", payload: JSON.stringify(payload),
+        });
+        if (generation === this._generation) this._battery = { ...response.result, currency: response.currency, start: charge.history_start, end: charge.forecast_start };
+      } catch {
+        if (generation === this._generation) this._batteryError = true;
+      } finally {
+        if (generation === this._generation) { this._busy = false; this._render(); }
       }
     }
 
@@ -513,12 +548,21 @@ function register() {
         textInput(t.weatherEntity, this._weatherEntity, 255, (v) => { this._weatherEntity = v; });
         numeric(t.weatherBase, this._weatherBase, (v) => { this._weatherBase = v; });
       }
+      if (this._area === "battery") {
+        for (const [key, label] of [["capacity_kwh", "batteryCapacity"], ["start_soc", "batteryStartSoc"], ["end_soc", "batteryEndSoc"], ["period_saving", "batterySaving"], ["investment", "batteryInvestment"], ["annual_cost", "batteryAnnualCost"]]) {
+          numeric(t[label], this._batteryInputs[key] || "", (v) => { this._batteryInputs[key] = v; });
+        }
+      }
       body.append(controls);
       const actions = el("div", undefined, "actions");
       const refresh = el("button", t.refresh);
       refresh.disabled = this._busy;
       refresh.addEventListener("click", () => void this._load(true));
       actions.append(refresh);
+      if (this._area === "battery") {
+        const button = el("button", t.batteryRun); button.disabled = this._busy;
+        button.addEventListener("click", () => void this._analyzeBattery()); actions.append(button);
+      }
       if (heating && this._result) {
         const button = el("button", t.weatherRun); button.disabled = this._busy;
         button.addEventListener("click", () => void this._analyzeWeather()); actions.append(button);
@@ -573,6 +617,27 @@ function register() {
           stats.append(item);
         }
         body.append(stats, el("p", t.operationNote));
+      }
+      if (this._area === "battery" && this._batteryError) body.append(el("p", t.error));
+      if (this._area === "battery" && this._battery) {
+        const battery = this._battery;
+        body.append(el("h3", t.batteryTitle), el("p", utcDay(battery.start, 0) + " – " + utcDay(battery.end, -1) + " (UTC)"));
+        const stats = el("div", undefined, "stats");
+        for (const [label, value, unit] of [
+          [t.batteryMatched, battery.matched_days, "/ 28"], [t.coverage, battery.coverage_percent, "%"],
+          [t.charge, battery.charge_kwh, "kWh"], [t.discharge, battery.discharge_kwh, "kWh"],
+          [t.batteryThroughput, battery.throughput_kwh, "kWh"], [t.batteryBalance, battery.balance_kwh, "kWh"],
+          [t.batteryCycles, battery.equivalent_cycles, ""], [t.batteryAnnualCycles, battery.annual_cycle_scenario, ""],
+          [t.battery_throughput_ratio, battery.discharge_charge_percent, "%"],
+          [t.batteryDelta, battery.stored_delta_kwh, "kWh"], [t.batteryLoss, battery.estimated_loss_kwh, "kWh"],
+          [t.batteryEfficiency, battery.balanced_efficiency_percent, "%"],
+          [t.batteryAnnualSaving, battery.annual_net_saving, battery.currency],
+          [t.batteryPayback, battery.simple_payback_years, ""], [t.batterySavingUnit, battery.saving_per_discharged_kwh, battery.currency + "/kWh"],
+        ]) {
+          const item = el("div", undefined, "stat");
+          item.append(el("span", label), el("strong", format(value, unit))); stats.append(item);
+        }
+        body.append(stats, el("p", t.batteryNote));
       }
       const result = this._result;
       if (result) {

@@ -38,9 +38,11 @@ class WeatherEstimate(TypedDict):
 
 
 def _values(raw: object, size: int, *, low: float, high: float) -> list[float | None]:
-    if not isinstance(raw, list) or len(raw) != size:
+    if not isinstance(raw, list):
         raise InputError(f"Expected {size} values")
     values = cast(list[object], raw)
+    if len(values) != size:
+        raise InputError(f"Expected {size} values")
     return [
         float(value)
         if isinstance(value, int | float)

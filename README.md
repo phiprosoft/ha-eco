@@ -315,6 +315,31 @@ a day; partial future days remain unavailable. Extrapolation is flagged.
 The alternative estimate does not replace the ordinary forecast, use weather
 for cooling, or provide calibrated confidence intervals.
 
+### Battery energy accounting
+
+Select the battery area and **Analyze battery** to compare charge and
+discharge over the same 28 complete UTC days. The local decision mode
+`battery_analysis` consumes two 28-slot daily lists (`charge`, `discharge`).
+It reports paired-day coverage, measured energy totals on those days,
+throughput and charge-minus-discharge balance. An optional usable capacity
+(`capacity_kwh`) estimates equivalent discharged full cycles, not BMS
+cycle counts. Complete data are required for an annual cycle scenario.
+
+Optional boundary SOC percentages (`start_soc`, `end_soc`) and usable
+capacity estimate storage change and, with complete data, energy losses.
+Negative apparent losses are unavailable. An efficiency estimate requires
+equal boundary SOC, nonnegative estimated loss and positive charge.
+Compatible meter boundaries and accurate SOC are essential. This is not
+a laboratory round-trip efficiency or capacity degradation measurement.
+
+For economics, optional `period_saving` is a separately determined saving
+for the 28-day period, before annual maintenance (`annual_cost`). Annual
+net savings assume a constant rate; an optional `investment` gives simple
+payback. No savings are inferred from charge/discharge totals. The card
+supports YAML defaults with a `battery_` prefix for these optional inputs.
+The battery analysis currently covers all configured batteries together;
+supply aggregate usable capacity and representative aggregate SOC.
+
 ### Device operating periods
 
 For individual energy-dashboard devices, the analytics card can analyze the

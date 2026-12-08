@@ -668,3 +668,25 @@ async def test_pv_forecast_provider_error(
             }
         )
         assert (await client.receive_json())["error"]["code"] == "energy_interface"
+
+
+async def test_battery_decision(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "electricity_lens", {})
+    client = await hass_ws_client(hass)
+    charge = ",".join(["10"] * 28)
+    discharge = ",".join(["8"] * 28)
+    payload = f'{{"charge":[{charge}],"discharge":[{discharge}],"capacity_kwh":10}}'
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "battery_analysis",
+            "payload": payload,
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["equivalent_cycles"] == 22.4

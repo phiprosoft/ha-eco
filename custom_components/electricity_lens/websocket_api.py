@@ -25,6 +25,7 @@ from .analytics import (
     analyze_ratio,
     hourly_totals,
 )
+from .battery_analysis import battery_analysis
 from .calculation import (
     AREA_HOUSEHOLD,
     AREA_OTHER,
@@ -529,6 +530,7 @@ _DECISIONS = {
     "emissions": emissions,
     "forecast_inputs": forecast_inputs,
     "weather_estimate": weather_estimate,
+    "battery_analysis": battery_analysis,
 }
 _MAX_DECISION_PAYLOAD = 32_000
 

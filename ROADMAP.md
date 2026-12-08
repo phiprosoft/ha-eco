@@ -64,15 +64,25 @@ separate authorization.
 ## Current work
 
 - Synthetic analytics measurements on Windows / Python 3.14.10 (Ryzen 7
-  4700U) processed 28-day histories for 10, 50, 100, 250 and 500 devices in
-  0.015, 0.072, 0.144, 0.361 and 0.720 seconds respectively. For 10 devices,
-  building and processing 1-, 5- and 10-year maps took 0.033, 0.135 and 0.260
-  seconds; each device still analyzes only its latest 672 hourly slots. Peak
-  traced Python allocation was about 21.5 MB for one 10-year map processed
-  sequentially. These are three-repeat local synthetic measurements of map
-  creation and calculation; they do not measure Home Assistant recorder I/O,
-  concurrent updates, total process memory or Raspberry Pi performance, and no
-  prior-revision comparison has been made.
+  4700U) processed the full 10/50/100/250/500-device matrix for 1/5/10-year
+  hourly maps. Wall-clock seconds for one untraced run per workload were:
+
+  | History | 10 devices | 50 | 100 | 250 | 500 |
+  |---|---:|---:|---:|---:|---:|
+  | 28 days | 0.015 | 0.072 | 0.144 | 0.361 | 0.720 |
+  | 1 year | 0.033 | 0.166 | 0.333 | 0.833 | 1.655 |
+  | 5 years | 0.138 | 0.697 | 1.402 | 3.629 | 7.316 |
+  | 10 years | 0.272 | 1.345 | 2.705 | 6.828 | 14.056 |
+
+  Each device analyzes only its latest 672 hourly slots. A separate traced run
+  reported peak Python allocations of about 1.4 MB, 10.8 MB and 21.5 MB for a
+  single sequential device map of 1, 5 and 10 years. The 28-day row uses three
+  timing repeats; each long-history workload has one timing sample, so those
+  values are indicative, not stable medians.
+  These synthetic measurements include map creation and calculation; they do
+  not measure Home Assistant recorder I/O, concurrent updates, total process
+  memory or Raspberry Pi performance. No prior-revision comparison has been
+  made.
 
 - On 2026-12-08, the live installed analytics view was manually reviewed at
   desktop (1280×900), tablet (768×900) and phone (390×844) viewport sizes in

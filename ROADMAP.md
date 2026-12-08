@@ -66,6 +66,14 @@ separate authorization.
   Home Assistant imports Unix-only `fcntl`. GitHub Actions on Ubuntu passed the
   complete quality gate (334 tests), `hassfest` and `hacs` for draft PR #29 on
   2026-12-08. A visual Home Assistant check remains outstanding.
+- The standalone analytics card was manually rendered with synthetic WebSocket
+  responses in a local browser mock on 2026-12-08. The 703px-wide view showed
+  the controls, four summary metrics and history/forecast chart without visible
+  horizontal overflow; both light and dark mock themes were
+  inspected. This checks the card's own rendering, not Home Assistant's actual
+  card host, theme variables, icons, device widths or runtime WebSocket path.
+  The local browser has no viewport override capability, so phone/tablet/desktop
+  screenshot coverage and a live Home Assistant review remain open.
 - An isolated Windows run of 87 existing pure-module tests passed for
   planning, forecast inputs, adaptive and baseline analytics, battery
   accounting, operating periods, references and weather modeling. It disabled

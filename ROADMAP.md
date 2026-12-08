@@ -62,9 +62,10 @@ separate authorization.
 - In progress: preserve an explicitly missing single-hour PV forecast when
   transferring planning inputs, so it cannot become assumed zero surplus.
   The card's 79 tests, TypeScript check, Ruff and Pyright passed locally on
-  2026-12-08. The complete local quality gate stopped before pytest because
-  Home Assistant imports Unix-only `fcntl` on Windows. A Linux quality-gate
-  run, Home Assistant visual check and pull request remain outstanding.
+  2026-12-08. The local Windows quality gate cannot initialize pytest because
+  Home Assistant imports Unix-only `fcntl`. GitHub Actions on Ubuntu passed the
+  complete quality gate (334 tests), `hassfest` and `hacs` for draft PR #29 on
+  2026-12-08. A visual Home Assistant check remains outstanding.
 - An isolated Windows run of 87 existing pure-module tests passed for
   planning, forecast inputs, adaptive and baseline analytics, battery
   accounting, operating periods, references and weather modeling. It disabled

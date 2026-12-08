@@ -271,6 +271,30 @@ No external reference values are assumed.
 Weather, future tariff prices and manufacturer datasets are not included
 in this baseline. It never modifies recorded statistics or controls devices.
 
+### Explicit decision scenarios
+
+The local read-only command `electricity_lens/decision` accepts a `mode` and
+a JSON-encoded `payload` string. Supported scenarios:
+
+- `schedule`: hourly `prices` (currency/kWh), optional hourly `surplus` (kWh),
+  `duration` (whole hours), `energy` (kWh), optional `feed_in` price and
+  `reference_start` (hour offset). The result identifies the best contiguous
+  constant-power window, its cost and the difference to the reference.
+  Missing hours are excluded, negative prices are allowed, and PV consumption
+  includes the opportunity cost of forgone feed-in.
+- `economics`: `investment`, optional `grants`, `annual_saving`,
+  optional `annual_cost`, `growth_pct`, `degradation_pct`, `discount_pct`,
+  `years`, `replacement_year` and `replacement_cost`. Returns nominal and
+  discounted cash flows and payback years for that scenario.
+- `tariffs`: hourly grid `energy` and `prices`, `fixed_price`, and optional
+  `dynamic_fee` and `fixed_fee` for exactly that period.
+- `emissions`: hourly grid `energy` (kWh) and `intensity` (kg CO2/kWh).
+  The source and interpretation of the supplied factors remain the user's.
+
+All hourly lists have at most 168 entries, in chronological order. These
+are simulations with explicit inputs, not automatic future price or weather
+feeds, and they never send commands to devices.
+
 ## The dashboard
 
 HA Eco brings a finished electricity dashboard. Add it under

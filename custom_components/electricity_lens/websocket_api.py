@@ -8,9 +8,10 @@ Home Assistant already records, such as a device's consumption.
 
 from __future__ import annotations
 
+import json
 import math
 from datetime import timedelta
-from typing import Any
+from typing import Any, cast
 
 import probatio
 from homeassistant.components import websocket_api
@@ -37,6 +38,7 @@ from .coordinator import (
     UNCOMPARED_FIGURES,
     ElectricityLensCoordinator,
 )
+from .planning import InputError, economics, emissions, schedule, tariffs
 from .sources import (
     EnergyInterfaceError,
     async_get_energy_setup,
@@ -53,6 +55,7 @@ def async_register(hass: HomeAssistant) -> None:
     """Register the websocket command."""
     websocket_api.async_register_command(hass, ws_figures)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_analytics)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_decision)  # pyright: ignore[reportUnknownMemberType]
 
 
 @websocket_api.websocket_command({probatio.Required("type"): f"{DOMAIN}/figures"})  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
@@ -438,4 +441,45 @@ async def ws_analytics(
             else None,
             "currency": hass.config.currency,
         },
+    )
+
+
+_DECISIONS = {
+    "schedule": schedule,
+    "economics": economics,
+    "tariffs": tariffs,
+    "emissions": emissions,
+}
+_MAX_DECISION_PAYLOAD = 32_000
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/decision",
+        probatio.Required("mode"): str,
+        probatio.Required("payload"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_decision(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Evaluate an explicitly supplied local scenario without changing any state."""
+    handler = _DECISIONS.get(msg["mode"])
+    payload: str = msg["payload"]
+    if handler is None or len(payload) > _MAX_DECISION_PAYLOAD:
+        connection.send_error(msg["id"], "invalid_input", "Unsupported scenario")
+        return
+    try:
+        raw = json.loads(payload)
+        if not isinstance(raw, dict):
+            raise InputError("Expected a JSON object")
+        result = handler(cast(dict[str, object], raw))
+    except (ValueError, RecursionError) as err:
+        connection.send_error(msg["id"], "invalid_input", str(err))
+        return
+    connection.send_result(
+        msg["id"], {"result": result, "currency": hass.config.currency}
     )

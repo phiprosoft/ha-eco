@@ -437,3 +437,36 @@ async def test_analytics_battery(
         )
     assert response["success"]
     assert response["result"]["next_week_total"] == pytest.approx(80)
+
+
+async def test_decision_command(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "electricity_lens", {})
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "schedule",
+            "payload": '{"prices":[0.4,0.1],"duration":1,"energy":2}',
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["best"]["start_hour"] == 1
+
+    for mode, payload in (
+        ("wrong", "{}"),
+        ("schedule", "[]"),
+        ("schedule", "not-json"),
+        ("schedule", "{}"),
+        ("schedule", " " * 32001),
+    ):
+        await client.send_json_auto_id(
+            {"type": "electricity_lens/decision", "mode": mode, "payload": payload}
+        )
+        response = await client.receive_json()
+        assert response["error"]["code"] == "invalid_input"

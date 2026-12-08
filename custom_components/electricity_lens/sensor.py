@@ -22,15 +22,28 @@ from homeassistant.util import dt as dt_util
 
 from .analytics import DAYS_PER_WEEK, HISTORY_DAYS
 from .const import DOMAIN
-from .coordinator import ElectricityLensConfigEntry, ElectricityLensCoordinator
+from .coordinator import (
+    AnalyticsSensorCache,
+    ElectricityLensConfigEntry,
+    ElectricityLensCoordinator,
+)
 from .entity import ElectricityLensEntity
 from .models import CategoryResult
 from .sources import EnergyInterfaceError, async_get_energy_setup, saving_statistic_id
-from .websocket_api import analytics_selection, async_figures, async_read_analytics
+from .websocket_api import (
+    analytics_selection,
+    async_figures,
+    async_read_analytics_batch,
+)
 
 # Sensors only read the coordinator's data.
 PARALLEL_UPDATES = 0
 SCAN_INTERVAL = timedelta(hours=1)
+
+
+def _analytics_cache(coordinator: ElectricityLensCoordinator) -> AnalyticsSensorCache:
+    """Return the cache owned by this config entry's coordinator."""
+    return coordinator.analytics_sensor_cache
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -446,33 +459,69 @@ class AnalyticsSensor(SensorEntity):
             or None
         )
 
+    async def async_added_to_hass(self) -> None:
+        """Include this enabled entity in the shared analytics refresh."""
+        await super().async_added_to_hass()
+        cache = _analytics_cache(self._coordinator)
+        cache.entities[(self._area_id, self._figure)] = self
+        cache.updated_at = None
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Drop this entity from future shared analytics refreshes."""
+        cache = _analytics_cache(self._coordinator)
+        cache.entities.pop((self._area_id, self._figure), None)
+        cache.updated_at = None
+        await super().async_will_remove_from_hass()
+
     async def async_update(self) -> None:
-        """Read the forecast from the same calculation used by the dashboard."""
+        """Read this figure from the shared hourly analytics calculation."""
         self._attr_native_value = None
         self._attr_extra_state_attributes = {}
         coordinator = self._coordinator
-        try:
-            figures = await async_figures(coordinator.hass, coordinator)
-        except EnergyInterfaceError:
-            return
-        if figures["calculating"]:
-            return
-        selection = analytics_selection(
-            coordinator, figures, self._area_id, self._figure
-        )
-        if selection is None:
-            return
-        ids, denominator_ids, scale = selection
-        end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+        cache = _analytics_cache(coordinator)
+        key = f"{self._area_id}:{self._figure}"
+        now = dt_util.utcnow()
+        end = now.replace(hour=0, minute=0, second=0, microsecond=0)
         start = end - timedelta(days=HISTORY_DAYS)
-        result = await async_read_analytics(
-            coordinator.hass,
-            ids,
-            denominator_ids,
-            start.timestamp(),
-            end.timestamp(),
-            scale=scale,
-        )
+        async with cache.lock:
+            if (
+                cache.updated_at is None
+                or cache.updated_at.date() != now.date()
+                or now - cache.updated_at >= SCAN_INTERVAL
+            ):
+                cache.results = {}
+                try:
+                    figures = await async_figures(coordinator.hass, coordinator)
+                except EnergyInterfaceError:
+                    cache.updated_at = now
+                    return
+                if figures["calculating"]:
+                    cache.updated_at = now
+                    return
+                sensors = {
+                    (self._area_id, self._figure): self,
+                    **cache.entities,
+                }
+                selections: dict[str, tuple[list[str], list[str], float]] = {}
+                for (area_id, figure), sensor in sensors.items():
+                    selection = analytics_selection(
+                        coordinator, figures, area_id, figure
+                    )
+                    if selection is None:
+                        sensor._attr_native_value = None
+                        sensor._attr_extra_state_attributes = {}
+                        continue
+                    selections[f"{area_id}:{figure}"] = selection
+                cache.results = await async_read_analytics_batch(
+                    coordinator.hass,
+                    selections,
+                    start.timestamp(),
+                    end.timestamp(),
+                )
+                cache.updated_at = now
+            result = cache.results.get(key)
+        if result is None:
+            return
         out_of_range_dates = (
             [
                 (start + timedelta(days=HISTORY_DAYS - DAYS_PER_WEEK + offset))

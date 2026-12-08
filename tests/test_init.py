@@ -39,7 +39,7 @@ from custom_components.electricity_lens.coordinator import (
     value_with_entity,
 )
 from custom_components.electricity_lens.models import CategoryConfig, CategoryState
-from custom_components.electricity_lens.sensor import AnalyticsSensor
+from custom_components.electricity_lens.sensor import AnalyticsSensor, _analytics_cache
 from custom_components.electricity_lens.sources import EnergyInterfaceError
 
 from .conftest import (
@@ -1585,6 +1585,27 @@ async def test_analytics_sensor(
     assert attributes["out_of_range_days"] == 0
     assert attributes["has_out_of_range_days"] is False
 
+    cache = _analytics_cache(coordinator)
+    peer = AnalyticsSensor(
+        coordinator,
+        config_entry.entry_id,
+        area_id="household",
+        area_name="Household",
+        figure="energy",
+    )
+    cache.entities[("household", "energy")] = peer
+    cache.updated_at = None
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ) as query:
+        await forecast.async_update()
+        await peer.async_update()
+    query.assert_awaited_once()
+    assert peer.native_value == forecast.native_value
+
+    cache.entities.clear()
+    cache.updated_at = None
     with patch(
         "custom_components.electricity_lens.sensor.async_figures",
         side_effect=EnergyInterfaceError("moved"),
@@ -1592,6 +1613,7 @@ async def test_analytics_sensor(
         await forecast.async_update()
     assert forecast.native_value is None
 
+    cache.updated_at = None
     with patch(
         "custom_components.electricity_lens.sensor.async_figures",
         return_value={"calculating": True},
@@ -1599,6 +1621,7 @@ async def test_analytics_sensor(
         await forecast.async_update()
     assert forecast.native_value is None
 
+    cache.updated_at = None
     with patch(
         "custom_components.electricity_lens.sensor.async_figures",
         return_value={"calculating": False, "areas": []},
@@ -1658,6 +1681,8 @@ async def test_analytics_sensor_reports_out_of_range_dates(
     ]
     assert attributes["out_of_range_days"] == 7
     assert attributes["has_out_of_range_days"] is True
+
+    _analytics_cache(forecast._coordinator).updated_at = None
 
     # Arrange: remove all recorded hours so that there are no comparable days.
     async def missing(
@@ -1736,6 +1761,8 @@ async def test_cost_analytics_sensor_exposes_saved_budget_status(
     attributes = forecast.extra_state_attributes
     assert attributes is not None
     assert attributes["budget_exceeded"] is False
+
+    _analytics_cache(coordinator).updated_at = None
 
     async def missing(
         _hass: HomeAssistant, _ids: list[str], _start: float, _end: float

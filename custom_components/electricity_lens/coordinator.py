@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 from collections.abc import Callable, Collection, Iterator
 from copy import deepcopy
-from datetime import date, timedelta
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 from time import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -19,6 +21,7 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .analytics import Analytics
 from .calculation import (
     AREA_HOUSEHOLD,
     AREA_OTHER,
@@ -110,6 +113,9 @@ from .sources import (
     statistic_category,
 )
 
+if TYPE_CHECKING:
+    from .sensor import AnalyticsSensor
+
 _LOGGER = logging.getLogger(__name__)
 
 UPDATE_INTERVAL = timedelta(minutes=15)
@@ -117,6 +123,18 @@ UPDATE_INTERVAL = timedelta(minutes=15)
 # Each written chunk is kept, so that a restart continues from there.
 CHUNK = 30 * 24 * HOUR
 STORAGE_VERSION = 1
+
+
+@dataclass
+class AnalyticsSensorCache:
+    """Share one hourly analytics read among enabled forecast sensors."""
+
+    entities: dict[tuple[str, str], AnalyticsSensor]
+    results: dict[str, Analytics]
+    updated_at: datetime | None
+    lock: asyncio.Lock
+
+
 # Raised when a rule changes what the computed past looks like, so that it is
 # computed again. The categories build on the household, so a new household
 # rule computes everything again; a new category rule only the categories,
@@ -317,6 +335,7 @@ class ElectricityLensCoordinator(DataUpdateCoordinator[PaybackData]):
             update_interval=UPDATE_INTERVAL,
         )
         self._store = coordinator_store(hass, entry)
+        self.analytics_sensor_cache = AnalyticsSensorCache({}, {}, None, asyncio.Lock())
         self.profiles = ProfileStore(hass, entry.entry_id)
         self.configs: dict[str, CategoryConfig] = {}
         self.states: dict[str, CategoryState] = {}

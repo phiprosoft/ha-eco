@@ -58,6 +58,15 @@ separate authorization.
 
 ## Current work
 
+- Optional analytics forecast sensors now share an hourly cache per config
+  entry. Their enabled figures are resolved together, overlapping recorder
+  statistic IDs are read in one batch, and activating or removing an entity
+  invalidates the batch. The forecast calculation remains unchanged. Regression
+  coverage checks union/deduplication, ratio results and cache reuse; Linux CI
+  validation for this change is pending. The complete local quality gate passed
+  Ruff, formatting and Pyright but pytest cannot initialize on Windows because
+  Home Assistant's plugin imports Unix-only `fcntl`.
+
 - At code head `dbe93c3`, draft PR #29 passed Linux `quality-check`,
   `hassfest` and HACS on 2026-12-08. The PR remains unmerged. The local Windows
   pytest gate stops during Home Assistant startup at its Unix-only `fcntl` import.

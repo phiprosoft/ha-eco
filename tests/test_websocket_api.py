@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.electricity_lens.sources import EnergyInterfaceError
+from custom_components.electricity_lens.websocket_api import async_read_analytics_batch
 
 from .conftest import (
     HEAT_PUMP_DATA,
@@ -28,6 +29,41 @@ async def _figures(hass: HomeAssistant, hass_ws_client: WebSocketGenerator) -> A
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "electricity_lens/figures"})
     return await client.receive_json()
+
+
+async def test_analytics_batch_reads_union_once() -> None:
+    start = 1_704_067_200.0
+    requested: list[str] = []
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], first: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        requested.extend(ids)
+        return {
+            statistic_id: {
+                first + hour * 3600: (2.0 if statistic_id == "energy" else 1.0)
+                for hour in range(672)
+            }
+            for statistic_id in ids
+        }
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        results = await async_read_analytics_batch(
+            cast(HomeAssistant, object()),
+            {
+                "energy": (["energy"], [], 1.0),
+                "ratio": (["ratio"], ["energy"], 2.0),
+            },
+            start,
+            start + 28 * 24 * 3600,
+        )
+
+    assert requested == ["energy", "ratio"]
+    assert results["energy"]["next_week_total"] == 336
+    assert results["ratio"]["next_week_total"] == 1
 
 
 @pytest.mark.usefixtures("energy")

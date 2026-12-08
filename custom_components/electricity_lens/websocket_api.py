@@ -423,14 +423,40 @@ async def async_read_analytics(
     scale: float,
 ) -> Analytics:
     """Read each unique statistic once and calculate a read-only forecast."""
-    all_ids = list(dict.fromkeys([*ids, *denominator_ids]))
-    rows = await async_hourly_changes(hass, all_ids, start, end)
-    numerator = hourly_totals(rows, ids, start)
-    if denominator_ids:
-        return analyze_ratio(
-            numerator, hourly_totals(rows, denominator_ids, start), scale=scale
+    results = await async_read_analytics_batch(
+        hass, {"result": (ids, denominator_ids, scale)}, start, end
+    )
+    return results["result"]
+
+
+async def async_read_analytics_batch(
+    hass: HomeAssistant,
+    selections: dict[str, tuple[list[str], list[str], float]],
+    start: float,
+    end: float,
+) -> dict[str, Analytics]:
+    """Calculate several figures from one read of their unique statistics."""
+    all_ids = list(
+        dict.fromkeys(
+            statistic_id
+            for ids, denominator_ids, _scale in selections.values()
+            for statistic_id in [*ids, *denominator_ids]
         )
-    return analyze(numerator)
+    )
+    if not all_ids:
+        return {}
+    rows = await async_hourly_changes(hass, all_ids, start, end)
+    results: dict[str, Analytics] = {}
+    for key, (ids, denominator_ids, scale) in selections.items():
+        numerator = hourly_totals(rows, ids, start)
+        results[key] = (
+            analyze_ratio(
+                numerator, hourly_totals(rows, denominator_ids, start), scale=scale
+            )
+            if denominator_ids
+            else analyze(numerator)
+        )
+    return results
 
 
 @websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]

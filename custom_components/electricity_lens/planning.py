@@ -76,17 +76,13 @@ def _integer(value: object, *, minimum: int, maximum: int) -> int:
     return int(number)
 
 
-def _series(
-    value: object, *, minimum: float = -MAX_AMOUNT
-) -> list[float | None]:
+def _series(value: object, *, minimum: float = -MAX_AMOUNT) -> list[float | None]:
     if not isinstance(value, list):
         raise InputError("Expected an hourly list")
     items = cast(list[object], value)
     if not 1 <= len(items) <= MAX_HOURS:
         raise InputError("Expected between 1 and 168 hourly values")
-    return [
-        None if item is None else _number(item, minimum=minimum) for item in items
-    ]
+    return [None if item is None else _number(item, minimum=minimum) for item in items]
 
 
 def _matched(
@@ -180,9 +176,7 @@ def economics(data: Mapping[str, object]) -> Economics:
     annual_saving = _number(data.get("annual_saving"))
     annual_cost = _number(data.get("annual_cost", 0), minimum=0)
     growth = _number(data.get("growth_pct", 0), minimum=-100, maximum=100) / 100
-    degradation = (
-        _number(data.get("degradation_pct", 0), minimum=0, maximum=100) / 100
-    )
+    degradation = _number(data.get("degradation_pct", 0), minimum=0, maximum=100) / 100
     discount = _number(data.get("discount_pct", 0), minimum=0, maximum=100) / 100
     years = _integer(data.get("years", 25), minimum=1, maximum=MAX_YEARS)
     replacement_year = _integer(
@@ -229,9 +223,10 @@ def tariffs(data: Mapping[str, object]) -> Tariffs:
     dynamic_fee = _number(data.get("dynamic_fee", 0), minimum=0)
     fixed_fee = _number(data.get("fixed_fee", 0), minimum=0)
     total = sum(energy)
-    dynamic_cost = sum(
-        amount * price for amount, price in zip(energy, prices, strict=True)
-    ) + dynamic_fee
+    dynamic_cost = (
+        sum(amount * price for amount, price in zip(energy, prices, strict=True))
+        + dynamic_fee
+    )
     fixed_cost = total * fixed + fixed_fee
     return {
         "energy_kwh": total,

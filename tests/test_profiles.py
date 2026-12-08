@@ -28,7 +28,9 @@ def test_validate_profile() -> None:
         "quantity_unit": "cycles",
         "source": "label",
     }
-    assert validate_profile({}, additive=False, allows_budget=False)["reference"] is None
+    assert (
+        validate_profile({}, additive=False, allows_budget=False)["reference"] is None
+    )
 
 
 @pytest.mark.parametrize(
@@ -54,7 +56,9 @@ def test_invalid_profile(
         validate_profile(values, additive=additive, allows_budget=allows_budget)
 
 
-async def test_profile_storage(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_profile_storage(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr("custom_components.electricity_lens.profiles.MAX_PROFILES", 1)
     profiles = ProfileStore(hass, "test")
     profile = validate_profile({"reference": 1}, additive=True, allows_budget=False)

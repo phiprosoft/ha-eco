@@ -19,9 +19,9 @@ separate authorization.
   prediction intervals. The reference catalogue requires manual exact-model
   selection, and hourly operating periods are not appliance cycles. Planning
   currently supports hourly inputs, constant-power loads and simulations.
-- The published dashboard has not been validated in a Home Assistant instance
-  as part of this assessment. Device-scale and long-history performance on
-  Raspberry Pi hardware are not established by the synthetic benchmark.
+- A live Home Assistant review confirmed that the installed analytics and
+  planning views load after reconnect at the current desktop width. The PR
+  branch, phone/tablet widths and Raspberry Pi performance remain unverified.
 
 ## Priorities
 
@@ -58,13 +58,12 @@ separate authorization.
 
 ## Current work
 
-- At head `4f68656`, draft PR #29 has passed Linux `quality-check` (337 Python
-  tests, 99% integration line coverage and 79 card tests), `hassfest` and HACS
-  on 2026-12-08. The PR remains unmerged. The local Windows pytest gate stops
-  during Home Assistant startup at its Unix-only `fcntl` import. A live HA
-  instance became available on 2026-12-08: its deployed analytics and planning
-  views were inspected at the current browser width. This validates the
-  installed build only; the PR branch and phone/tablet widths remain unreviewed.
+- At head `eb3f781`, draft PR #29 has passed Linux `quality-check`, `hassfest`
+  and HACS on 2026-12-08. The PR remains unmerged. The local Windows pytest
+  gate stops during Home Assistant startup at its Unix-only `fcntl` import.
+  The live HA review confirmed that the installed analytics and planning views
+  reconnect and load at the current desktop width. This validates the installed
+  build only; the PR branch and phone/tablet widths remain unreviewed.
 
 - The hourly schedule card now sends an explicit `grid_only` choice and asks
   users to provide PV surplus or select the no-surplus assumption. The backend
@@ -111,15 +110,16 @@ separate authorization.
   is active. A synthetic regression case reduces squared fitting error against
   the former clipped-intercept method; this does not establish real-world
   forecast accuracy or replace independent field validation.
-- The new 15/60-minute scenario has isolated tests for negative prices, gaps,
-  PV opportunity costs, explicit grid-only inputs and hourly compatibility.
-  The card's automated test covers manual 15-minute input and grid-only
-  selection. Its Home Assistant WebSocket test and visual review still require
-  a suitable Home Assistant/Linux environment.
+- The new 15/60-minute scenario has tests for negative prices, gaps, PV
+  opportunity costs, explicit grid-only inputs and hourly compatibility. The
+  card's automated test covers manual 15-minute input and grid-only selection;
+  its Home Assistant WebSocket path passes the Linux CI gate. Visual review of
+  the PR branch remains open because the live HA instance has the installed
+  release, not this PR.
 - Quarter-hour sensor mappings are aligned to UTC without filling gaps or
-  duplicate slots. Isolated tests cover unit conversion and the autumn clock
-  change; the Home Assistant WebSocket path and provider-specific formats
-  still need integration validation.
+  duplicate slots. Tests cover unit conversion, the autumn clock change and
+  the Home Assistant WebSocket path in Linux CI; provider-specific formats
+  still need field validation.
 - Quarter-hour list attributes can also be aligned using explicitly chosen
   timestamp and value field names. This generic format does not identify a
   provider or infer its interval length, units or nested data structure.
@@ -188,8 +188,8 @@ separate authorization.
   complete manufacturer/model match; model punctuation and suffixes remain
   significant. The card proposes a match from the meter's registry device on
   catalogue load, without applying it. The user must verify the meter/appliance
-  association; the Home Assistant registry and WebSocket path await integration
-  testing on Linux.
+  association; the Home Assistant registry and WebSocket tests passed in Linux
+  CI. Real registry data still needs field validation.
 - The calculation-only synthetic benchmark now includes 500 devices and
   selectable 1-, 5- and 10-year input maps; it still forecasts the latest
   28 days. On the Windows development host with Python 3.14.10, the original

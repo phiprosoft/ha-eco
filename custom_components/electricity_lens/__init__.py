@@ -72,6 +72,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     frontend.add_extra_js_url(
         hass, f"{FRONTEND_URL}/{CARD_FILENAME}?v={integration.version}"
     )
+    frontend.add_extra_js_url(
+        hass, f"{FRONTEND_URL}/ha-eco-analytics.js?v={integration.version}"
+    )
 
     websocket_api.async_register(hass)
 

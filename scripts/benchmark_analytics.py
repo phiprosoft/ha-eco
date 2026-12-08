@@ -35,7 +35,7 @@ def run_batch(devices: int) -> float:
     for device in range(devices):
         rows = {
             "meter": {
-                index * HOUR: 0.1 + (index % HOURS_PER_DAY) / 100 + device / 1000
+                float(index * HOUR): 0.1 + (index % HOURS_PER_DAY) / 100 + device / 1000
                 for index in range(HISTORY_DAYS * HOURS_PER_DAY)
             }
         }

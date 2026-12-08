@@ -217,6 +217,24 @@ Then assign areas to the new devices if you like.
 
 ## Historical benchmarks and forecasts
 
+Add the **HA Eco Analytics** dashboard under Community dashboards, or add its
+standalone card to an existing dashboard:
+
+```yaml
+type: custom:ha-eco-analytics-card
+area: household
+figure: energy
+reference: 100
+```
+
+The card offers the areas and figures actually configured in Home Assistant,
+a manual reference, historical comparisons, forecast days and observed weekday
+ranges, data coverage, backtest errors, rate scenarios and CSV export.
+The reference is optional and is in the same unit as the weekly figure.
+A reference entered in the card is temporary; the YAML value persists.
+The analytics dashboard is separate from the existing HA Eco dashboard.
+
+
 The experimental, read-only WebSocket command `electricity_lens/analytics`
 provides a historical comparison and a local seven-day forecast for an area
 and an additive figure listed by `electricity_lens/figures`. For example:

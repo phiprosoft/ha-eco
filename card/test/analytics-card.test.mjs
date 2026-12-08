@@ -1,0 +1,22 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { csvRows, metricUnit, utcDay } from "../src/ha-eco-analytics.mjs";
+
+test("metric units match the backend", () => {
+  assert.equal(metricUnit("energy", "EUR"), "kWh");
+  assert.equal(metricUnit("cost", "EUR"), "EUR");
+  assert.equal(metricUnit("cost_per_100km", "EUR"), "EUR/100 km");
+  assert.equal(metricUnit("cost_per_kwh", "EUR"), "EUR/kWh");
+  assert.equal(metricUnit("solar_share", "EUR"), "%");
+  assert.equal(metricUnit("cop", "EUR"), "");
+});
+
+test("UTC dates and CSV preserve missing values and zero", () => {
+  assert.equal(utcDay("2026-03-28T00:00:00+00:00", 2), "2026-03-30");
+  const csv = csvRows({
+    history_start: "2026-03-28T00:00:00+00:00",
+    daily_history: [0, null], forecast_start: "2026-03-30T00:00:00+00:00",
+    next_week: [2, null], historical_low: [1, null], historical_high: [3, null],
+  });
+  assert.equal(csv, "date_utc,observed,forecast,observed_low,observed_high\n2026-03-28,0,,,\n2026-03-29,,,,\n2026-03-30,,2,1,3\n2026-03-31,,,,\n");
+});

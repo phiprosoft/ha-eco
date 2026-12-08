@@ -276,6 +276,7 @@ async def async_figures(
         "progress": coordinator.progress(),
         "levels": {level: seen.get(level) for level in (LEVEL_CHEAP, LEVEL_EXPENSIVE)},
         "areas": areas,
+        "analytics_areas": _analytics_catalog(areas, bool(setup.batteries)),
         # The sensors of the power right now: the grid's positive while
         # importing, the batteries' positive while discharging.
         "power": {
@@ -313,6 +314,42 @@ _ANALYTICS_RATIOS: dict[str, tuple[str, str, float]] = {
     "solar_share": ("solar", "energy", 100.0),
     "battery_throughput_ratio": ("discharge", "charge", 100.0),
 }
+
+
+def _analytics_catalog(
+    areas: list[dict[str, Any]], has_battery: bool
+) -> list[dict[str, Any]]:
+    """Expose supported analysis figures without changing the existing areas."""
+    result: list[dict[str, Any]] = []
+    for area in areas:
+        stats: dict[str, list[str]] = area["statistics"]
+        available = [
+            figure for figure in sorted(_ANALYTICS_FIGURES) if stats.get(figure)
+        ]
+        available.extend(
+            figure
+            for figure, (top, bottom, _) in _ANALYTICS_RATIOS.items()
+            if stats.get(top) and stats.get(bottom)
+        )
+        if available:
+            result.append(
+                {
+                    "id": area["id"],
+                    "name": area["name"],
+                    "kind": area["kind"],
+                    "figures": available,
+                }
+            )
+    if has_battery:
+        result.append(
+            {
+                "id": "battery",
+                "name": "battery",
+                "kind": "battery",
+                "figures": ["charge", "discharge", "battery_throughput_ratio"],
+            }
+        )
+    return result
 
 
 @websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
@@ -356,9 +393,7 @@ async def ws_analytics(
     ratio = _ANALYTICS_RATIOS.get(figure)
     ids = statistics.get(ratio[0] if ratio else figure, [])
     denominator_ids = statistics.get(ratio[1], []) if ratio else []
-    if not ids or (
-        not denominator_ids if ratio else figure not in _ANALYTICS_FIGURES
-    ):
+    if not ids or (not denominator_ids if ratio else figure not in _ANALYTICS_FIGURES):
         connection.send_error(msg["id"], "unknown_figure", "Unsupported area or figure")
         return
     reference: float | None = None
@@ -376,9 +411,7 @@ async def ws_analytics(
     end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     start = end - timedelta(days=HISTORY_DAYS)
     all_ids = list(dict.fromkeys([*ids, *denominator_ids]))
-    rows = await async_hourly_changes(
-        hass, all_ids, start.timestamp(), end.timestamp()
-    )
+    rows = await async_hourly_changes(hass, all_ids, start.timestamp(), end.timestamp())
     numerator = hourly_totals(rows, ids, start.timestamp())
     if ratio:
         result = analyze_ratio(

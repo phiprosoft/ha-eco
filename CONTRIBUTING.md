@@ -61,6 +61,10 @@ The sums over a period, the key figures' arithmetic, the history chart's stacks,
 the power flow, and the dashboard's views have tests in `card/test/`, run with
 `npm --prefix card test` and by the quality gate.
 
+The standalone analytics card has no external runtime dependencies. Its source
+is `card/src/ha-eco-analytics.mjs`; the build copies it byte-for-byte to the
+published frontend. Its native Node tests run with the other card tests.
+
 ## Texts
 
 Every text a user sees follows [CONTEXT.md](CONTEXT.md): its terms, the terms

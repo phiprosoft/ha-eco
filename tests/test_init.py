@@ -1034,6 +1034,10 @@ async def test_card_is_served(
         url.startswith("/electricity_lens_static/electricity-lens.js?v=")
         for url in modules.urls
     )
+    assert any(
+        url.startswith("/electricity_lens_static/ha-eco-analytics.js?v=")
+        for url in modules.urls
+    )
 
 
 async def test_calculating_without_data(hass: HomeAssistant) -> None:

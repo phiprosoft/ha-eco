@@ -46,7 +46,7 @@ from .coordinator import (
     ElectricityLensCoordinator,
 )
 from .forecast_inputs import forecast_inputs, forecast_interval_inputs, solar_estimate
-from .operation import analyze_operation
+from .operation import analyze_operation, analyze_power_operation
 from .planning import (
     InputError,
     economics,
@@ -62,6 +62,7 @@ from .sources import (
     EnergySetup,
     async_get_energy_setup,
     async_hourly_changes,
+    async_power_changes,
     async_solar_hourly_maps,
     category_statistic_id,
     device_area,
@@ -681,7 +682,7 @@ async def ws_operation(
     connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
     msg: dict[str, Any],
 ) -> None:
-    """Analyze the hourly operating periods of a configured individual device."""
+    """Analyze bounded operating periods from power or hourly statistics."""
     entries = hass.config_entries.async_loaded_entries(DOMAIN)
     if not entries:
         connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
@@ -705,17 +706,44 @@ async def ws_operation(
     if device is None:
         connection.send_error(msg["id"], "unknown_device", "Unknown individual device")
         return
-    end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    start = end - timedelta(days=HISTORY_DAYS)
-    rows = await async_hourly_changes(
-        hass, [device.stat], start.timestamp(), end.timestamp()
-    )
-    result = analyze_operation(
-        hourly_totals(rows, [device.stat], start.timestamp()), threshold
-    )
+    power_start = None
+    if device.power:
+        end = dt_util.utcnow()
+        power_start = end - timedelta(days=7)
+        samples = await async_power_changes(
+            hass, device.power, power_start.timestamp(), end.timestamp()
+        )
+    else:
+        samples = []
+    power_result = None
+    if len(samples) >= 2:
+        try:
+            power_result = analyze_power_operation(samples, threshold)
+        except ValueError:
+            power_result = None
+    if power_result is not None and power_start is not None:
+        result = power_result
+        method = "power_sensor"
+        history_start = power_start
+    else:
+        end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+        start = end - timedelta(days=HISTORY_DAYS)
+        rows = await async_hourly_changes(
+            hass, [device.stat], start.timestamp(), end.timestamp()
+        )
+        result = analyze_operation(
+            hourly_totals(rows, [device.stat], start.timestamp()), threshold
+        )
+        method = "hourly_statistics"
+        history_start = start
     connection.send_result(
         msg["id"],
-        {**result, "history_start": start.isoformat(), "threshold_watts": threshold},
+        {
+            **result,
+            "history_start": history_start.isoformat(),
+            "threshold_watts": threshold,
+            "method": method,
+        },
     )
 
 

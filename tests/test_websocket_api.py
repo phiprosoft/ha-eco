@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any
 from unittest.mock import patch
 
@@ -728,6 +729,54 @@ async def test_device_operation(
     assert (await command("household", "100"))["error"]["code"] == "unknown_device"
     assert (await command("device_sensor_washer", "nan"))["error"]["code"] == (
         "invalid_input"
+    )
+
+
+@pytest.mark.usefixtures("energy")
+async def test_device_operation_uses_power_history_when_available(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    coordinator = hass.config_entries.async_loaded_entries("electricity_lens")[
+        0
+    ].runtime_data
+    setup = coordinator.setup
+    assert setup is not None
+    washer = setup.device("sensor.washer")
+    assert washer is not None
+    coordinator.setup = replace(
+        setup,
+        devices=tuple(
+            replace(device, power="sensor.washer_power")
+            if device.stat == washer.stat
+            else device
+            for device in setup.devices
+        ),
+    )
+    client = await hass_ws_client(hass)
+    samples = [(0, 0), (60, 200), (120, 200), (180, 0), (240, 0)]
+    with (
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_power_changes",
+            return_value=samples,
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            side_effect=AssertionError("Power history should be preferred"),
+        ),
+    ):
+        await client.send_json_auto_id(
+            {
+                "type": "electricity_lens/operation",
+                "area": "device_sensor_washer",
+                "threshold": "100",
+            }
+        )
+        response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["method"] == "power_sensor"
+    assert response["result"]["periods"][0]["energy_kwh"] == pytest.approx(
+        0.0066667, abs=1e-7
     )
 
 

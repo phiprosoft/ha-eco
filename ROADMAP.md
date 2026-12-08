@@ -133,6 +133,12 @@ separate authorization.
 - A bounded operating window is available in the interval API and card.
   Isolated tests cover boundaries, infeasible windows and references outside
   the window. New forecast loads clear offsets tied to the previous start.
+- Device operating-period analysis now uses the energy dashboard's registered
+  power sensor when available. It time-weights the last seven days of W/kW
+  samples, censors gaps over 15 minutes, and falls back to the existing hourly
+  analysis for unsupported or overly dense histories. This remains a period
+  detector, not verified appliance-cycle detection; field validation and cycle
+  classification remain open.
 - Interval planning can use an explicit per-slot device energy profile instead
   of constant power. Isolated tests cover changing demand, PV valuation and
   invalid or incomplete profiles. Automatic profile detection is not provided.

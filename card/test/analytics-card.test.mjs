@@ -182,9 +182,15 @@ test("editing analysis inputs removes stale results and disables export", async 
     card._catalogId = "1";
     card._catalogCycles = "2";
     card._catalogComparison = { expected_week_kwh: 2, difference_kwh: 1, difference_percent: 50, reference: card._catalog[0] };
+    card._operation = { method: "power_sensor", periods: [{}], excluded_periods: 0, average_energy_kwh: 0.5, average_duration_hours: 1, idle_average_watts: 10, active_hours: 1, valid_hours: 2, hours: 3 };
     card._render();
     nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent === "Apply as weekly reference"));
+    assert.ok(nodes.some((node) => node.textContent?.includes("Power sensor, last 7 days")));
+    card._operation.method = "hourly_statistics";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent?.includes("Hourly estimates only")));
     const cyclesLabel = nodes.find((node) => node.tag === "label" && node.textContent === "Confirmed comparable cycles in last 7 days");
     cyclesLabel.childNodes[0].value = "3";
     cyclesLabel.childNodes[0].listeners.input();

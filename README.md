@@ -405,15 +405,20 @@ supply aggregate usable capacity and representative aggregate SOC.
 
 ### Device operating periods
 
-For individual energy-dashboard devices, the analytics card can analyze the
-last 28 complete UTC days using an adjustable average-power threshold (W).
-The read-only `electricity_lens/operation` command takes `area` and a numeric
-string `threshold`. It detects consecutive above-threshold hourly energy
-slots bounded by observed idle slots, reports average energy and duration,
-idle-hour average power and excluded periods. Missing, negative and invalid
-slots censor a run. This is hourly operating-period analysis, not exact
-appliance-cycle recognition; short cycles and recorder gaps cannot be
-resolved. No device controls are invoked.
+For individual energy-dashboard devices, the analytics card can analyze
+operating periods with an adjustable power threshold (W). If the energy
+dashboard has a registered power sensor for the device, HA Eco examines its
+last seven days of recorded changes, converts W or kW to watts, and weights
+each reading by the time until the next sample. Gaps over 15 minutes, invalid
+samples and periods touching the history boundary are excluded. This assumes a
+reading holds until the next change; it identifies operating periods, not
+verified appliance cycles. Unsupported power histories and histories with more
+than 100,000 state changes fall back to hourly statistics for the last 28
+complete UTC days, which cannot resolve short cycles. The read-only
+`electricity_lens/operation` command takes
+`area` and a numeric string `threshold`. It reports average energy and
+duration, idle average power and excluded periods. No device controls are
+invoked.
 
 ### Explicit decision scenarios
 

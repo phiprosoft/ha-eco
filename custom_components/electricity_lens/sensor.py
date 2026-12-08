@@ -485,4 +485,5 @@ class AnalyticsSensor(SensorEntity):
             "change_percent": result["change_percent"],
             "scenario_30_days": result["scenario_30_days"],
             "scenario_365_days": result["scenario_365_days"],
+            "adaptive": result["adaptive"],
         }

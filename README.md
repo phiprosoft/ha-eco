@@ -280,6 +280,15 @@ An optional `reference` numeric string compares the last complete week
 (or weekly ratio) against an independently supplied target in the same unit.
 No external reference values are assumed.
 
+For additive figures, the alternative `adaptive` forecast compares weekday
+mean, recency-weighted mean and previous-week models. The first two weeks
+train candidates, the third selects on at least five common observed days,
+and the fourth independently evaluates the selected and baseline models on
+identical days. With too little validation data it retains the mean. It then
+predicts using all four weeks. The dashboard and sensor attributes expose
+this alternative alongside the unchanged standard forecast. Its errors do
+not constitute calibrated uncertainty intervals.
+
 Weather, future tariff prices and manufacturer datasets are not included
 in this baseline. It never modifies recorded statistics or controls devices.
 

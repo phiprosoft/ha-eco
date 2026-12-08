@@ -7,6 +7,8 @@ from collections.abc import Mapping, Sequence
 from statistics import mean
 from typing import TypedDict
 
+from .adaptive import AdaptiveForecast, adaptive_forecast
+
 HOURS_PER_DAY = 24
 DAYS_PER_WEEK = 7
 HISTORY_DAYS = 28
@@ -37,6 +39,7 @@ class Analytics(TypedDict):
     unusual_days: list[int]
     scenario_30_days: float | None
     scenario_365_days: float | None
+    adaptive: AdaptiveForecast | None
 
 
 def hourly_totals(
@@ -188,6 +191,7 @@ def _summarize(
         "scenario_365_days": total / DAYS_PER_WEEK * 365
         if additive and total is not None
         else None,
+        "adaptive": adaptive_forecast(days) if additive else None,
     }
 
 

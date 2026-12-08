@@ -13,6 +13,10 @@ const EN = {
   complete: "Complete days", accuracy: "Backtest days", mae: "MAE per day",
   rmse: "RMSE per day", bias: "Bias per day", unusual: "Days outside earlier range",
   scenario30: "30-day rate scenario", scenario365: "365-day rate scenario",
+  adaptiveTitle: "Adaptive forecast", adaptiveModel: "Selected model", adaptiveTotal: "Alternative next 7 days",
+  adaptiveDays: "Independent test days", adaptiveError: "Adaptive MAE/day", baselineError: "Baseline MAE/day",
+  mean: "Weekday average", recent_weighted: "Recent-weighted average", last_week: "Last week",
+  adaptiveNote: "Selection uses week 3, evaluation uses week 4. The standard forecast remains unchanged. Errors are compared on the same available days.",
   date: "Date (UTC)", actual: "Observed", predicted: "Forecast", range: "Observed range",
   note: "The forecast uses the last 28 complete UTC days. Observed ranges are not confidence intervals. Longer scenarios assume an unchanged weekly rate.",
   gaps: "Missing statistics are not zero. Some HA Eco statistics omit unchanged hours; incomplete data can prevent a forecast.",
@@ -53,6 +57,10 @@ const DE = {
   complete: "Vollständige Tage", accuracy: "Testtage", mae: "MAE pro Tag",
   rmse: "RMSE pro Tag", bias: "Bias pro Tag", unusual: "Tage außerhalb der bisherigen Spanne",
   scenario30: "30-Tage-Szenario", scenario365: "365-Tage-Szenario",
+  adaptiveTitle: "Adaptive Prognose", adaptiveModel: "Gewähltes Modell", adaptiveTotal: "Alternative nächste 7 Tage",
+  adaptiveDays: "Unabhängige Testtage", adaptiveError: "Adaptiver MAE/Tag", baselineError: "Basis-MAE/Tag",
+  mean: "Wochentagsmittel", recent_weighted: "Gewichtetes Mittel", last_week: "Letzte Woche",
+  adaptiveNote: "Die Auswahl nutzt Woche 3, der Test Woche 4. Die Standardprognose bleibt unverändert. Fehler werden an denselben verfügbaren Tagen verglichen.",
   date: "Datum (UTC)", actual: "Ist", predicted: "Prognose", range: "Beobachtete Spanne",
   note: "Die Prognose nutzt die letzten 28 vollständigen UTC-Tage. Beobachtete Spannen sind keine Konfidenzintervalle. Längere Szenarien setzen eine unveränderte Wochenrate voraus.",
   gaps: "Fehlende Statistikwerte sind nicht null. HA Eco speichert teilweise keine unveränderten Stunden; lückenhafte Daten können eine Prognose verhindern.",
@@ -391,6 +399,22 @@ function register() {
         table.append(rows);
         wrapper.append(table);
         body.append(wrapper, el("p", t.note));
+        if (result.adaptive) {
+          const adaptive = result.adaptive;
+          body.append(el("h3", t.adaptiveTitle));
+          const summary = el("div", undefined, "stats");
+          const item = (name, value) => {
+            const node = el("div", undefined, "stat");
+            node.append(el("span", name), el("strong", value));
+            summary.append(node);
+          };
+          item(t.adaptiveModel, t[adaptive.model] || adaptive.model);
+          item(t.adaptiveTotal, format(adaptive.total, unit));
+          item(t.adaptiveDays, format(adaptive.test_days, "/ 7"));
+          item(t.adaptiveError, format(adaptive.test_mae, unit));
+          item(t.baselineError, format(adaptive.baseline_test_mae, unit));
+          body.append(summary, el("p", t.adaptiveNote));
+        }
         if (result.coverage_percent < 100 || result.next_week_total == null) body.append(el("p", t.gaps));
       }
       card.append(body);

@@ -231,7 +231,12 @@ The card offers the areas and figures actually configured in Home Assistant,
 a manual reference, historical comparisons, forecast days and observed weekday
 ranges, data coverage, backtest errors, rate scenarios and CSV export.
 The reference is optional and is in the same unit as the weekly figure.
-A reference entered in the card is temporary; the YAML value persists.
+For an additive figure, an optional `quantity` divides the observed weekly
+total by a user-supplied reference quantity (for example installed kWp, number
+of cycles, people or square metres). Set `quantity_unit` for the label; this
+is not automatic cycle detection. An optional `budget` compares the 30-day
+cost scenario to a nonnegative amount. In-card entries are temporary;
+the YAML values persist.
 The analytics dashboard is separate from the existing HA Eco dashboard.
 
 
@@ -272,6 +277,11 @@ Weather, future tariff prices and manufacturer datasets are not included
 in this baseline. It never modifies recorded statistics or controls devices.
 
 ### Explicit decision scenarios
+
+The analytics dashboard's **Energy planning** view includes interactive forms
+for these four simulations. It also works as a standalone
+`custom:ha-eco-planning-card` on any dashboard. Inputs are explicit hourly
+lists or manually entered scenario parameters; no external source is guessed.
 
 The local read-only command `electricity_lens/decision` accepts a `mode` and
 a JSON-encoded `payload` string. Supported scenarios:

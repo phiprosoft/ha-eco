@@ -361,6 +361,8 @@ def _analytics_catalog(
         probatio.Required("area"): str,
         probatio.Required("figure"): str,
         probatio.Optional("reference"): str,
+        probatio.Optional("budget"): str,
+        probatio.Optional("quantity"): str,
     }
 )
 @websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
@@ -409,6 +411,23 @@ async def ws_analytics(
         if reference is None or not math.isfinite(reference):
             connection.send_error(msg["id"], "invalid_reference", "Expected a number")
             return
+    budget = quantity = None
+    try:
+        if "budget" in msg:
+            budget = float(msg["budget"])
+            if (
+                figure not in {"cost", "import_cost"}
+                or not math.isfinite(budget)
+                or budget < 0
+            ):
+                raise ValueError("Invalid 30-day cost budget")
+        if "quantity" in msg:
+            quantity = float(msg["quantity"])
+            if ratio or not math.isfinite(quantity) or quantity <= 0:
+                raise ValueError("Invalid reference quantity")
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_input", str(err))
+        return
     if figures["calculating"]:
         connection.send_error(msg["id"], "calculating", "Statistics are being computed")
         return
@@ -426,6 +445,11 @@ async def ws_analytics(
     else:
         result = analyze(numerator)
     recent = result["recent_week"]
+    projected = result["scenario_30_days"]
+    normalized = recent / quantity if recent is not None and quantity else None
+    if normalized is not None and not math.isfinite(normalized):
+        normalized = None
+    compared = normalized if quantity else recent
     connection.send_result(
         msg["id"],
         {
@@ -436,8 +460,17 @@ async def ws_analytics(
             "forecast_start": end.isoformat(),
             "model": "weekday_ratio" if ratio else "weekday_mean",
             "reference": reference,
-            "reference_difference": recent - reference
-            if recent is not None and reference is not None
+            "reference_difference": compared - reference
+            if compared is not None and reference is not None
+            else None,
+            "quantity": quantity,
+            "normalized_week": normalized,
+            "budget": budget,
+            "budget_difference": projected - budget
+            if budget is not None and projected is not None
+            else None,
+            "budget_exceeded": projected > budget
+            if budget is not None and projected is not None
             else None,
             "currency": hass.config.currency,
         },

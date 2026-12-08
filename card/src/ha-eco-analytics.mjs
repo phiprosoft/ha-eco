@@ -1,6 +1,7 @@
 // Dependency-free analytics card. All energy calculations are performed by HA Eco.
 const DOMAIN = "electricity_lens";
 const CARD = "ha-eco-analytics-card";
+const PLAN_CARD = "ha-eco-planning-card";
 const STRATEGY = "ha-eco-analytics";
 const URL = "https://github.com/phiprosoft/ha-eco";
 const EN = {
@@ -23,6 +24,25 @@ const EN = {
   solar_share: "Solar share", battery_throughput_ratio: "Discharge / charge",
   solar_energy: "Production", grid_energy: "Grid import", car_energy: "Charged energy",
   heat_energy: "Electricity",
+  budget: "30-day cost budget", budgetDifference: "Difference from budget",
+  quantity: "Weekly reference quantity", normalized: "Per reference unit",
+  planTitle: "Energy planning", mode: "Scenario", schedule: "Operating window",
+  economics: "Investment scenario", tariffs: "Tariff comparison", emissions: "CO₂ calculation",
+  calculate: "Calculate", priceList: "Hourly prices (currency/kWh)", surplusList: "Hourly PV surplus (kWh)",
+  energyList: "Hourly grid import (kWh)", intensityList: "Hourly CO₂ factors (kg/kWh)",
+  duration: "Duration (hours)", energyInput: "Energy (kWh)", feedIn: "Feed-in price",
+  referenceStart: "Reference start (hour offset)", start: "First hour (ISO date/time)",
+  investment: "Investment", grants: "Grants", annualSaving: "Annual saving", annualCost: "Annual costs",
+  growth: "Saving growth (%)", degradation: "Degradation (%)", discount: "Discount rate (%)",
+  years: "Years", replacementYear: "Replacement year", replacementCost: "Replacement cost",
+  fixedPrice: "Fixed price/kWh", dynamicFee: "Dynamic standing charge", fixedFee: "Fixed standing charge",
+  best: "Best window", referenceCost: "Reference cost", plannedCost: "Expected costs",
+  grid: "Grid energy", solar: "Solar energy", plannedSaving: "Difference to reference",
+  validWindows: "Valid windows", noWindow: "No complete operating window",
+  nominal: "Nominal balance", discounted: "Discounted balance", payback: "Payback (years)",
+  discountedPayback: "Discounted payback (years)", dynamic: "Dynamic tariff", fixed: "Fixed tariff",
+  carbon: "Operational CO₂", planNote: "Supply consecutive hourly values separated by commas or newlines (decimal point). Blank slots are unknown. All scenarios are read-only; no devices are controlled.",
+  invalid: "Check the entered values and time range.",
 };
 const DE = {
   title: "HA Eco Analyse", area: "Bereich", figure: "Kennzahl", reference: "Wochenreferenz",
@@ -44,6 +64,25 @@ const DE = {
   solar_share: "PV-Anteil", battery_throughput_ratio: "Entladung / Ladung",
   solar_energy: "Erzeugung", grid_energy: "Netzbezug", car_energy: "Geladene Energie",
   heat_energy: "Stromverbrauch",
+  budget: "30-Tage-Kostenbudget", budgetDifference: "Abweichung zum Budget",
+  quantity: "Wöchentliche Bezugsmenge", normalized: "Je Bezugseinheit",
+  planTitle: "Energieplanung", mode: "Szenario", schedule: "Betriebszeit",
+  economics: "Investitionsszenario", tariffs: "Tarifvergleich", emissions: "CO₂-Berechnung",
+  calculate: "Berechnen", priceList: "Stundenpreise (Währung/kWh)", surplusList: "Stündlicher PV-Überschuss (kWh)",
+  energyList: "Stündlicher Netzbezug (kWh)", intensityList: "Stündliche CO₂-Faktoren (kg/kWh)",
+  duration: "Dauer (Stunden)", energyInput: "Energie (kWh)", feedIn: "Einspeisevergütung je kWh",
+  referenceStart: "Vergleichsstart (Stundenoffset)", start: "Erste Stunde (ISO-Datum/Uhrzeit)",
+  investment: "Investition", grants: "Förderungen", annualSaving: "Jährliche Ersparnis", annualCost: "Jährliche Kosten",
+  growth: "Wachstum der Ersparnis (%)", degradation: "Alterung (%)", discount: "Abzinsung (%)",
+  years: "Jahre", replacementYear: "Ersatzjahr", replacementCost: "Ersatzkosten",
+  fixedPrice: "Festpreis/kWh", dynamicFee: "Dynamischer Grundpreis", fixedFee: "Fester Grundpreis",
+  best: "Günstigstes Zeitfenster", referenceCost: "Vergleichskosten", plannedCost: "Erwartete Kosten",
+  grid: "Netzbezug", solar: "PV-Strom", plannedSaving: "Abweichung zum Vergleich",
+  validWindows: "Gültige Zeitfenster", noWindow: "Kein vollständiges Zeitfenster",
+  nominal: "Nominale Bilanz", discounted: "Abgezinste Bilanz", payback: "Amortisation (Jahre)",
+  discountedPayback: "Abgezinste Amortisation (Jahre)", dynamic: "Dynamischer Tarif", fixed: "Festtarif",
+  carbon: "Betriebsbedingtes CO₂", planNote: "Aufeinanderfolgende Stundenwerte mit Komma oder Zeilenumbruch trennen (Dezimalpunkt). Leere Werte sind unbekannt. Alle Szenarien sind lesend; keine Geräte werden gesteuert.",
+  invalid: "Eingaben und Zeitraum prüfen.",
 };
 
 export function metricUnit(figure, currency) {
@@ -55,6 +94,17 @@ export function metricUnit(figure, currency) {
   if (figure === "distance") return "km";
   if (["solar_share", "battery_throughput_ratio"].includes(figure)) return "%";
   return "";
+}
+
+export function parseSeries(value) {
+  if (!value.trim()) return [];
+  return value.split(/[,\n]/).map((part) => {
+    const text = part.trim();
+    if (!text || text === "null") return null;
+    const number = Number(text);
+    if (!Number.isFinite(number)) throw new Error("Invalid numeric value");
+    return number;
+  });
 }
 
 export function utcDay(start, offset) {
@@ -109,6 +159,8 @@ function register() {
       this._config = {};
       this._areas = [];
       this._reference = "";
+      this._budget = "";
+      this._quantity = "";
       this._generation = 0;
       this._status = "loading";
     }
@@ -120,6 +172,8 @@ function register() {
       this._area = config.area || "household";
       this._figure = config.figure || "energy";
       this._reference = config.reference == null ? "" : String(config.reference);
+      this._budget = config.budget == null ? "" : String(config.budget);
+      this._quantity = config.quantity == null ? "" : String(config.quantity);
       this._result = undefined;
       this._areas = [];
       this._generation++;
@@ -167,6 +221,8 @@ function register() {
         if (!area.figures.includes(this._figure)) this._figure = area.figures[0];
         const request = { type: DOMAIN + "/analytics", area: this._area, figure: this._figure };
         if (this._reference.trim()) request.reference = this._reference.trim();
+        if (this._budget.trim() && ["cost", "import_cost"].includes(this._figure)) request.budget = this._budget.trim();
+        if (this._quantity.trim()) request.quantity = this._quantity.trim();
         const result = await this._hass.callWS(request);
         if (generation !== this._generation) return;
         this._result = result;
@@ -237,12 +293,16 @@ function register() {
       select(t.area, this._areas.map((a) => [a.id, a.id === "battery" ? t.battery : a.name]), this._area, (id) => {
         this._area = id;
         this._reference = "";
+        this._budget = "";
+        this._quantity = "";
         void this._load();
       });
       const area = this._areas.find((a) => a.id === this._area);
       select(t.figure, (area?.figures || []).map((f) => [f, labelFor(f, this._area, t)]), this._figure, (figure) => {
         this._figure = figure;
         this._reference = "";
+        this._budget = "";
+        this._quantity = "";
         void this._load();
       });
       const refLabel = el("label", t.reference);
@@ -254,6 +314,18 @@ function register() {
       ref.addEventListener("input", () => { this._reference = ref.value; });
       refLabel.append(ref);
       controls.append(refLabel);
+      const numeric = (name, value, setter) => {
+        const label = el("label", name);
+        const input = el("input");
+        input.type = "number"; input.step = "any"; input.min = "0";
+        input.value = value; input.disabled = this._busy;
+        input.addEventListener("input", () => setter(input.value));
+        label.append(input); controls.append(label);
+      };
+      if (["cost", "import_cost"].includes(this._figure))
+        numeric(t.budget, this._budget, (v) => { this._budget = v; });
+      if (["energy", "cost", "heat", "saving", "export", "distance", "charge", "discharge", "import_cost", "battery_saving"].includes(this._figure))
+        numeric(t.quantity, this._quantity, (v) => { this._quantity = v; });
       body.append(controls);
       const actions = el("div", undefined, "actions");
       const refresh = el("button", t.refresh);
@@ -284,7 +356,9 @@ function register() {
         stat(t.previous, result.previous_week);
         stat(t.future, result.next_week_total);
         stat(t.change, result.change_percent, "%");
-        if (result.reference != null) stat(t.difference, result.reference_difference);
+        if (result.quantity != null) stat(t.normalized, result.normalized_week, unit + "/" + (this._config.quantity_unit || (language(this._hass).startsWith("de") ? "Einheit" : "unit")));
+        if (result.reference != null) stat(t.difference, result.reference_difference, result.quantity != null ? "" : unit);
+        if (result.budget != null) stat(t.budgetDifference, result.budget_difference);
         stat(t.coverage, result.coverage_percent, "%");
         stat(t.complete, result.complete_days, "/ 28");
         stat(t.accuracy, result.backtest_days, "/ 7");
@@ -324,19 +398,172 @@ function register() {
     }
   }
 
+  class PlanningCard extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: "open" });
+      this._mode = "schedule";
+      this._values = {
+        prices: "", surplus: "", energy: "1", duration: "1", feed_in: "0",
+        reference_start: "0", start: "", investment: "", grants: "0",
+        annual_saving: "", annual_cost: "0", growth_pct: "0", degradation_pct: "0",
+        discount_pct: "0", years: "25", replacement_year: "0", replacement_cost: "0",
+        energy_list: "", fixed_price: "", fixed_fee: "0", dynamic_fee: "0", intensity: "",
+      };
+      this._generation = 0;
+    }
+    static getStubConfig() { return { mode: "schedule" }; }
+    setConfig(config) {
+      this._config = { ...config };
+      this._mode = ["schedule", "economics", "tariffs", "emissions"].includes(config.mode) ? config.mode : "schedule";
+      for (const key of Object.keys(this._values)) {
+        if (config[key] != null) this._values[key] = Array.isArray(config[key]) ? config[key].join(",") : String(config[key]);
+      }
+      this._result = undefined;
+      this._error = false;
+      this._render();
+    }
+    set hass(value) {
+      const changed = language(this._hass) !== language(value);
+      this._hass = value;
+      if (changed || !this.shadowRoot.firstChild) this._render();
+    }
+    connectedCallback() { this._render(); }
+    disconnectedCallback() { this._generation++; this._busy = false; }
+    getCardSize() { return 7; }
+
+    async _calculate() {
+      const generation = ++this._generation;
+      const v = this._values;
+      this._busy = true; this._error = false; this._result = undefined; this._render();
+      try {
+        const num = (key) => {
+          if (!String(v[key]).trim()) throw new Error("Missing input");
+          const value = Number(v[key]);
+          if (!Number.isFinite(value)) throw new Error("Invalid input");
+          return value;
+        };
+        let payload;
+        if (this._mode === "schedule") {
+          payload = { prices: parseSeries(v.prices), duration: num("duration"), energy: num("energy"),
+            feed_in: num("feed_in"), reference_start: num("reference_start") };
+          if (v.surplus.trim()) payload.surplus = parseSeries(v.surplus);
+          if (v.start.trim() && (!/T.*(?:Z|[+-]\d\d:\d\d)$/.test(v.start) || !Number.isFinite(Date.parse(v.start))))
+            throw new Error("Invalid offset-aware time");
+        } else if (this._mode === "economics") {
+          payload = Object.fromEntries(["investment", "grants", "annual_saving", "annual_cost", "growth_pct", "degradation_pct", "discount_pct", "years", "replacement_year", "replacement_cost"].map((key) => [key, num(key)]));
+        } else if (this._mode === "tariffs") {
+          payload = { energy: parseSeries(v.energy_list), prices: parseSeries(v.prices), fixed_price: num("fixed_price"),
+            fixed_fee: num("fixed_fee"), dynamic_fee: num("dynamic_fee") };
+        } else {
+          payload = { energy: parseSeries(v.energy_list), intensity: parseSeries(v.intensity) };
+        }
+        const response = await this._hass.callWS({ type: DOMAIN + "/decision", mode: this._mode, payload: JSON.stringify(payload) });
+        if (generation === this._generation) this._result = response;
+      } catch {
+        if (generation === this._generation) this._error = true;
+      } finally {
+        if (generation === this._generation) { this._busy = false; this._render(); }
+      }
+    }
+
+    _render() {
+      const t = texts(this._hass);
+      const style = el("style");
+      style.textContent = ":host{display:block}.body{padding:16px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}label{display:grid;gap:4px;font-size:13px;color:var(--secondary-text-color)}input,textarea,select,button{box-sizing:border-box;font:inherit;min-width:0;padding:8px;border:1px solid var(--divider-color);border-radius:6px;color:var(--primary-text-color);background:var(--card-background-color)}textarea{min-height:80px;resize:vertical}.wide{grid-column:1/-1}button{margin:12px 0;color:var(--primary-color);cursor:pointer}dl{display:grid;grid-template-columns:1fr auto;gap:8px}dt,dd{margin:0;padding:6px 0;border-bottom:1px solid var(--divider-color)}dd{text-align:end;font-weight:500}p{font-size:13px;color:var(--secondary-text-color)}";
+      const card = el("ha-card");
+      card.setAttribute("header", t.planTitle);
+      const body = el("div", undefined, "body");
+      const modeLabel = el("label", t.mode);
+      const mode = el("select");
+      for (const key of ["schedule", "economics", "tariffs", "emissions"]) {
+        const option = el("option", t[key]); option.value = key; mode.append(option);
+      }
+      mode.value = this._mode; mode.disabled = this._busy;
+      mode.addEventListener("change", () => {
+        this._mode = mode.value; this._result = undefined; this._error = false; this._render();
+      });
+      modeLabel.append(mode); body.append(modeLabel);
+      const fields = el("div", undefined, "fields");
+      const field = (key, title, type = "number") => {
+        const label = el("label", t[title], type === "textarea" ? "wide" : undefined);
+        const input = el(type === "textarea" ? "textarea" : "input");
+        if (type !== "textarea") { input.type = type; if (type === "number") input.step = "any"; }
+        input.value = this._values[key]; input.disabled = this._busy;
+        input.addEventListener("input", () => { this._values[key] = input.value; });
+        label.append(input); fields.append(label);
+      };
+      if (this._mode === "schedule") {
+        field("prices", "priceList", "textarea"); field("surplus", "surplusList", "textarea");
+        field("start", "start", "text"); field("duration", "duration"); field("energy", "energyInput");
+        field("feed_in", "feedIn"); field("reference_start", "referenceStart");
+      } else if (this._mode === "economics") {
+        for (const [key, title] of [["investment","investment"],["grants","grants"],["annual_saving","annualSaving"],["annual_cost","annualCost"],["growth_pct","growth"],["degradation_pct","degradation"],["discount_pct","discount"],["years","years"],["replacement_year","replacementYear"],["replacement_cost","replacementCost"]]) field(key, title);
+      } else {
+        field("energy_list", "energyList", "textarea");
+        if (this._mode === "tariffs") {
+          field("prices", "priceList", "textarea"); field("fixed_price", "fixedPrice");
+          field("dynamic_fee", "dynamicFee"); field("fixed_fee", "fixedFee");
+        } else field("intensity", "intensityList", "textarea");
+      }
+      body.append(fields, el("p", t.planNote));
+      const calculate = el("button", this._busy ? t.loading : t.calculate);
+      calculate.disabled = this._busy || !this._hass;
+      calculate.addEventListener("click", () => void this._calculate());
+      body.append(calculate);
+      if (this._error) {
+        const message = el("p", t.invalid); message.setAttribute("role", "alert"); body.append(message);
+      }
+      if (this._result) {
+        const data = this._result.result;
+        const currency = this._result.currency;
+        const list = el("dl");
+        const format = (value, unit = "") => typeof value === "number" && Number.isFinite(value)
+          ? new Intl.NumberFormat(language(this._hass), { maximumFractionDigits: 2 }).format(value) + (unit ? " " + unit : "") : "—";
+        const row = (title, value) => list.append(el("dt", t[title]), el("dd", value));
+        if (this._mode === "schedule") {
+          if (data.best) {
+            const start = this._values.start.trim();
+            const hour = (offset) => start ? new Date(Date.parse(start) + offset * 3600000).toLocaleString(language(this._hass), {timeZone: "UTC", timeZoneName: "short"}) : "+" + offset + " h";
+            row("best", hour(data.best.start_hour) + " – " + hour(data.best.end_hour));
+            row("plannedCost", format(data.best.cost, currency));
+            row("grid", format(data.best.grid_kwh, "kWh")); row("solar", format(data.best.solar_kwh, "kWh"));
+            row("referenceCost", format(data.reference?.cost, currency)); row("plannedSaving", format(data.saving, currency));
+          } else body.append(el("p", t.noWindow));
+          row("validWindows", format(data.valid_windows));
+        } else if (this._mode === "economics") {
+          row("nominal", format(data.nominal_balance.at(-1), currency));
+          row("discounted", format(data.discounted_balance.at(-1), currency));
+          row("payback", format(data.payback_year)); row("discountedPayback", format(data.discounted_payback_year));
+        } else if (this._mode === "tariffs") {
+          row("grid", format(data.energy_kwh, "kWh")); row("dynamic", format(data.dynamic_cost, currency));
+          row("fixed", format(data.fixed_cost, currency)); row("plannedSaving", format(data.saving, currency));
+        } else {
+          row("grid", format(data.energy_kwh, "kWh")); row("carbon", format(data.emissions_kg, "kg"));
+        }
+        body.append(list);
+      }
+      card.append(body); this.shadowRoot.replaceChildren(style, card);
+    }
+  }
+
   class AnalyticsStrategy extends HTMLElement {
     static noEditor = true;
     static async generate(_config, hass) {
       const t = texts(hass);
       return {
         title: t.title,
-        views: [{ title: t.title, path: "analytics", cards: [{ type: "custom:" + CARD }] }],
+        views: [
+          { title: t.title, path: "analytics", cards: [{ type: "custom:" + CARD }] },
+          { title: t.planTitle, path: "planning", cards: [{ type: "custom:" + PLAN_CARD }] },
+        ],
       };
     }
   }
 
   const define = () => {
     if (!customElements.get(CARD)) customElements.define(CARD, AnalyticsCard);
+    if (!customElements.get(PLAN_CARD)) customElements.define(PLAN_CARD, PlanningCard);
     if (!customElements.get("ll-strategy-dashboard-" + STRATEGY))
       customElements.define("ll-strategy-dashboard-" + STRATEGY, AnalyticsStrategy);
   };
@@ -353,6 +580,9 @@ function register() {
   window.customCards = window.customCards || [];
   if (!window.customCards.some((entry) => entry.type === CARD)) window.customCards.push({
     type: CARD, name: t.title, description: t.note, preview: true, documentationURL: URL,
+  });
+  if (!window.customCards.some((entry) => entry.type === PLAN_CARD)) window.customCards.push({
+    type: PLAN_CARD, name: t.planTitle, description: t.planNote, preview: true, documentationURL: URL,
   });
   window.customStrategies = window.customStrategies || [];
   if (!window.customStrategies.some((entry) => entry.type === STRATEGY)) window.customStrategies.push({

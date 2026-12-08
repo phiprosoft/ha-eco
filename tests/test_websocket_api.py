@@ -301,6 +301,7 @@ async def _analytics(
     area: str = "household",
     figure: str = "energy",
     reference: str | None = None,
+    **options: str,
 ) -> Any:
     client = await hass_ws_client(hass)
     await client.send_json_auto_id(
@@ -309,6 +310,7 @@ async def _analytics(
             "area": area,
             "figure": figure,
             **({"reference": reference} if reference is not None else {}),
+            **options,
         }
     )
     return await client.receive_json()
@@ -353,6 +355,10 @@ async def test_analytics(
 
     response = await _analytics(hass, hass_ws_client, figure="unsupported")
     assert response["error"]["code"] == "unknown_figure"
+    response = await _analytics(hass, hass_ws_client, quantity="0")
+    assert response["error"]["code"] == "invalid_input"
+    response = await _analytics(hass, hass_ws_client, budget="1")
+    assert response["error"]["code"] == "invalid_input"
     response = await _analytics(hass, hass_ws_client, reference="nan")
     assert response["error"]["code"] == "invalid_reference"
     response = await _analytics(hass, hass_ws_client, reference="invalid")
@@ -470,3 +476,34 @@ async def test_decision_command(
         )
         response = await client.receive_json()
         assert response["error"]["code"] == "invalid_input"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics_budget_and_quantity(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {ids[0]: {start + hour * 3600: 1.0 for hour in range(672)}}
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await _analytics(
+            hass,
+            hass_ws_client,
+            figure="cost",
+            reference="40",
+            quantity="4",
+            budget="500",
+        )
+    assert response["success"]
+    result = response["result"]
+    assert result["normalized_week"] == 42
+    assert result["reference_difference"] == 2
+    assert result["budget_difference"] == 220
+    assert result["budget_exceeded"] is True

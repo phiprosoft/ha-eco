@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { csvRows, metricUnit, utcDay } from "../src/ha-eco-analytics.mjs";
+import { csvRows, metricUnit, parseSeries, utcDay } from "../src/ha-eco-analytics.mjs";
 
 test("metric units match the backend", () => {
   assert.equal(metricUnit("energy", "EUR"), "kWh");
@@ -19,4 +19,10 @@ test("UTC dates and CSV preserve missing values and zero", () => {
     next_week: [2, null], historical_low: [1, null], historical_high: [3, null],
   });
   assert.equal(csv, "date_utc,observed,forecast,observed_low,observed_high\n2026-03-28,0,,,\n2026-03-29,,,,\n2026-03-30,,2,1,3\n2026-03-31,,,,\n");
+});
+
+test("hourly list input preserves unknown slots and rejects invalid numbers", () => {
+  assert.deepEqual(parseSeries("0.3,,0,\n-0.1,null"), [0.3, null, 0, null, -0.1, null]);
+  assert.deepEqual(parseSeries(""), []);
+  assert.throws(() => parseSeries("0.3,bad"));
 });

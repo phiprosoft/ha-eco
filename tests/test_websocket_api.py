@@ -600,3 +600,32 @@ async def test_device_operation(
     assert (await command("device_sensor_washer", "nan"))["error"]["code"] == (
         "invalid_input"
     )
+
+
+@pytest.mark.usefixtures("energy")
+async def test_pv_forecast(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    client = await hass_ws_client(hass)
+
+    async def command(base_load: str) -> Any:
+        await client.send_json_auto_id(
+            {
+                "type": "electricity_lens/pv_forecast",
+                "start": "2026-12-09T12:00:00Z",
+                "hours": "2",
+                "base_load": base_load,
+            }
+        )
+        return await client.receive_json()
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_solar_hourly_maps",
+        return_value=[{"2026-12-09T12:00:00Z": 1500}],
+    ):
+        response = await command("500")
+    assert response["success"]
+    assert response["result"]["generation"] == [1.5, None]
+    assert response["result"]["surplus"] == {"2026-12-09T12:00:00+00:00": 1}
+    assert (await command("-1"))["error"]["code"] == "invalid_input"

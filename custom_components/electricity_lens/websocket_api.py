@@ -44,7 +44,7 @@ from .coordinator import (
     UNCOMPARED_FIGURES,
     ElectricityLensCoordinator,
 )
-from .forecast_inputs import forecast_inputs
+from .forecast_inputs import forecast_inputs, solar_estimate
 from .operation import analyze_operation
 from .planning import InputError, economics, emissions, schedule, tariffs
 from .profiles import validate_profile
@@ -53,6 +53,7 @@ from .sources import (
     EnergySetup,
     async_get_energy_setup,
     async_hourly_changes,
+    async_solar_hourly_maps,
     category_statistic_id,
     device_area,
     household_statistic_id,
@@ -68,6 +69,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_decision)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_profile)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_operation)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_pv_forecast)  # pyright: ignore[reportUnknownMemberType]
 
 
 @websocket_api.websocket_command({probatio.Required("type"): f"{DOMAIN}/figures"})  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
@@ -696,3 +698,42 @@ async def ws_operation(
         msg["id"],
         {**result, "history_start": start.isoformat(), "threshold_watts": threshold},
     )
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/pv_forecast",
+        probatio.Required("start"): str,
+        probatio.Required("hours"): str,
+        probatio.Required("base_load"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_pv_forecast(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Estimate surplus using configured solar providers and an explicit base load."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
+        return
+    coordinator: ElectricityLensCoordinator = entries[0].runtime_data
+    try:
+        hours = int(msg["hours"])
+        base_load = float(msg["base_load"])
+        # Validate before accessing forecast providers.
+        solar_estimate([{}], start=msg["start"], hours=hours, base_load_watts=base_load)
+        setup = coordinator.setup or await async_get_energy_setup(hass)
+        maps = await async_solar_hourly_maps(hass, setup.forecasts)
+        result = solar_estimate(
+            maps, start=msg["start"], hours=hours, base_load_watts=base_load
+        )
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_input", str(err))
+        return
+    except EnergyInterfaceError as err:
+        connection.send_error(msg["id"], "energy_interface", str(err))
+        return
+    connection.send_result(msg["id"], result)

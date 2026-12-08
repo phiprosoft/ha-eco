@@ -352,8 +352,14 @@ per-kWh charges. Supply forecast *surplus*, not gross PV production.
 The backend `decision` mode `forecast_inputs` aligns the maps to UTC hours,
 normalizes units and leaves missing, invalid and duplicate hours unavailable.
 Quarter-hourly and provider-specific list formats are not yet supported.
-The load is on demand; weather forecasts and automatic provider discovery
-are not implemented.
+The load is on demand. Alternatively, leave the surplus sensor blank and
+enter `base_load` (W) to query the solar forecast providers already configured
+in the energy dashboard via `electricity_lens/pv_forecast`. Gross production
+is aligned across all configured providers, requiring every provider to
+report a value for an hour. Estimated surplus subtracts the explicit constant
+base load, excluding the planned device, and does not model batteries,
+curtailment or other variable consumption. It is an estimate, not measured
+surplus. Weather-dependent demand forecasts are not implemented.
 
 ## The dashboard
 

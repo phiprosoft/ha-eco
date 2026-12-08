@@ -29,6 +29,7 @@ from custom_components.electricity_lens.sources import (
     async_hourly_values,
     async_listen_energy_updates,
     async_solar_forecast,
+    async_solar_hourly_maps,
     cost_stat,
     parse_preferences,
 )
@@ -306,3 +307,29 @@ async def test_solar_forecast_adds_up_all_forecasts(hass: HomeAssistant) -> None
         AsyncMock(side_effect=IntegrationNotFound("forecast_solar")),
     ):
         assert await async_solar_forecast(hass, ["a"]) is None
+
+
+async def test_solar_hourly_maps(hass: HomeAssistant) -> None:
+    hours = {"2026-10-25T00:00:00Z": 1000}
+
+    async def forecast(_hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
+        return {"wh_hours": hours} if entry_id == "a" else {}
+
+    platform = SimpleNamespace(async_get_solar_forecast=forecast)
+    integration = SimpleNamespace(async_get_platform=AsyncMock(return_value=platform))
+    for entry_id in ("a", "silent"):
+        MockConfigEntry(domain="forecast_solar", entry_id=entry_id).add_to_hass(hass)
+    with patch(
+        "custom_components.electricity_lens.sources.async_get_integration",
+        AsyncMock(return_value=integration),
+    ):
+        assert await async_solar_hourly_maps(hass, ["a", "a", "silent", "gone"]) == [
+            hours,
+            {},
+            {},
+        ]
+    with patch(
+        "custom_components.electricity_lens.sources.async_get_integration",
+        AsyncMock(side_effect=IntegrationNotFound("forecast_solar")),
+    ):
+        assert await async_solar_hourly_maps(hass, ["a"]) == [{}]

@@ -2,7 +2,10 @@
 
 import pytest
 
-from custom_components.electricity_lens.forecast_inputs import forecast_inputs
+from custom_components.electricity_lens.forecast_inputs import (
+    forecast_inputs,
+    solar_estimate,
+)
 from custom_components.electricity_lens.planning import InputError
 
 START = "2026-10-25T00:00:00+00:00"
@@ -74,3 +77,29 @@ def test_invalid_and_duplicate_slots_remain_unknown() -> None:
 def test_invalid_inputs(overrides: dict[str, object], error: str) -> None:
     with pytest.raises(InputError, match=error):
         forecast_inputs({"start": START, "prices": {}, **overrides})
+
+
+def test_solar_estimate_requires_every_source() -> None:
+    result = solar_estimate(
+        [
+            {START: 500, "2026-10-25T01:00:00Z": 1000},
+            {START: 250, "2026-10-25T02:00:00Z": 0},
+        ],
+        start=START,
+        hours=3,
+        base_load_watts=800,
+    )
+    assert result["generation"] == [0.75, None, None]
+    assert result["surplus"] == {START: 0}
+    assert result["complete_hours"] == 1
+    result = solar_estimate(
+        [{START: 1500}], start=START, hours=1, base_load_watts=500
+    )
+    assert result["surplus"] == {START: 1}
+
+
+def test_solar_estimate_invalid_inputs() -> None:
+    with pytest.raises(InputError, match="No solar forecasts"):
+        solar_estimate([], start=START, hours=1, base_load_watts=0)
+    with pytest.raises(InputError, match="Invalid assumed base load"):
+        solar_estimate([{}], start=START, hours=1, base_load_watts=-1)

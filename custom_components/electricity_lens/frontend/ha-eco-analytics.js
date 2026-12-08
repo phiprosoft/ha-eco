@@ -42,6 +42,7 @@ const EN = {
   loadForecast: "Load sensor forecasts", priceEntity: "Price sensor", priceAttribute: "Price attribute", priceUnit: "Price unit: currency or cent",
   surplusEntity: "PV surplus sensor (optional)", surplusAttribute: "Surplus attribute", surplusUnit: "Surplus unit: kWh or Wh", forecastHours: "Forecast hours",
   forecastNote: "Use a sensor attribute mapping ISO timestamps to numeric hourly values. Select actual forecast surplus, not total PV generation. Loading replaces the planning inputs.",
+  nativePV: "Assumed base load for native PV forecast (W, optional)", nativePVNote: "Without a surplus sensor, enter a base load to use configured PV forecasts. This estimates surplus after a constant load, excluding batteries and the planned device.",
   forecastLoaded: "Available forecast hours", calculate: "Calculate", priceList: "Hourly prices (currency/kWh)", surplusList: "Hourly PV surplus (kWh)",
   energyList: "Hourly grid import (kWh)", intensityList: "Hourly CO₂ factors (kg/kWh)",
   duration: "Duration (hours)", energyInput: "Energy (kWh)", feedIn: "Feed-in price",
@@ -96,6 +97,7 @@ const DE = {
   loadForecast: "Sensorprognosen laden", priceEntity: "Strompreissensor", priceAttribute: "Preis-Attribut", priceUnit: "Preiseinheit: currency oder cent",
   surplusEntity: "PV-Überschusssensor (optional)", surplusAttribute: "Überschuss-Attribut", surplusUnit: "Überschusseinheit: kWh oder Wh", forecastHours: "Prognosestunden",
   forecastNote: "Sensorattribut mit ISO-Zeitstempeln und numerischen Stundenwerten verwenden. Tatsächlichen prognostizierten Überschuss wählen, nicht gesamte PV-Erzeugung. Das Laden ersetzt die Planungseingaben.",
+  nativePV: "Angenommene Grundlast für native PV-Prognose (W, optional)", nativePVNote: "Ohne Überschusssensor kann eine Grundlast angegeben werden, um hinterlegte PV-Prognosen zu nutzen. Der geschätzte Überschuss berücksichtigt eine konstante Last, ohne Batteriespeicher und das geplante Gerät.",
   forecastLoaded: "Verfügbare Prognosestunden", calculate: "Berechnen", priceList: "Stundenpreise (Währung/kWh)", surplusList: "Stündlicher PV-Überschuss (kWh)",
   energyList: "Stündlicher Netzbezug (kWh)", intensityList: "Stündliche CO₂-Faktoren (kg/kWh)",
   duration: "Dauer (Stunden)", energyInput: "Energie (kWh)", feedIn: "Einspeisevergütung je kWh",
@@ -575,7 +577,7 @@ function register() {
         discount_pct: "0", years: "25", replacement_year: "0", replacement_cost: "0",
         energy_list: "", fixed_price: "", fixed_fee: "0", dynamic_fee: "0", intensity: "",
         price_entity: "", price_attribute: "forecast", price_unit: "currency",
-        surplus_entity: "", surplus_attribute: "forecast", surplus_unit: "kWh", forecast_hours: "48",
+        surplus_entity: "", surplus_attribute: "forecast", surplus_unit: "kWh", forecast_hours: "48", base_load: "",
       };
       this._generation = 0;
     }
@@ -616,6 +618,14 @@ function register() {
           price_unit: v.price_unit.trim(), surplus_unit: v.surplus_unit.trim(),
         };
         if (v.surplus_entity.trim()) payload.surplus = attribute(v.surplus_entity, v.surplus_attribute);
+        else if (v.base_load.trim()) {
+          const estimate = await this._hass.callWS({
+            type: DOMAIN + "/pv_forecast", start, hours: v.forecast_hours, base_load: v.base_load,
+          });
+          if (generation !== this._generation) return;
+          payload.surplus = estimate.surplus;
+          payload.surplus_unit = "kWh";
+        }
         const response = await this._hass.callWS({
           type: DOMAIN + "/decision", mode: "forecast_inputs", payload: JSON.stringify(payload),
         });
@@ -699,7 +709,7 @@ function register() {
         field("price_entity", "priceEntity", "text"); field("price_attribute", "priceAttribute", "text");
         field("price_unit", "priceUnit", "text"); field("forecast_hours", "forecastHours");
         field("surplus_entity", "surplusEntity", "text"); field("surplus_attribute", "surplusAttribute", "text");
-        field("surplus_unit", "surplusUnit", "text");
+        field("surplus_unit", "surplusUnit", "text"); field("base_load", "nativePV");
         field("prices", "priceList", "textarea"); field("surplus", "surplusList", "textarea");
         field("start", "start", "text"); field("duration", "duration"); field("energy", "energyInput");
         field("feed_in", "feedIn"); field("reference_start", "referenceStart");
@@ -714,7 +724,7 @@ function register() {
       }
       body.append(fields, el("p", t.planNote));
       if (this._mode === "schedule") {
-        body.append(el("p", t.forecastNote));
+        body.append(el("p", t.forecastNote), el("p", t.nativePVNote));
         const load = el("button", t.loadForecast);
         load.disabled = this._busy || !this._hass;
         load.addEventListener("click", () => void this._loadForecast());

@@ -27,8 +27,11 @@ separate authorization.
   overflow. The phone view uses two columns for controls and summary metrics,
   and its chart fits the card. Missing recent statistics appeared as unavailable
   with an explanatory note, rather than as zero. This validates the installed
-  build only; the PR branch, dark theme, accessibility and Raspberry Pi
-  performance remain unverified.
+  build only; it is not a review of the PR branch. A follow-up dark-theme check
+  at the available 704-pixel embedded viewport showed readable labels,
+  discernible card borders and distinct history, forecast and gap colors. Dark
+  theme behavior at phone and desktop sizes, live keyboard/screen-reader use and
+  Raspberry Pi performance remain unverified.
 
 ## Priorities
 
@@ -82,6 +85,12 @@ separate authorization.
   Regression coverage checks the role and announcement attributes; all 80 card
   tests, the generated bundle and CI pass. A live keyboard and screen-reader
   review in Home Assistant is still outstanding.
+
+- The deployed analytics card was manually inspected in HA's dark theme at an
+  approximately 704-pixel embedded viewport. Text and card boundaries remained
+  readable, and chart colors still distinguished history, forecast and missing
+  slots. The profile was returned to its original Auto theme afterward. This is
+  not a PR-build review or a dark-theme check at phone and desktop sizes.
 
 - The baseline analytics response now includes an empirical 90% error band
   when at least 14 finite weekday leave-one-out errors exist. The band uses a

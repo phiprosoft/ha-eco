@@ -378,10 +378,11 @@ async def ws_analytics(
         connection.send_error(msg["id"], "energy_interface", str(err))
         return
     areas: list[dict[str, Any]] = figures["areas"]
-    statistics: dict[str, list[str]] = next(
-        (area["statistics"] for area in areas if area["id"] == msg["area"]),
-        {},
-    )
+    statistics: dict[str, list[str]] = {}
+    for area in areas:
+        if area["id"] == msg["area"]:
+            statistics = area["statistics"]
+            break
     if msg["area"] == "battery" and coordinator.setup is not None:
         statistics = {
             "charge": [battery.charge_stat for battery in coordinator.setup.batteries],

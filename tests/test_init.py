@@ -756,7 +756,10 @@ async def test_heat_measured_after_estimate(
     assert heat_pump.attributes["heat_estimated"] is True
 
 
-def test_value_with_entity_uses_sensor_and_falls_back_to_manual() -> None:
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), float("-inf")])
+def test_value_with_entity_uses_sensor_and_falls_back_to_manual(
+    invalid: float,
+) -> None:
     """A numeric entity supplies a current value, with manual fallback."""
     config = CategoryConfig.from_data(
         "wallbox",
@@ -774,6 +777,14 @@ def test_value_with_entity_uses_sensor_and_falls_back_to_manual() -> None:
     ) == pytest.approx(18.5)
     assert value_with_entity(
         config, state, {}, VALUE_EV_CONSUMPTION, 0.0, minimum=0.01
+    ) == pytest.approx(20.0)
+    assert value_with_entity(
+        config,
+        state,
+        {"sensor.ev_consumption": {0.0: invalid}},
+        VALUE_EV_CONSUMPTION,
+        0.0,
+        minimum=0.01,
     ) == pytest.approx(20.0)
 
 
@@ -873,6 +884,17 @@ async def test_fuel_price_sensor_cent_unit_is_converted(hass: HomeAssistant) -> 
     assert entry.runtime_data._fuel_price(
         config, state, {"sensor.fuel_price": {hour: 180.0}}, hour
     ) == pytest.approx(1.8)
+
+    # Invalid values must not replace the last usable price or reach the UI.
+    for invalid in ("nan", "inf", "-inf"):
+        hass.states.async_set(
+            "sensor.fuel_price", invalid, {"unit_of_measurement": "ct/L"}
+        )
+        assert entry.runtime_data._fuel_price(
+            config, state, {"sensor.fuel_price": {hour: float(invalid)}}, hour
+        ) == pytest.approx(1.8)
+        assert state.last_prices["sensor.fuel_price"] == pytest.approx(1.8)
+        assert entry.runtime_data.current_price(config, state) == pytest.approx(1.8)
 
 
 @pytest.mark.usefixtures("energy")

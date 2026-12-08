@@ -58,9 +58,9 @@ separate authorization.
 
 ## Current work
 
-- At head `eb3f781`, draft PR #29 has passed Linux `quality-check`, `hassfest`
-  and HACS on 2026-12-08. The PR remains unmerged. The local Windows pytest
-  gate stops during Home Assistant startup at its Unix-only `fcntl` import.
+- At code head `49b872c`, draft PR #29 passed Linux `quality-check`,
+  `hassfest` and HACS on 2026-12-08. The PR remains unmerged. The local Windows
+  pytest gate stops during Home Assistant startup at its Unix-only `fcntl` import.
   The live HA review confirmed that the installed analytics and planning views
   reconnect and load at the current desktop width. This validates the installed
   build only; the PR branch and phone/tablet widths remain unreviewed.
@@ -136,7 +136,9 @@ separate authorization.
 - Device operating-period analysis now uses the energy dashboard's registered
   power sensor when available. It time-weights the last seven days of W/kW
   samples, censors gaps over 15 minutes, and falls back to the existing hourly
-  analysis for unsupported or overly dense histories. This remains a period
+  analysis for unsupported, invalid or overly dense histories. The recorder
+  query itself is limited to 100,001 states. Its WebSocket fallback and bounded
+  query tests passed in Linux CI at code head `49b872c`. This remains a period
   detector, not verified appliance-cycle detection; field validation and cycle
   classification remain open.
 - Interval planning can use an explicit per-slot device energy profile instead

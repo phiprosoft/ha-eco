@@ -135,6 +135,7 @@ def _change(recent: float | None, previous: float | None) -> float | None:
 
 
 def _summarize(
+    *,
     days: list[float | None],
     valid_hours: int,
     recent: float | None,
@@ -142,7 +143,6 @@ def _summarize(
     predictions: list[float | None],
     total: float | None,
     held_out: list[float | None],
-    *,
     additive: bool,
 ) -> Analytics:
     actual = days[-DAYS_PER_WEEK:]
@@ -204,13 +204,13 @@ def analyze(hours: Sequence[float | None]) -> Analytics:
     days = _daily(clean)
     predictions = _forecast(days)
     return _summarize(
-        days,
-        sum(value is not None for value in clean),
-        _complete_sum(days[-DAYS_PER_WEEK:]),
-        _complete_sum(days[-2 * DAYS_PER_WEEK : -DAYS_PER_WEEK]),
-        predictions,
-        _complete_sum(predictions),
-        _forecast(days[:-DAYS_PER_WEEK]),
+        days=days,
+        valid_hours=sum(value is not None for value in clean),
+        recent=_complete_sum(days[-DAYS_PER_WEEK:]),
+        previous=_complete_sum(days[-2 * DAYS_PER_WEEK : -DAYS_PER_WEEK]),
+        predictions=predictions,
+        total=_complete_sum(predictions),
+        held_out=_forecast(days[:-DAYS_PER_WEEK]),
         additive=True,
     )
 
@@ -236,21 +236,23 @@ def analyze_ratio(
     top_prediction = _forecast(top_days)
     bottom_prediction = _forecast(bottom_days)
     return _summarize(
-        _ratio_series(top_days, bottom_days, scale),
-        sum(value is not None for value in top),
-        _ratio(
+        days=_ratio_series(top_days, bottom_days, scale),
+        valid_hours=sum(value is not None for value in top),
+        recent=_ratio(
             _complete_sum(top_days[-DAYS_PER_WEEK:]),
             _complete_sum(bottom_days[-DAYS_PER_WEEK:]),
             scale,
         ),
-        _ratio(
+        previous=_ratio(
             _complete_sum(top_days[-2 * DAYS_PER_WEEK : -DAYS_PER_WEEK]),
             _complete_sum(bottom_days[-2 * DAYS_PER_WEEK : -DAYS_PER_WEEK]),
             scale,
         ),
-        _ratio_series(top_prediction, bottom_prediction, scale),
-        _ratio(_complete_sum(top_prediction), _complete_sum(bottom_prediction), scale),
-        _ratio_series(
+        predictions=_ratio_series(top_prediction, bottom_prediction, scale),
+        total=_ratio(
+            _complete_sum(top_prediction), _complete_sum(bottom_prediction), scale
+        ),
+        held_out=_ratio_series(
             _forecast(top_days[:-DAYS_PER_WEEK]),
             _forecast(bottom_days[:-DAYS_PER_WEEK]),
             scale,

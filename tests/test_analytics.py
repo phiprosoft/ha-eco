@@ -2,7 +2,11 @@
 
 import pytest
 
-from custom_components.electricity_lens.analytics import analyze, hourly_totals
+from custom_components.electricity_lens.analytics import (
+    analyze,
+    analyze_ratio,
+    hourly_totals,
+)
 
 
 def test_weekly_pattern() -> None:
@@ -58,3 +62,46 @@ def test_hourly_totals() -> None:
 def test_invalid_length() -> None:
     with pytest.raises(ValueError, match="28 complete UTC days"):
         analyze([])
+
+
+def test_forecast_details() -> None:
+    result = analyze([1.0] * 504 + [2.0] * 168)
+    assert result["coverage_percent"] == 100
+    assert result["complete_days"] == 28
+    assert result["daily_history"] == [24] * 21 + [48] * 7
+    assert result["historical_low"] == [24] * 7
+    assert result["historical_high"] == [48] * 7
+    assert result["backtest_predictions"] == [24] * 7
+    assert result["unusual_days"] == list(range(7))
+    assert result["scenario_30_days"] == 900
+    assert result["scenario_365_days"] == 10950
+
+
+def test_ratio_is_weighted_by_energy() -> None:
+    # Each week contains six days at COP 4 and one high-load day at COP 2.
+    numerator = ([4.0] * 144 + [20.0] * 24) * 4
+    denominator = ([1.0] * 144 + [10.0] * 24) * 4
+    result = analyze_ratio(numerator, denominator)
+    assert result["recent_week"] == pytest.approx(44 / 16)
+    assert result["next_week_total"] == pytest.approx(44 / 16)
+    assert result["next_week"] == [4] * 6 + [2]
+    assert result["mae"] == result["rmse"] == 0
+    assert result["scenario_30_days"] is None
+    assert result["scenario_365_days"] is None
+
+
+def test_ratio_missing_and_zero_denominator() -> None:
+    result = analyze_ratio([1.0] * 672, [0.0] * 672)
+    assert result["recent_week"] is None
+    assert result["next_week_total"] is None
+    assert result["coverage_percent"] == 100
+    result = analyze_ratio([1.0] * 672, [None] * 672)
+    assert result["coverage_percent"] == 0
+    assert result["historical_low"] == [None] * 7
+    assert result["unusual_days"] == []
+
+
+def test_scaled_ratio() -> None:
+    result = analyze_ratio([2.0] * 672, [10.0] * 672, scale=100)
+    assert result["recent_week"] == 20
+    assert result["next_week_total"] == 20

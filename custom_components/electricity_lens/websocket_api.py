@@ -8,6 +8,7 @@ Home Assistant already records, such as a device's consumption.
 
 from __future__ import annotations
 
+import math
 from datetime import timedelta
 from typing import Any
 
@@ -16,7 +17,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
-from .analytics import HISTORY_DAYS, analyze, hourly_totals
+from .analytics import HISTORY_DAYS, analyze, analyze_ratio, hourly_totals
 from .calculation import (
     AREA_HOUSEHOLD,
     AREA_OTHER,
@@ -285,11 +286,33 @@ async def async_figures(
     }
 
 
-# Restrict analysis to additive quantities. Ratios and non-additive data
-# require a separate model and must not be summed by this endpoint.
+# Additive quantities are summed; efficiency metrics use ratios of sums.
 _ANALYTICS_FIGURES = frozenset(
-    {"energy", "cost", "heat", "export", "saving", "import_cost", "distance"}
+    {
+        "energy",
+        "cost",
+        "heat",
+        "export",
+        "saving",
+        "import_cost",
+        "distance",
+        "charge",
+        "discharge",
+        "battery_saving",
+    }
 )
+
+# Numerator, denominator, scale. The battery ratio is not round-trip efficiency:
+# energy stored at the beginning and end of the period can differ.
+_ANALYTICS_RATIOS: dict[str, tuple[str, str, float]] = {
+    "cop": ("heat", "energy", 1.0),
+    "cost_per_kwh": ("cost", "energy", 1.0),
+    "heat_price": ("cost", "heat", 1.0),
+    "kwh_per_100km": ("energy", "distance", 100.0),
+    "cost_per_100km": ("cost", "distance", 100.0),
+    "solar_share": ("solar", "energy", 100.0),
+    "battery_throughput_ratio": ("discharge", "charge", 100.0),
+}
 
 
 @websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
@@ -297,6 +320,7 @@ _ANALYTICS_FIGURES = frozenset(
         probatio.Required("type"): f"{DOMAIN}/analytics",
         probatio.Required("area"): str,
         probatio.Required("figure"): str,
+        probatio.Optional("reference"): str,
     }
 )
 @websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
@@ -317,24 +341,54 @@ async def ws_analytics(
         connection.send_error(msg["id"], "energy_interface", str(err))
         return
     areas: list[dict[str, Any]] = figures["areas"]
-    ids: list[str] | None = next(
-        (
-            area["statistics"].get(msg["figure"])
-            for area in areas
-            if area["id"] == msg["area"]
-        ),
-        None,
+    statistics: dict[str, list[str]] = next(
+        (area["statistics"] for area in areas if area["id"] == msg["area"]),
+        {},
     )
-    if msg["figure"] not in _ANALYTICS_FIGURES or not ids:
+    if msg["area"] == "battery" and coordinator.setup is not None:
+        statistics = {
+            "charge": [battery.charge_stat for battery in coordinator.setup.batteries],
+            "discharge": [
+                battery.discharge_stat for battery in coordinator.setup.batteries
+            ],
+        }
+    figure: str = msg["figure"]
+    ratio = _ANALYTICS_RATIOS.get(figure)
+    ids = statistics.get(ratio[0] if ratio else figure, [])
+    denominator_ids = statistics.get(ratio[1], []) if ratio else []
+    if not ids or (
+        not denominator_ids if ratio else figure not in _ANALYTICS_FIGURES
+    ):
         connection.send_error(msg["id"], "unknown_figure", "Unsupported area or figure")
         return
+    reference: float | None = None
+    if "reference" in msg:
+        try:
+            reference = float(msg["reference"])
+        except ValueError:
+            reference = None
+        if reference is None or not math.isfinite(reference):
+            connection.send_error(msg["id"], "invalid_reference", "Expected a number")
+            return
     if figures["calculating"]:
         connection.send_error(msg["id"], "calculating", "Statistics are being computed")
         return
     end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     start = end - timedelta(days=HISTORY_DAYS)
-    rows = await async_hourly_changes(hass, ids, start.timestamp(), end.timestamp())
-    result = analyze(hourly_totals(rows, ids, start.timestamp()))
+    all_ids = list(dict.fromkeys([*ids, *denominator_ids]))
+    rows = await async_hourly_changes(
+        hass, all_ids, start.timestamp(), end.timestamp()
+    )
+    numerator = hourly_totals(rows, ids, start.timestamp())
+    if ratio:
+        result = analyze_ratio(
+            numerator,
+            hourly_totals(rows, denominator_ids, start.timestamp()),
+            scale=ratio[2],
+        )
+    else:
+        result = analyze(numerator)
+    recent = result["recent_week"]
     connection.send_result(
         msg["id"],
         {
@@ -343,7 +397,11 @@ async def ws_analytics(
             "figure": msg["figure"],
             "history_start": start.isoformat(),
             "forecast_start": end.isoformat(),
-            "model": "weekday_mean",
+            "model": "weekday_ratio" if ratio else "weekday_mean",
+            "reference": reference,
+            "reference_difference": recent - reference
+            if recent is not None and reference is not None
+            else None,
             "currency": hass.config.currency,
         },
     )

@@ -300,10 +300,16 @@ async def _analytics(
     hass_ws_client: WebSocketGenerator,
     area: str = "household",
     figure: str = "energy",
+    reference: str | None = None,
 ) -> Any:
     client = await hass_ws_client(hass)
     await client.send_json_auto_id(
-        {"type": "electricity_lens/analytics", "area": area, "figure": figure}
+        {
+            "type": "electricity_lens/analytics",
+            "area": area,
+            "figure": figure,
+            **({"reference": reference} if reference is not None else {}),
+        }
     )
     return await client.receive_json()
 
@@ -334,17 +340,23 @@ async def test_analytics(
         "custom_components.electricity_lens.websocket_api.async_hourly_changes",
         side_effect=hourly,
     ):
-        response = await _analytics(hass, hass_ws_client)
+        response = await _analytics(hass, hass_ws_client, reference="100")
     assert response["success"]
     result = response["result"]
+    assert result["reference"] == 100
+    assert result["reference_difference"] == 68
     assert result["valid_hours"] == 672
     assert result["next_week"] == [24] * 7
     assert result["next_week_total"] == 168
     assert result["mae"] == 0
     assert result["model"] == "weekday_mean"
 
-    response = await _analytics(hass, hass_ws_client, figure="solar_share")
+    response = await _analytics(hass, hass_ws_client, figure="unsupported")
     assert response["error"]["code"] == "unknown_figure"
+    response = await _analytics(hass, hass_ws_client, reference="nan")
+    assert response["error"]["code"] == "invalid_reference"
+    response = await _analytics(hass, hass_ws_client, reference="invalid")
+    assert response["error"]["code"] == "invalid_reference"
 
     with patch(
         "custom_components.electricity_lens.websocket_api.async_figures",
@@ -362,3 +374,66 @@ async def test_analytics(
     ):
         response = await _analytics(hass, hass_ws_client)
     assert response["error"]["code"] == "calculating"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics_ratio(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("heat_pump", HEAT_PUMP_DATA)))
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {
+            stat: {
+                start + hour * 3600: 4.0 if stat.endswith("_heat") else 1.0
+                for hour in range(672)
+            }
+            for stat in ids
+        }
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await _analytics(hass, hass_ws_client, "heat_pump", "cop")
+    assert response["success"]
+    assert response["result"]["model"] == "weekday_ratio"
+    assert response["result"]["next_week_total"] == 4
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics_battery(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    battery = {
+        "type": "battery",
+        "stat_energy_from": "sensor.discharge",
+        "stat_energy_to": "sensor.charge",
+    }
+    await set_energy_prefs(
+        hass, {**PREFS, "energy_sources": [*PREFS["energy_sources"], battery]}
+    )
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {
+            stat: {
+                start + hour * 3600: 0.8 if stat == "sensor.discharge" else 1.0
+                for hour in range(672)
+            }
+            for stat in ids
+        }
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await _analytics(
+            hass, hass_ws_client, "battery", "battery_throughput_ratio"
+        )
+    assert response["success"]
+    assert response["result"]["next_week_total"] == pytest.approx(80)

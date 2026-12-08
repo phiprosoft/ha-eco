@@ -234,10 +234,24 @@ requires all seven daily totals. Sparse statistics may therefore not yield a
 forecast. Energy is in kWh, costs in the configured currency and distance in
 km. UTC day boundaries can differ from local day boundaries.
 
-This is a baseline for additive energy, cost, heat, export, saving, import
-cost and distance figures; it does not yet include weather, future tariff
-prices, uncertainty intervals, manufacturer benchmarks or dashboard cards.
-It never modifies recorded statistics or controls devices.
+The command also supports ratios of sums where the relevant statistics exist:
+`cop`, `cost_per_kwh`, `heat_price`, `kwh_per_100km`,
+`cost_per_100km`, `solar_share` and `battery_throughput_ratio`
+(the last uses area `battery`). Battery discharge divided by charge is a
+throughput ratio, not measured round-trip efficiency; changes in stored
+energy affect it. Estimated car distances are still estimates.
+
+The result includes daily history, observation coverage, the historical
+minimum and maximum for each weekday, and days outside the earlier observed
+range. Those ranges are descriptive, not calibrated confidence intervals.
+For additive figures, 30- and 365-day scenarios hold the weekly forecast rate
+constant; they are not seasonally adjusted annual predictions.
+An optional `reference` numeric string compares the last complete week
+(or weekly ratio) against an independently supplied target in the same unit.
+No external reference values are assumed.
+
+Weather, future tariff prices and manufacturer datasets are not included
+in this baseline. It never modifies recorded statistics or controls devices.
 
 ## The dashboard
 

@@ -93,7 +93,9 @@ def _matched(
     data: Mapping[str, object], first: str, second: str
 ) -> tuple[list[float], list[float]]:
     left = _series(data.get(first), minimum=0)
-    right = _series(data.get(second), minimum=0 if second == "intensity" else -MAX_AMOUNT)
+    right = _series(
+        data.get(second), minimum=0 if second == "intensity" else -MAX_AMOUNT
+    )
     if len(left) != len(right):
         raise InputError("Hourly lists must have equal lengths")
     if any(value is None for value in [*left, *right]):

@@ -18,7 +18,13 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
-from .analytics import HISTORY_DAYS, analyze, analyze_ratio, hourly_totals
+from .analytics import (
+    HISTORY_DAYS,
+    Analytics,
+    analyze,
+    analyze_ratio,
+    hourly_totals,
+)
 from .calculation import (
     AREA_HOUSEHOLD,
     AREA_OTHER,
@@ -41,6 +47,7 @@ from .coordinator import (
 from .planning import InputError, economics, emissions, schedule, tariffs
 from .sources import (
     EnergyInterfaceError,
+    EnergySetup,
     async_get_energy_setup,
     async_hourly_changes,
     category_statistic_id,
@@ -80,7 +87,10 @@ async def ws_figures(
 
 
 async def async_figures(
-    hass: HomeAssistant, coordinator: ElectricityLensCoordinator
+    hass: HomeAssistant,
+    coordinator: ElectricityLensCoordinator,
+    *,
+    setup: EnergySetup | None = None,
 ) -> dict[str, Any]:
     """Return the areas with the statistics of each of their figures.
 
@@ -88,7 +98,7 @@ async def async_figures(
     import meters of several grid connections. Consumers and the sources also
     name the energy dashboard's power sensors, for the power right now.
     """
-    setup = coordinator.setup or await async_get_energy_setup(hass)
+    setup = setup or coordinator.setup or await async_get_energy_setup(hass)
     text = await coordinator.async_texts()
     # The levels the grid price has had: the start of each one's last hour.
     seen = coordinator.household_state.levels
@@ -355,6 +365,54 @@ def _analytics_catalog(
     return result
 
 
+def analytics_selection(
+    coordinator: ElectricityLensCoordinator,
+    figures: dict[str, Any],
+    area_id: str,
+    figure: str,
+) -> tuple[list[str], list[str], float] | None:
+    """Resolve the additive sources or ratio sources of a supported figure."""
+    areas: list[dict[str, Any]] = figures["areas"]
+    statistics: dict[str, list[str]] = {}
+    for area in areas:
+        if area["id"] == area_id:
+            statistics = area["statistics"]
+            break
+    if area_id == "battery" and coordinator.setup is not None:
+        statistics = {
+            "charge": [battery.charge_stat for battery in coordinator.setup.batteries],
+            "discharge": [
+                battery.discharge_stat for battery in coordinator.setup.batteries
+            ],
+        }
+    ratio = _ANALYTICS_RATIOS.get(figure)
+    ids = statistics.get(ratio[0] if ratio else figure, [])
+    denominator_ids = statistics.get(ratio[1], []) if ratio else []
+    if not ids or (not denominator_ids if ratio else figure not in _ANALYTICS_FIGURES):
+        return None
+    return ids, denominator_ids, ratio[2] if ratio else 1.0
+
+
+async def async_read_analytics(
+    hass: HomeAssistant,
+    ids: list[str],
+    denominator_ids: list[str],
+    start: float,
+    end: float,
+    *,
+    scale: float,
+) -> Analytics:
+    """Read each unique statistic once and calculate a read-only forecast."""
+    all_ids = list(dict.fromkeys([*ids, *denominator_ids]))
+    rows = await async_hourly_changes(hass, all_ids, start, end)
+    numerator = hourly_totals(rows, ids, start)
+    if denominator_ids:
+        return analyze_ratio(
+            numerator, hourly_totals(rows, denominator_ids, start), scale=scale
+        )
+    return analyze(numerator)
+
+
 @websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
     {
         probatio.Required("type"): f"{DOMAIN}/analytics",
@@ -382,26 +440,13 @@ async def ws_analytics(
     except EnergyInterfaceError as err:
         connection.send_error(msg["id"], "energy_interface", str(err))
         return
-    areas: list[dict[str, Any]] = figures["areas"]
-    statistics: dict[str, list[str]] = {}
-    for area in areas:
-        if area["id"] == msg["area"]:
-            statistics = area["statistics"]
-            break
-    if msg["area"] == "battery" and coordinator.setup is not None:
-        statistics = {
-            "charge": [battery.charge_stat for battery in coordinator.setup.batteries],
-            "discharge": [
-                battery.discharge_stat for battery in coordinator.setup.batteries
-            ],
-        }
     figure: str = msg["figure"]
-    ratio = _ANALYTICS_RATIOS.get(figure)
-    ids = statistics.get(ratio[0] if ratio else figure, [])
-    denominator_ids = statistics.get(ratio[1], []) if ratio else []
-    if not ids or (not denominator_ids if ratio else figure not in _ANALYTICS_FIGURES):
+    selection = analytics_selection(coordinator, figures, msg["area"], figure)
+    if selection is None:
         connection.send_error(msg["id"], "unknown_figure", "Unsupported area or figure")
         return
+    ids, denominator_ids, scale = selection
+    ratio = bool(denominator_ids)
     reference: float | None = None
     if "reference" in msg:
         try:
@@ -433,17 +478,9 @@ async def ws_analytics(
         return
     end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     start = end - timedelta(days=HISTORY_DAYS)
-    all_ids = list(dict.fromkeys([*ids, *denominator_ids]))
-    rows = await async_hourly_changes(hass, all_ids, start.timestamp(), end.timestamp())
-    numerator = hourly_totals(rows, ids, start.timestamp())
-    if ratio:
-        result = analyze_ratio(
-            numerator,
-            hourly_totals(rows, denominator_ids, start.timestamp()),
-            scale=ratio[2],
-        )
-    else:
-        result = analyze(numerator)
+    result = await async_read_analytics(
+        hass, ids, denominator_ids, start.timestamp(), end.timestamp(), scale=scale
+    )
     recent = result["recent_week"]
     projected = result["scenario_30_days"]
     normalized = recent / quantity if recent is not None and quantity else None

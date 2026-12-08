@@ -1525,6 +1525,69 @@
       "forecast_tomorrow": {
         "name": "Solar tomorrow"
       },
+      "analytics_energy": {
+        "name": "{area}: consumption next 7 days"
+      },
+      "analytics_production": {
+        "name": "{area}: production next 7 days"
+      },
+      "analytics_grid_import": {
+        "name": "{area}: grid import next 7 days"
+      },
+      "analytics_charged_energy": {
+        "name": "{area}: charged energy next 7 days"
+      },
+      "analytics_heating_energy": {
+        "name": "{area}: electricity next 7 days"
+      },
+      "analytics_cost": {
+        "name": "{area}: costs next 7 days"
+      },
+      "analytics_heat": {
+        "name": "{area}: heat next 7 days"
+      },
+      "analytics_export": {
+        "name": "{area}: feed-in next 7 days"
+      },
+      "analytics_saving": {
+        "name": "{area}: saving next 7 days"
+      },
+      "analytics_import_cost": {
+        "name": "{area}: grid costs next 7 days"
+      },
+      "analytics_distance": {
+        "name": "{area}: estimated distance next 7 days"
+      },
+      "analytics_charge": {
+        "name": "Battery charge next 7 days"
+      },
+      "analytics_discharge": {
+        "name": "Battery discharge next 7 days"
+      },
+      "analytics_battery_saving": {
+        "name": "{area}: battery saving next 7 days"
+      },
+      "analytics_cop": {
+        "name": "{area}: COP next 7 days"
+      },
+      "analytics_cost_per_kwh": {
+        "name": "{area}: avg. price next 7 days"
+      },
+      "analytics_heat_price": {
+        "name": "{area}: heat price next 7 days"
+      },
+      "analytics_kwh_per_100km": {
+        "name": "{area}: estimated kWh/100 km next 7 days"
+      },
+      "analytics_cost_per_100km": {
+        "name": "{area}: costs/100 km next 7 days"
+      },
+      "analytics_solar_share": {
+        "name": "{area}: solar share next 7 days"
+      },
+      "analytics_battery_throughput_ratio": {
+        "name": "Battery discharge / charge next 7 days"
+      },
       "payback": {
         "name": "Paid back",
         "state_attributes": {

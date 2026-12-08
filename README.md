@@ -239,6 +239,13 @@ cost scenario to a nonnegative amount. In-card entries are temporary;
 the YAML values persist.
 The analytics dashboard is separate from the existing HA Eco dashboard.
 
+Each available analysis figure also registers an optional seven-day forecast
+sensor. Enable the desired entities on the HA Eco integration page to use
+them in automations. They are disabled by default, poll at most hourly when
+enabled, and expose coverage, backtest errors, recent and prior weekly
+figures, and rate scenarios as attributes. Reload the integration after
+changing the energy dashboard's available devices to refresh the sensor list.
+
 
 The experimental, read-only WebSocket command `electricity_lens/analytics`
 provides a historical comparison and a local seven-day forecast for an area

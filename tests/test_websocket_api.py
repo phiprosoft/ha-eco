@@ -311,9 +311,9 @@ async def _analytics(
 async def test_analytics_not_loaded(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
-    from custom_components.electricity_lens.websocket_api import async_register
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
 
-    async_register(hass)
+    assert await async_setup_component(hass, "electricity_lens", {})
     response = await _analytics(hass, hass_ws_client)
     assert response["error"]["code"] == "not_loaded"
 

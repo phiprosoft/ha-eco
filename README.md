@@ -47,6 +47,7 @@ The original project and the portions derived from it are provided under the MIT
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Setup](#setup)
+- [Historical benchmarks and forecasts](#historical-benchmarks-and-forecasts)
 - [The dashboard](#the-dashboard)
 - [The cards](#the-cards)
 - [How it calculates](#how-it-calculates)

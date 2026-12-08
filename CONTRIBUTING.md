@@ -34,6 +34,22 @@ and regenerates the translations and the card. It also checks that:
 CI runs the same gate, and validates the integration with Home Assistant's
 `hassfest` and the HACS action.
 
+## Analytics performance benchmark
+
+After the development setup, run the dependency-free calculation benchmark
+from the repository root:
+
+```bash
+python -m scripts.benchmark_analytics
+```
+
+It evaluates synthetic 28-day hourly histories for 10, 50, 100 and 250
+devices. The JSON reports median wall-clock time over three repeats, peak
+Python allocations from a separate traced run, and a forecast checksum.
+Compare revisions on the same machine and Python version. This is a
+calculation-only benchmark, not a recorder, network, frontend or whole-system
+measurement. It does not impose hardware-dependent CI timing thresholds.
+
 ## Generated Files
 
 Both are committed, because HACS installs exactly what is published.

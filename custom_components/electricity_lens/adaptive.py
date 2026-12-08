@@ -64,7 +64,9 @@ def adaptive_forecast(days: Sequence[float | None]) -> AdaptiveForecast:
     if len(days) != 4 * WEEK:
         raise ValueError("Expected 28 daily slots")
     validation = days[2 * WEEK : 3 * WEEK]
-    candidates = {model: _predict(days[: 2 * WEEK], model) for model in MODELS}
+    candidates: dict[Model, list[float | None]] = {
+        model: _predict(days[: 2 * WEEK], model) for model in MODELS
+    }
     comparable = [
         index
         for index, observed in enumerate(validation)

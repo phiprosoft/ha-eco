@@ -721,7 +721,11 @@ async def ws_operation(
             power_result = analyze_power_operation(samples, threshold)
         except ValueError:
             power_result = None
-    if power_result is not None and power_start is not None:
+    if (
+        power_result is not None
+        and power_result["valid_hours"] > 0
+        and power_start is not None
+    ):
         result = power_result
         method = "power_sensor"
         history_start = power_start

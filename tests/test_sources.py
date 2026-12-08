@@ -72,7 +72,7 @@ async def test_power_changes_normalize_units_and_invalid_samples(
         patch(
             "custom_components.electricity_lens.sources.state_changes_during_period",
             return_value=states,
-        ),
+        ) as history_query,
     ):
         samples = await async_power_changes(
             hass,
@@ -80,6 +80,8 @@ async def test_power_changes_normalize_units_and_invalid_samples(
             change_time.timestamp(),
             (change_time + timedelta(minutes=2)).timestamp(),
         )
+    history_query.assert_called_once()
+    assert history_query.call_args.kwargs["limit"] == 100_001
     assert samples == [
         (change_time.timestamp(), 500),
         ((change_time + timedelta(minutes=1)).timestamp(), None),

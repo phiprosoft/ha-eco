@@ -781,6 +781,51 @@ async def test_device_operation_uses_power_history_when_available(
 
 
 @pytest.mark.usefixtures("energy")
+async def test_device_operation_falls_back_when_power_history_is_unusable(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    coordinator = hass.config_entries.async_loaded_entries("electricity_lens")[
+        0
+    ].runtime_data
+    setup = coordinator.setup
+    assert setup is not None
+    washer = setup.device("sensor.washer")
+    assert washer is not None
+    coordinator.setup = replace(
+        setup,
+        devices=tuple(
+            replace(device, power="sensor.washer_power")
+            if device.stat == washer.stat
+            else device
+            for device in setup.devices
+        ),
+    )
+    client = await hass_ws_client(hass)
+    with (
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_power_changes",
+            return_value=[(0, None), (1, None)],
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            return_value={},
+        ),
+    ):
+        await client.send_json_auto_id(
+            {
+                "type": "electricity_lens/operation",
+                "area": "device_sensor_washer",
+                "threshold": "100",
+            }
+        )
+        response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["method"] == "hourly_statistics"
+    assert response["result"]["hours"] == 28 * 24
+
+
+@pytest.mark.usefixtures("energy")
 async def test_pv_forecast(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:

@@ -426,6 +426,7 @@ async def async_power_changes(
             dt_util.utc_from_timestamp(end),
             entity_id,
             no_attributes=False,
+            limit=100_001,
         )
     )
     changes = states.get(entity_id, [])

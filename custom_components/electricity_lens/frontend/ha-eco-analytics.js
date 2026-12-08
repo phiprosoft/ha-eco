@@ -231,6 +231,7 @@ function register() {
 
     setConfig(config) {
       this._config = { ...config };
+      this._catalogId = ""; this._catalogCycles = ""; this._catalogComparison = undefined;
       this._area = config.area || "household";
       this._figure = config.figure || "energy";
       this._reference = config.reference == null ? "" : String(config.reference);
@@ -517,6 +518,7 @@ function register() {
       };
       select(t.area, this._areas.map((a) => [a.id, a.id === "battery" ? t.battery : a.name]), this._area, (id) => {
         this._area = id;
+        this._catalogId = ""; this._catalogCycles = ""; this._catalogComparison = undefined;
         this._reference = "";
         this._budget = "";
         this._quantity = "";
@@ -628,7 +630,7 @@ function register() {
             option.value = reference.id; select.append(option);
           }
           select.value = this._catalogId; select.disabled = this._busy;
-          select.addEventListener("change", () => { this._catalogId = select.value; this._catalogComparison = undefined; this._render(); });
+          select.addEventListener("change", () => { this._catalogId = select.value; this._catalogCycles = ""; this._catalogComparison = undefined; this._render(); });
           label.append(select); body.append(label);
           const chosen = this._catalog.find((item) => item.id === this._catalogId);
           if (chosen) {
@@ -653,6 +655,7 @@ function register() {
           body.append(el("p", t.catalogDifference + ": " + format(comparison.difference_kwh, "kWh") + " (" + format(comparison.difference_percent, "%") + ")"));
           const apply = el("button", t.catalogApply); apply.disabled = this._busy;
           apply.addEventListener("click", () => {
+            if (this._catalogComparison !== comparison) { this._render(); return; }
             this._reference = String(comparison.expected_week_kwh);
             this._quantity = ""; this._quantityUnit = "";
             this._profileSource = "EPREL " + comparison.reference.id + " · " + comparison.reference.model + " · " + comparison.reference.source;

@@ -44,6 +44,7 @@ from .coordinator import (
     UNCOMPARED_FIGURES,
     ElectricityLensCoordinator,
 )
+from .operation import analyze_operation
 from .planning import InputError, economics, emissions, schedule, tariffs
 from .profiles import validate_profile
 from .sources import (
@@ -65,6 +66,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_analytics)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_decision)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_profile)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_operation)  # pyright: ignore[reportUnknownMemberType]
 
 
 @websocket_api.websocket_command({probatio.Required("type"): f"{DOMAIN}/figures"})  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
@@ -641,3 +643,54 @@ async def _async_save_profile(
         connection.send_error(msg["id"], "invalid_input", str(err))
         return
     connection.send_result(msg["id"], profile)
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/operation",
+        probatio.Required("area"): str,
+        probatio.Required("threshold"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_operation(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Analyze the hourly operating periods of a configured individual device."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
+        return
+    coordinator: ElectricityLensCoordinator = entries[0].runtime_data
+    try:
+        threshold = float(msg["threshold"])
+        if not math.isfinite(threshold) or not 0 < threshold <= 1e6:
+            raise ValueError("Invalid operating threshold")
+        setup = coordinator.setup or await async_get_energy_setup(hass)
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_input", str(err))
+        return
+    except EnergyInterfaceError as err:
+        connection.send_error(msg["id"], "energy_interface", str(err))
+        return
+    device = next(
+        (device for device in setup.devices if device_area(device.stat) == msg["area"]),
+        None,
+    )
+    if device is None:
+        connection.send_error(msg["id"], "unknown_device", "Unknown individual device")
+        return
+    end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    start = end - timedelta(days=HISTORY_DAYS)
+    rows = await async_hourly_changes(
+        hass, [device.stat], start.timestamp(), end.timestamp()
+    )
+    result = analyze_operation(
+        hourly_totals(rows, [device.stat], start.timestamp()), threshold
+    )
+    connection.send_result(
+        msg["id"],
+        {**result, "history_start": start.isoformat(), "threshold_watts": threshold},
+    )

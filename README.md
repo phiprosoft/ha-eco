@@ -297,6 +297,18 @@ not constitute calibrated uncertainty intervals.
 Weather, future tariff prices and manufacturer datasets are not included
 in this baseline. It never modifies recorded statistics or controls devices.
 
+### Device operating periods
+
+For individual energy-dashboard devices, the analytics card can analyze the
+last 28 complete UTC days using an adjustable average-power threshold (W).
+The read-only `electricity_lens/operation` command takes `area` and a numeric
+string `threshold`. It detects consecutive above-threshold hourly energy
+slots bounded by observed idle slots, reports average energy and duration,
+idle-hour average power and excluded periods. Missing, negative and invalid
+slots censor a run. This is hourly operating-period analysis, not exact
+appliance-cycle recognition; short cycles and recorder gaps cannot be
+resolved. No device controls are invoked.
+
 ### Explicit decision scenarios
 
 The analytics dashboard's **Energy planning** view includes interactive forms

@@ -563,3 +563,40 @@ async def test_profile_not_loaded(
         }
     )
     assert (await client.receive_json())["error"]["code"] == "not_loaded"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_device_operation(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    client = await hass_ws_client(hass)
+
+    async def command(area: str, threshold: str) -> Any:
+        await client.send_json_auto_id(
+            {
+                "type": "electricity_lens/operation",
+                "area": area,
+                "threshold": threshold,
+            }
+        )
+        return await client.receive_json()
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        assert ids == ["sensor.washer"]
+        return {ids[0]: {start: 0, start + 3600: 0.4, start + 7200: 0}}
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await command("device_sensor_washer", "100")
+    assert response["success"]
+    assert response["result"]["average_energy_kwh"] == 0.4
+    assert response["result"]["valid_hours"] == 3
+    assert (await command("household", "100"))["error"]["code"] == "unknown_device"
+    assert (await command("device_sensor_washer", "nan"))["error"]["code"] == (
+        "invalid_input"
+    )

@@ -13,6 +13,10 @@ const EN = {
   complete: "Complete days", accuracy: "Backtest days", mae: "MAE per day",
   rmse: "RMSE per day", bias: "Bias per day", unusual: "Days outside earlier range",
   scenario30: "30-day rate scenario", scenario365: "365-day rate scenario",
+  operationTitle: "Operating periods", operationThreshold: "Active threshold (W)", operationRun: "Analyze operation",
+  operationCount: "Complete periods", operationExcluded: "Incomplete periods", operationEnergy: "Average energy per period",
+  operationDuration: "Average duration", operationIdle: "Average idle-hour power", operationActive: "Active hours",
+  operationNote: "Hourly estimates only: periods must be surrounded by measured idle hours. Gaps and boundary runs are excluded. Multiple short cycles within an hour cannot be resolved.",
   profileLoad: "Load profile", profileSave: "Save profile", profileDelete: "Delete profile",
   profileSource: "Reference source (user supplied)", profileUnit: "Reference unit", profileMissing: "No saved profile",
   profileSaved: "Profile saved", profileDeleted: "Profile deleted", profileError: "Profile operation failed",
@@ -60,6 +64,10 @@ const DE = {
   complete: "Vollständige Tage", accuracy: "Testtage", mae: "MAE pro Tag",
   rmse: "RMSE pro Tag", bias: "Bias pro Tag", unusual: "Tage außerhalb der bisherigen Spanne",
   scenario30: "30-Tage-Szenario", scenario365: "365-Tage-Szenario",
+  operationTitle: "Betriebsphasen", operationThreshold: "Aktiv-Schwelle (W)", operationRun: "Betrieb analysieren",
+  operationCount: "Vollständige Phasen", operationExcluded: "Unvollständige Phasen", operationEnergy: "Mittlere Energie je Phase",
+  operationDuration: "Mittlere Dauer", operationIdle: "Mittlere Leistung in Ruhe-Stunden", operationActive: "Aktive Stunden",
+  operationNote: "Stündliche Schätzung: Phasen müssen von gemessenen Ruhe-Stunden begrenzt sein. Lücken und Randphasen werden ausgeschlossen. Mehrere kurze Zyklen in einer Stunde sind nicht unterscheidbar.",
   profileLoad: "Profil laden", profileSave: "Profil speichern", profileDelete: "Profil löschen",
   profileSource: "Referenzquelle (eigene Angabe)", profileUnit: "Bezugseinheit", profileMissing: "Kein gespeichertes Profil",
   profileSaved: "Profil gespeichert", profileDeleted: "Profil gelöscht", profileError: "Profilaktion fehlgeschlagen",
@@ -178,6 +186,7 @@ function register() {
       this._quantityUnit = "";
       this._profileSource = "";
       this._profileMessage = "";
+      this._operationThreshold = "100";
       this._generation = 0;
       this._status = "loading";
     }
@@ -195,6 +204,7 @@ function register() {
       this._profileSource = config.reference_source || "";
       this._profileMessage = "";
       this._result = undefined;
+      this._operation = undefined;
       this._areas = [];
       this._generation++;
       this._lastDay = undefined;
@@ -227,6 +237,7 @@ function register() {
       this._busy = true;
       this._status = "loading";
       this._result = undefined;
+      this._operation = undefined;
       this._lastDay = new Date().toISOString().slice(0, 10);
       this._render();
       try {
@@ -254,6 +265,25 @@ function register() {
           this._busy = false;
           this._render();
         }
+      }
+    }
+
+    async _analyzeOperation() {
+      if (!this._hass || this._busy) return;
+      const generation = ++this._generation;
+      this._busy = true;
+      this._operation = undefined;
+      this._operationError = false;
+      this._render();
+      try {
+        const result = await this._hass.callWS({
+          type: DOMAIN + "/operation", area: this._area, threshold: this._operationThreshold,
+        });
+        if (generation === this._generation) this._operation = result;
+      } catch {
+        if (generation === this._generation) this._operationError = true;
+      } finally {
+        if (generation === this._generation) { this._busy = false; this._render(); }
       }
     }
 
@@ -398,12 +428,19 @@ function register() {
       };
       textInput(t.profileSource, this._profileSource, 500, (v) => { this._profileSource = v; });
       textInput(t.profileUnit, this._quantityUnit, 40, (v) => { this._quantityUnit = v; });
+      if (area?.kind === "device") numeric(t.operationThreshold, this._operationThreshold, (v) => { this._operationThreshold = v; });
       body.append(controls);
       const actions = el("div", undefined, "actions");
       const refresh = el("button", t.refresh);
       refresh.disabled = this._busy;
       refresh.addEventListener("click", () => void this._load(true));
       actions.append(refresh);
+      if (area?.kind === "device") {
+        const operation = el("button", t.operationRun);
+        operation.disabled = this._busy;
+        operation.addEventListener("click", () => void this._analyzeOperation());
+        actions.append(operation);
+      }
       if (area) {
         const profileButton = (key, action) => {
           const button = el("button", t[key]); button.disabled = this._busy;
@@ -428,6 +465,26 @@ function register() {
         const status = el("div", t[this._status] || t.error, "status");
         status.setAttribute("role", "status");
         body.append(status);
+      }
+      if (area?.kind === "device" && this._operationError) body.append(el("p", t.error));
+      if (area?.kind === "device" && this._operation) {
+        const operation = this._operation;
+        body.append(el("h3", t.operationTitle));
+        const stats = el("div", undefined, "stats");
+        for (const [label, value, unit] of [
+          [t.operationCount, operation.periods.length, ""],
+          [t.operationExcluded, operation.excluded_periods, ""],
+          [t.operationEnergy, operation.average_energy_kwh, "kWh"],
+          [t.operationDuration, operation.average_duration_hours, "h"],
+          [t.operationIdle, operation.idle_average_watts, "W"],
+          [t.operationActive, operation.active_hours, "h"],
+          [t.coverage, operation.valid_hours / operation.hours * 100, "%"],
+        ]) {
+          const item = el("div", undefined, "stat");
+          item.append(el("span", label), el("strong", format(value, unit)));
+          stats.append(item);
+        }
+        body.append(stats, el("p", t.operationNote));
       }
       const result = this._result;
       if (result) {

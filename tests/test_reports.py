@@ -447,6 +447,22 @@ def test_daily_anomalies_use_same_weekday_median_and_mad() -> None:
     assert low["anomalies"][0]["direction"] == "decrease"
 
 
+def test_daily_anomalies_roll_forward_within_report() -> None:
+    start = datetime.fromisoformat("2026-01-05").date()
+    days: list[DailyReport] = [
+        {
+            "date": (start + timedelta(weeks=week)).isoformat(),
+            "value": 20.0 if week == 8 else 10.0,
+            "complete": True,
+        }
+        for week in range(10)
+    ]
+    result = compare_daily_anomalies([], list(reversed(days)))
+    assert result["compared_days"] == 4
+    assert result["anomaly_dates"] == [days[8]["date"]]
+    assert result["anomalies"][0]["baseline_days"] == 8
+
+
 def test_daily_anomalies_handle_zero_mad_and_insufficient_history() -> None:
     target_date = datetime.fromisoformat("2026-03-02").date()
     stable_history: list[DailyReport] = [

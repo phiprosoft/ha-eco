@@ -249,7 +249,9 @@ def compare_daily_anomalies(
     smaller differences are treated as measurement precision noise. Incomplete
     days and days with too few comparable observations are unavailable.
     """
-    history_by_date = {day["date"]: day for day in history}
+    # Current-period observations can serve as history for later days, but
+    # date-based lookups below never include the day being evaluated or future days.
+    history_by_date = {day["date"]: day for day in [*history, *current]}
     compared_days = 0
     anomalies: list[DailyAnomaly] = []
     for day in current:

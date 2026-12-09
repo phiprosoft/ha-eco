@@ -299,7 +299,9 @@ optional 30-day cost scenario exceeds budget, or on any alert. An unavailable
 budget, comparison, or anomaly history does not trigger an alert. Daily
 anomalies compare each complete report day with up to eight
 earlier occurrences of the same weekday. At least six complete reference days
-are required. The detector uses the median and median absolute deviation (MAD),
+are required. Earlier complete days within the report also enter the rolling
+reference for later days; future days never enter that reference. The detector
+uses the median and median absolute deviation (MAD),
 with a modified z-score threshold of 3.5. When MAD is zero, a difference above
 1% marks an unusual value to avoid division by zero. The response includes the
 method, thresholds, comparison count, anomalous dates, baseline values and

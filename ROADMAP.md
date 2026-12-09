@@ -88,8 +88,8 @@ separate authorization.
   At the start boundary, a prior sample is now excluded if its actual age up to
   the next reading exceeds 15 minutes. A recorder regression covers a reading
   14 minutes before the boundary followed by one two minutes after it. Local
-  Ruff and Pyright pass; the Linux integration gate and real-sensor validation
-  remain pending.
+  At `93aabe9`, the Linux quality gate, HACS and hassfest pass. Real-sensor
+  validation remains pending.
 
 - **Report anomaly history (2026-12-09):** the report action already included
   current-period days in its anomaly history, so long reports could use earlier
@@ -103,8 +103,9 @@ separate authorization.
   model and constant-demand baseline now expose MAE, RMSE and signed bias on
   the same complete independent holdout days. Selection still uses MAE and
   requires at least five complete days. The analytics card displays all six
-  metrics; regressions cover exact and losing forecasts. CI and HA installation
-  validation are pending.
+  metrics; regressions cover exact and losing forecasts and missing paired days.
+  The Linux quality gate, HACS and hassfest pass at `93aabe9`; validation in HA
+  remains pending.
 
 - **Negative dynamic prices (in progress, 2026-12-09):** price levels used a
   positive-only multiplicative threshold, so a seven-day median below zero

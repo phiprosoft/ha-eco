@@ -114,6 +114,24 @@ def test_weather_model_needs_five_complete_holdout_days() -> None:
     assert result["total"] is None
 
 
+def test_weather_errors_use_same_complete_days_and_signed_residuals() -> None:
+    data = _data()
+    demand = list(data["demand"])  # type: ignore[arg-type]
+    demand[-7:] = [55, 42, None, 31, 25, 20, 7]
+    data["demand"] = demand
+    result = weather_estimate(data)
+    # Training mean is 32; omit the missing third holdout day for both models.
+    weather_errors = [-5, 2, 1, 1, 0, 7]
+    baseline_errors = [-23, -10, 1, 7, 12, 25]
+    assert result["test_days"] == 6
+    for prefix, errors in (("test", weather_errors), ("baseline", baseline_errors)):
+        assert result[f"{prefix}_mae"] == pytest.approx(sum(map(abs, errors)) / 6)
+        assert result[f"{prefix}_rmse"] == pytest.approx(
+            (sum(error**2 for error in errors) / 6) ** 0.5
+        )
+        assert result[f"{prefix}_bias"] == pytest.approx(sum(errors) / 6)
+
+
 def test_insufficient_or_unrelated_training() -> None:
     for past, demand in (
         ([None] * 672, [1] * 28),

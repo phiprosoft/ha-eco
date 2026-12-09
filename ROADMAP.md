@@ -391,7 +391,11 @@ separate authorization.
   on 2026-12-09: Bosch KGN27NBEAG (255 L, 229 kWh/year, E), Samsung
   BRB80F30BES0 (298 L, 229, E), RB34C602EWW (344 L, 254, E), RB38C636DB1
   (386 L, 211, D) and RF24BB620EB1 (674 L, 338, E). Annual totals and volumes
-  are label values, not household measurements.
+  are label values, not household measurements. Regression tests assert all
+  five registrations, values, classes and source-document identities. At code
+  head `09e4f44`, both GitHub workflows pass: 391 Python tests at 99% integration
+  coverage and 81 frontend tests; Ruff, formatting, Pyright, generated-file
+  checks, HACS and hassfest also pass.
   Broader device coverage and ongoing catalogue maintenance remain open.
 - The `match_reference` decision mode returns a candidate only for a unique
   complete manufacturer/model match; model punctuation and suffixes remain

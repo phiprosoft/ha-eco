@@ -275,10 +275,14 @@ def compare_daily_anomalies(
         if len(baseline) < minimum_baseline_days:
             continue
 
-        compared_days += 1
         baseline_median = median(baseline)
+        if not math.isfinite(baseline_median):
+            continue
         baseline_mad = median(abs(sample - baseline_median) for sample in baseline)
         difference = value - baseline_median
+        if not math.isfinite(baseline_mad) or not math.isfinite(difference):
+            continue
+        compared_days += 1
         if baseline_mad == 0:
             unusual = not math.isclose(
                 value, baseline_median, rel_tol=0.01, abs_tol=1e-9

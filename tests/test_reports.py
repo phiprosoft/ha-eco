@@ -463,6 +463,24 @@ def test_daily_anomalies_roll_forward_within_report() -> None:
     assert result["anomalies"][0]["baseline_days"] == 8
 
 
+def test_daily_anomalies_skip_unrepresentable_baseline() -> None:
+    target = datetime.fromisoformat("2026-03-02").date()
+    history: list[DailyReport] = [
+        {
+            "date": (target - timedelta(weeks=week)).isoformat(),
+            "value": 1e308,
+            "complete": True,
+        }
+        for week in range(1, 9)
+    ]
+    result = compare_daily_anomalies(
+        history, [{"date": target.isoformat(), "value": 1.0, "complete": True}]
+    )
+    assert result["available"] is False
+    assert result["compared_days"] == 0
+    assert result["anomalies"] == []
+
+
 def test_daily_anomalies_handle_zero_mad_and_insufficient_history() -> None:
     target_date = datetime.fromisoformat("2026-03-02").date()
     stable_history: list[DailyReport] = [

@@ -123,13 +123,16 @@ separate authorization.
   Ratio forecasts reproduce the production method by forecasting numerator and
   denominator separately. German and English diagnostics explain that the
   sequential windows are short evidence, not independent long-term validation.
-  Local card tests (80), Ruff, Pyright and arithmetic smoke checks pass; the
-  full HA suite is not runnable on this Windows host because its pytest plugin
-  imports `fcntl`. Linux CI is pending for this change.
+-  At `7aab00d`, Linux CI passes 378 Python tests with 99% overall integration
+  coverage and `analytics.py` at 100%; the 80 card tests, Ruff, Pyright and
+  generated-file checks pass. GitHub `Validate` also passes `hassfest` and
+  HACS. The complete HA suite is not runnable on this Windows host because its
+  pytest plugin imports `fcntl`.
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `1c97f8b`, which passed GitHub `Validate` and
+  unmerged at `7aab00d`, which passed GitHub `Validate` and
   `CI/CD Pipeline`. The Linux quality gate reports 377 Python tests, 99% total
-  integration coverage, 100% in `reports.py`, 98% in `services.py`, 80 card
+  integration coverage, 100% in `reports.py` and `analytics.py`, 98% in
+  `services.py`, 80 card
   tests, Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.
   The local Windows checks cover the isolated modules and card suite, since
   Home Assistant's pytest plugin cannot initialize there because it imports

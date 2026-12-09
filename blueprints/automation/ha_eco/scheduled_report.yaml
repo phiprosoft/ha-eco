@@ -1,0 +1,79 @@
+blueprint:
+  name: HA Eco scheduled report / geplanter Bericht
+  description: >-
+    Run a completed local day, week, month or year report on its matching
+    schedule. Configure optional notification actions, or leave them empty.
+    Erstellt einen Tages-, Wochen-, Monats- oder Jahresbericht im passenden
+    Rhythmus. Benachrichtigungsaktionen sind optional.
+  domain: automation
+  source_url: https://github.com/phiprosoft/ha-eco/blob/main/blueprints/automation/ha_eco/scheduled_report.yaml
+  homeassistant:
+    min_version: 2026.10.0
+  input:
+    period:
+      name: Report period / Berichtszeitraum
+      description: Choose the cadence / Rhythmus auswählen.
+      default: day
+      selector:
+        select:
+          options:
+            - label: Daily / Täglich
+              value: day
+            - label: Weekly / Wöchentlich
+              value: week
+            - label: Monthly / Monatlich
+              value: month
+            - label: Yearly / Jährlich
+              value: year
+    at:
+      name: Run at / Ausführen um
+      description: Local Home Assistant time / Lokale Home-Assistant-Zeit.
+      default: "08:00:00"
+      selector:
+        time:
+    area:
+      name: Area ID / Bereichs-ID
+      description: See the areas in electricity_lens/figures.
+      selector:
+        text:
+    figure:
+      name: Figure / Kennzahl
+      description: See the figures listed for the chosen area.
+      selector:
+        text:
+    notification_actions:
+      name: Notification actions / Benachrichtigungsaktionen
+      description: >-
+        Optional. The report is available as `ha_eco_report` in action
+        templates. Leave empty to only create the report response.
+        Optional. Der Bericht steht in Aktionen als `ha_eco_report` bereit.
+        Leer lassen, um nur die Berichtsdaten abzurufen.
+      default: []
+      selector:
+        action:
+
+variables:
+  report_period: !input period
+
+triggers:
+  - trigger: time
+    at: !input at
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ report_period == 'day'
+         or (report_period == 'week' and now().isoweekday() == 1)
+         or (report_period == 'month' and now().day == 1)
+         or (report_period == 'year' and now().month == 1 and now().day == 1) }}
+
+actions:
+  - action: electricity_lens.report
+    data:
+      area: !input area
+      figure: !input figure
+      period: !input period
+    response_variable: ha_eco_report
+  - sequence: !input notification_actions
+
+mode: single

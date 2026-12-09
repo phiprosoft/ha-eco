@@ -1,11 +1,18 @@
 """Tests for local report periods and missing-data handling."""
 
 from datetime import datetime
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from homeassistant.components.blueprint.models import (  # pyright: ignore[reportPrivateImportUsage]
+    Blueprint,
+    BlueprintInputs,
+)
+from homeassistant.components.blueprint.schemas import BLUEPRINT_SCHEMA
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
+from homeassistant.util.yaml import load_yaml_dict
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.electricity_lens import services as service_module
@@ -17,6 +24,43 @@ from custom_components.electricity_lens.reports import (
 )
 
 from .conftest import setup_entry
+
+
+def test_scheduled_report_blueprint_validates_and_substitutes_inputs() -> None:
+    blueprint_path = (
+        Path(__file__).parents[1]
+        / "blueprints"
+        / "automation"
+        / "ha_eco"
+        / "scheduled_report.yaml"
+    )
+    blueprint = Blueprint(
+        load_yaml_dict(blueprint_path),
+        path=str(blueprint_path),
+        expected_domain="automation",
+        schema=BLUEPRINT_SCHEMA,
+    )
+    assert blueprint.validate() is None
+    inputs = BlueprintInputs(
+        blueprint,
+        {
+            "use_blueprint": {
+                "input": {
+                    "period": "week",
+                    "at": "08:00:00",
+                    "area": "household",
+                    "figure": "cost",
+                    "notification_actions": [],
+                }
+            }
+        },
+    )
+    inputs.validate()
+    automation = inputs.async_substitute()
+    assert automation["actions"][0]["action"] == "electricity_lens.report"
+    assert automation["actions"][0]["data"]["period"] == "week"
+    assert automation["actions"][0]["response_variable"] == "ha_eco_report"
+    assert automation["actions"][1]["sequence"] == []
 
 
 def test_month_report_windows_use_complete_local_calendar_months() -> None:

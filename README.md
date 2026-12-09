@@ -285,7 +285,14 @@ total is `null` if any required hourly statistics are missing. For `cost` and
 30-day budget scaled by the number of calendar days in the report period and a
 `budget_exceeded` flag. The flag is unknown if the budget or complete cost total
 is unavailable. HA Eco does not schedule reports or send notifications:
-configure the schedule and notification service in your automation.
+configure the schedule and notification service in your automation. The
+[scheduled report blueprint](blueprints/automation/ha_eco/scheduled_report.yaml)
+creates that automation: import it from Home Assistant's **Settings ›
+Automations & scenes › Blueprints**, then choose the report period, local run
+time, area, figure and optional notification actions. It checks daily at the
+chosen time and runs only at the cadence you selected. In notification action
+templates, use `ha_eco_report.current`, `ha_eco_report.previous`,
+`ha_eco_report.budget_exceeded` and `ha_eco_report.report_id`.
 
 
 The experimental, read-only WebSocket command `electricity_lens/analytics`

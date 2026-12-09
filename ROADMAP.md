@@ -73,7 +73,9 @@ separate authorization.
   week, month and year periods with prior-period comparison, daily coverage,
   missing-data handling and a deduplication ID. Documentation and English /
   German service labels are present. The action returns JSON data and CSV text;
-  it does not schedule itself. Linux CI currently passes 366 Python tests at
+  a bilingual Home Assistant blueprint schedules it once per selected cadence
+  and lets users configure their own notification actions. Linux CI currently
+  passes 367 Python tests at
   99% total integration coverage; both report modules have 100% line coverage.
   `hassfest` and HACS also pass. Live HA verification is still needed; v0.38
   remains unfinished and no install package is ready.

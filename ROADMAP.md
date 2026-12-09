@@ -74,8 +74,10 @@ separate authorization.
   missing-data handling and a deduplication ID. Documentation and English /
   German service labels are present. This is a report-data endpoint, not an
   automatic scheduler, anomaly detector, configurable alert system or CSV
-  exporter. Linux integration tests and live HA verification are still needed;
-  v0.38 remains unfinished and no install package is ready.
+  exporter. Linux CI now passes 364 Python tests at 99% total integration
+  coverage; both new report modules have 100% line coverage. `hassfest` and
+  HACS also pass. Live HA verification is still needed; v0.38 remains
+  unfinished and no install package is ready.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
   unmerged at `eedc29b`. GitHub Actions `Validate` and `CI/CD Pipeline` both

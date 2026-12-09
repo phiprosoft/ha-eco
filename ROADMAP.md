@@ -420,3 +420,13 @@ separate authorization.
   TypeScript, Ruff, Pyright, generated-file checks, HACS and hassfest also pass.
   Live HA and screen-reader review remain pending because the installed
   instance still runs v0.37.1.
+- **Scheduled forecast-budget alert (in progress, 2026-12-09):** connect an
+  enabled HA Eco cost forecast sensor to the bilingual scheduled-report
+  blueprint. The new alert compares the sensor's existing 30-day rate scenario
+  with its saved budget; it is explicitly documented as a simple unchanged-rate
+  projection, not a calibrated forecast. An optional dedicated `input_text`
+  helper sends once on the first scheduled run above budget and rearms when the
+  sensor returns within budget. Notification templates expose the projected
+  amount, budget and status. Blueprint regression coverage now exercises
+  exceeded, within-budget, unavailable and deduplication states. Live HA
+  blueprint validation and field calibration remain open.

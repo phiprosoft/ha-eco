@@ -29,9 +29,7 @@ from custom_components.electricity_lens.reports import (
 from .conftest import setup_entry
 
 
-async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
-    hass,
-) -> None:
+def _scheduled_report_blueprint() -> Blueprint:
     blueprint_path = (
         Path(__file__).parents[1]
         / "blueprints"
@@ -39,12 +37,18 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
         / "ha_eco"
         / "scheduled_report.yaml"
     )
-    blueprint = Blueprint(
+    return Blueprint(
         load_yaml_dict(blueprint_path),
         path=str(blueprint_path),
         expected_domain="automation",
         schema=BLUEPRINT_SCHEMA,
     )
+
+
+async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
+    hass,
+) -> None:
+    blueprint = _scheduled_report_blueprint()
     assert blueprint.validate() is None
     inputs = BlueprintInputs(
         blueprint,
@@ -64,6 +68,8 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
                     "notification_mode": "increase",
                     "increase_threshold_percent": 25,
                     "notification_dedupe_entity": "input_text.last_report",
+                    "forecast_cost_sensor": "sensor.cost_forecast",
+                    "forecast_dedupe_entity": "input_text.last_forecast_alert",
                 }
             }
         },
@@ -76,12 +82,23 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
     assert automation["variables"]["report_notification_mode"] == "increase"
     assert automation["variables"]["report_change_threshold"] == 25
     assert automation["variables"]["report_dedupe_entity"] == "input_text.last_report"
-    notify_choice = automation["actions"][1]["choose"][0]
+    assert automation["variables"]["report_forecast_sensor"] == "sensor.cost_forecast"
     assert (
-        notify_choice["sequence"][0]["sequence"][0]["action"]
+        automation["variables"]["report_forecast_dedupe_entity"]
+        == "input_text.last_forecast_alert"
+    )
+    notify_choice = next(
+        action["choose"][0] for action in automation["actions"] if "choose" in action
+    )
+    assert (
+        notify_choice["sequence"][1]["sequence"][0]["action"]
         == "persistent_notification.create"
     )
-    assert notify_choice["sequence"][1]["then"][0]["action"] == "input_text.set_value"
+    assert any(
+        item.get("then", [{}])[0].get("action") == "input_text.set_value"
+        for item in notify_choice["sequence"]
+        if "if" in item
+    )
     condition = Template(notify_choice["conditions"][0]["value_template"], hass)
     report = {"budget_exceeded": None, "change_percent": 30}
     assert (
@@ -248,6 +265,102 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
         )
         is True
     )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "report_notification_mode": "forecast_budget",
+                "forecast_should_notify": True,
+                "ha_eco_report": {"budget_exceeded": None, "change_percent": None},
+            }
+        )
+        is True
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "report_notification_mode": "forecast_budget",
+                "forecast_should_notify": False,
+                "ha_eco_report": {"budget_exceeded": None, "change_percent": None},
+            }
+        )
+        is False
+    )
+
+
+async def test_scheduled_report_forecast_budget_alert_is_unknown_safe_and_rearms(
+    hass,
+) -> None:
+    inputs = BlueprintInputs(
+        _scheduled_report_blueprint(),
+        {
+            "use_blueprint": {
+                "input": {
+                    "period": "day",
+                    "at": "08:00:00",
+                    "area": "household",
+                    "figure": "cost",
+                    "notification_actions": [
+                        {"action": "persistent_notification.create"}
+                    ],
+                    "notification_mode": "forecast_budget",
+                    "forecast_cost_sensor": "sensor.cost_forecast",
+                    "forecast_dedupe_entity": "input_text.last_forecast_alert",
+                }
+            }
+        },
+    )
+    inputs.validate()
+    automation = inputs.async_substitute()
+    notify_variables = next(
+        action["variables"] for action in automation["actions"] if "variables" in action
+    )
+    forecast_condition = Template(notify_variables["forecast_should_notify"], hass)
+    reset_condition = Template(
+        automation["actions"][1]["if"][0]["value_template"], hass
+    )
+    context = {
+        **automation["variables"],
+        "report_notification_mode": "forecast_budget",
+    }
+
+    hass.states.async_set(
+        "sensor.cost_forecast",
+        "350",
+        {"scenario_30_days": 350, "budget": 300, "budget_exceeded": True},
+    )
+    assert forecast_condition.async_render(context) is True
+    projection = Template(
+        notify_variables["ha_eco_forecast_budget"]["projected_30_day"], hass
+    )
+    limit = Template(notify_variables["ha_eco_forecast_budget"]["budget_30_day"], hass)
+    assert projection.async_render(context, parse_result=True) == 350
+    assert limit.async_render(context, parse_result=True) == 300
+
+    hass.states.async_set("input_text.last_forecast_alert", "exceeded")
+    assert forecast_condition.async_render(context) is False
+    hass.states.async_set(
+        "sensor.cost_forecast",
+        "290",
+        {"scenario_30_days": 290, "budget": 300, "budget_exceeded": False},
+    )
+    assert forecast_condition.async_render(context) is False
+    assert reset_condition.async_render(context) is True
+
+    hass.states.async_set("input_text.last_forecast_alert", "clear")
+    hass.states.async_set(
+        "sensor.cost_forecast",
+        "350",
+        {"scenario_30_days": 350, "budget": 300, "budget_exceeded": True},
+    )
+    assert forecast_condition.async_render(context) is True
+    hass.states.async_set(
+        "sensor.cost_forecast",
+        "unavailable",
+        {"scenario_30_days": 350, "budget": 300, "budget_exceeded": True},
+    )
+    assert forecast_condition.async_render(context) is False
 
 
 def test_month_report_windows_use_complete_local_calendar_months() -> None:

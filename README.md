@@ -294,9 +294,10 @@ Automations & scenes › Blueprints**, then choose the report period, local run
 time, area, figure and optional notification actions. The notification mode can
 run those actions for every report, only on a budget exceedance, only when the
 change from the previous period reaches a chosen percentage in the increase or
-decrease direction, only for statistically unusual daily values, or on any
-alert. An unavailable budget, comparison, or anomaly history does not trigger
-an alert. Daily anomalies compare each complete report day with up to eight
+decrease direction, only for statistically unusual daily values, only when an
+optional 30-day cost scenario exceeds budget, or on any alert. An unavailable
+budget, comparison, or anomaly history does not trigger an alert. Daily
+anomalies compare each complete report day with up to eight
 earlier occurrences of the same weekday. At least six complete reference days
 are required. The detector uses the median and median absolute deviation (MAD),
 with a modified z-score threshold of 3.5. When MAD is zero, a difference above
@@ -314,6 +315,18 @@ To suppress repeated notifications for the same scheduled report, create a
 dedicated `input_text` helper for that automation and select it in the
 blueprint. It stores the most recently notified report ID. Leave the selector
 empty to allow every matching scheduled run.
+
+For a forecast-based budget warning, enable the optional `cost` or
+`import_cost` analytics sensor for the area and select it as the blueprint's
+forecast sensor. The `forecast_budget` mode compares its 30-day rate scenario
+(`scenario_30_days`) with the saved 30-day budget (`budget_exceeded`). The
+scenario extrapolates the recent weekly forecast at an unchanged rate; it is
+not a calibrated monthly forecast. Missing forecast data or budget remains
+unknown and does not alert. Notification actions can read
+`ha_eco_forecast_budget.entity_id`, `.projected_30_day`, `.budget_30_day` and
+`.exceeded`. A separate optional `input_text` helper suppresses repeats until
+the sensor reports that the scenario is back within budget. Without that
+helper, an over-budget scenario can notify at each scheduled report run.
 
 
 The experimental, read-only WebSocket command `electricity_lens/analytics`

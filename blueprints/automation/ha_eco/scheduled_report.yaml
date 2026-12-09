@@ -45,9 +45,13 @@ blueprint:
       name: Notification actions / Benachrichtigungsaktionen
       description: >-
         Optional. The report is available as `ha_eco_report` in action
-        templates. The notification mode controls when these actions run.
+        templates; the selected cost sensor is available as
+        `ha_eco_forecast_budget`. The notification mode controls when these
+        actions run.
         Optional. Der Bericht steht in Aktionen als `ha_eco_report` bereit.
-        Der Benachrichtigungsmodus steuert, wann diese Aktionen ausgeführt werden.
+        Der ausgewählte Kostenprognosesensor steht als
+        `ha_eco_forecast_budget` bereit. Der Benachrichtigungsmodus steuert,
+        wann diese Aktionen ausgeführt werden.
       default: []
       selector:
         action:
@@ -56,10 +60,12 @@ blueprint:
       description: >-
         Choose when the optional actions run. A missing budget or comparison
         never triggers its alert mode. The anomaly mode requires enough
-        complete same-weekday history.
+        complete same-weekday history. Forecast modes require the optional
+        HA Eco cost forecast sensor below.
         Wähle, wann die optionalen Aktionen ausgeführt werden. Fehlende Budgets
         oder Vergleiche lösen den jeweiligen Warnmodus nicht aus. Der
         Auffälligkeitsmodus benötigt ausreichend vollständige Vergleichstage.
+        Prognosemodi benötigen den optionalen HA-Eco-Kostenprognosesensor.
       default: always
       selector:
         select:
@@ -76,6 +82,10 @@ blueprint:
               value: decrease
             - label: Budget exceeded or decrease / Budgetüberschreitung oder Rückgang
               value: budget_or_decrease
+            - label: 30-day cost scenario exceeds budget / 30-Tage-Kostenszenario über Budget
+              value: forecast_budget
+            - label: Report budget or 30-day scenario / Berichtsbudget oder 30-Tage-Szenario
+              value: budget_or_forecast
             - label: Unusual daily values / Ungewöhnliche Tageswerte
               value: anomaly
             - label: Any alert / Jede Warnung
@@ -90,6 +100,36 @@ blueprint:
         um doppelte Meldungen desselben Berichts zu unterdrücken. Lege den
         Helfer zuerst unter Helfer an. Leer lassen, um jeden passenden Lauf
         zuzulassen.
+      default: ""
+      selector:
+        entity:
+          domain: input_text
+    forecast_cost_sensor:
+      name: HA Eco cost forecast sensor / HA-Eco-Kostenprognosesensor
+      description: >-
+        Optional. Select an enabled HA Eco cost analytics sensor for the area.
+        Its 30-day rate scenario is compared with the saved 30-day budget; this
+        is a simple rate projection, not a calibrated forecast. Leave empty to
+        disable forecast alerts. Optionalen HA-Eco-Kostenanalysesensor des
+        Bereichs auswählen. Das 30-Tage-Ratenszenario wird mit dem gespeicherten
+        30-Tage-Budget verglichen; es ist eine einfache Hochrechnung, keine
+        kalibrierte Prognose. Leer lassen, um Prognosewarnungen auszuschalten.
+      default: ""
+      selector:
+        entity:
+          domain: sensor
+    forecast_dedupe_entity:
+      name: Forecast alert helper / Merker für Prognosewarnungen
+      description: >-
+        Optional. Select a dedicated input_text helper to send only on the
+        first scheduled run after the sensor exceeds budget; it resets after
+        the sensor reports within budget. Without a helper, each scheduled
+        run can notify while still over budget. Create a separate helper for
+        this automation. Optionalen eigenen input_text-Helfer auswählen, damit
+        nur beim ersten geplanten Lauf über dem Budget gemeldet wird. Bei
+        unterschrittenem Budget wird der Merker zurückgesetzt. Ohne Helfer kann
+        jeder geplante Lauf bei fortbestehender Überschreitung melden. Einen
+        eigenen Helfer für diese Automation anlegen.
       default: ""
       selector:
         entity:
@@ -119,6 +159,8 @@ variables:
   report_change_threshold: !input increase_threshold_percent
   report_notification_actions: !input notification_actions
   report_dedupe_entity: !input notification_dedupe_entity
+  report_forecast_sensor: !input forecast_cost_sensor
+  report_forecast_dedupe_entity: !input forecast_dedupe_entity
 
 triggers:
   - trigger: time
@@ -139,35 +181,96 @@ actions:
       figure: !input figure
       period: !input period
     response_variable: ha_eco_report
+  - if:
+      - condition: template
+        value_template: >-
+          {{ report_forecast_sensor and report_forecast_dedupe_entity
+             and states(report_forecast_sensor) not in ['unknown', 'unavailable']
+             and state_attr(report_forecast_sensor, 'budget_exceeded') == false
+             and states(report_forecast_dedupe_entity) != 'clear' }}
+    then:
+      - action: input_text.set_value
+        target:
+          entity_id: "{{ report_forecast_dedupe_entity }}"
+        data:
+          value: clear
+  - variables:
+      ha_eco_forecast_budget:
+        entity_id: "{{ report_forecast_sensor or '' }}"
+        projected_30_day: >-
+          {{ state_attr(report_forecast_sensor, 'scenario_30_days')
+             if report_forecast_sensor else none }}
+        budget_30_day: >-
+          {{ state_attr(report_forecast_sensor, 'budget')
+             if report_forecast_sensor else none }}
+        exceeded: >-
+          {{ state_attr(report_forecast_sensor, 'budget_exceeded')
+             if report_forecast_sensor else none }}
+      forecast_should_notify: >-
+        {{ report_notification_mode in
+              ['forecast_budget', 'budget_or_forecast', 'any_alert']
+           and report_forecast_sensor
+           and states(report_forecast_sensor) not in ['unknown', 'unavailable']
+           and state_attr(report_forecast_sensor, 'budget_exceeded') == true
+           and (not report_forecast_dedupe_entity
+                or states(report_forecast_dedupe_entity) != 'exceeded') }}
   - choose:
       - conditions:
           - condition: template
             value_template: >-
               {{ report_notification_actions | length > 0
-                 and (not report_dedupe_entity
-                      or states(report_dedupe_entity) != ha_eco_report.get('report_id'))
-                 and (report_notification_mode == 'always'
-                 or (report_notification_mode in ['budget', 'budget_or_increase', 'budget_or_decrease', 'any_alert']
-                     and ha_eco_report.budget_exceeded == true)
-                 or (report_notification_mode in ['increase', 'budget_or_increase', 'any_alert']
-                     and ha_eco_report.change_percent is not none
-                     and ha_eco_report.change_percent >= report_change_threshold)
-                 or (report_notification_mode in ['decrease', 'budget_or_decrease', 'any_alert']
-                     and ha_eco_report.change_percent is not none
-                     and ha_eco_report.change_percent <= (0 - report_change_threshold))
-                 or (report_notification_mode in ['anomaly', 'any_alert']
-                     and ha_eco_report.get('anomalies', {}).get('anomaly_dates', []) | length > 0)) }}
+                 and (
+                   ((not report_dedupe_entity
+                     or states(report_dedupe_entity) != ha_eco_report.get('report_id'))
+                    and (report_notification_mode == 'always'
+                    or (report_notification_mode in ['budget', 'budget_or_increase', 'budget_or_decrease', 'budget_or_forecast', 'any_alert']
+                        and ha_eco_report.budget_exceeded == true)
+                    or (report_notification_mode in ['increase', 'budget_or_increase', 'any_alert']
+                        and ha_eco_report.change_percent is not none
+                        and ha_eco_report.change_percent >= report_change_threshold)
+                    or (report_notification_mode in ['decrease', 'budget_or_decrease', 'any_alert']
+                        and ha_eco_report.change_percent is not none
+                        and ha_eco_report.change_percent <= (0 - report_change_threshold))
+                    or (report_notification_mode in ['anomaly', 'any_alert']
+                        and ha_eco_report.get('anomalies', {}).get('anomaly_dates', []) | length > 0)))
+                   or forecast_should_notify | default(false)
+                 ) }}
         sequence:
+          - variables:
+              ha_eco_report_alert: >-
+                {{ report_notification_mode == 'always'
+                   or (report_notification_mode in ['budget', 'budget_or_increase', 'budget_or_decrease', 'budget_or_forecast', 'any_alert']
+                       and ha_eco_report.budget_exceeded == true)
+                   or (report_notification_mode in ['increase', 'budget_or_increase', 'any_alert']
+                       and ha_eco_report.change_percent is not none
+                       and ha_eco_report.change_percent >= report_change_threshold)
+                   or (report_notification_mode in ['decrease', 'budget_or_decrease', 'any_alert']
+                       and ha_eco_report.change_percent is not none
+                       and ha_eco_report.change_percent <= (0 - report_change_threshold))
+                   or (report_notification_mode in ['anomaly', 'any_alert']
+                       and ha_eco_report.get('anomalies', {}).get('anomaly_dates', []) | length > 0) }}
           - sequence: !input notification_actions
           - if:
               - condition: template
                 value_template: >-
-                  {{ report_dedupe_entity and ha_eco_report.get('report_id') is not none }}
+                  {{ report_dedupe_entity and ha_eco_report_alert
+                     and ha_eco_report.get('report_id') is not none }}
             then:
               - action: input_text.set_value
                 target:
                   entity_id: "{{ report_dedupe_entity }}"
                 data:
                   value: "{{ ha_eco_report.get('report_id') }}"
+          - if:
+              - condition: template
+                value_template: >-
+                  {{ forecast_should_notify | default(false)
+                     and report_forecast_dedupe_entity }}
+            then:
+              - action: input_text.set_value
+                target:
+                  entity_id: "{{ report_forecast_dedupe_entity }}"
+                data:
+                  value: exceeded
 
 mode: single

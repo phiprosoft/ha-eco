@@ -109,7 +109,7 @@ separate authorization.
   coverage; `hassfest` and HACS pass too.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `491ac21`, which passed GitHub `Validate` and
+  unmerged at `f1792d8`, which passed GitHub `Validate` and
   `CI/CD Pipeline`. The Linux quality gate reports 373 Python tests, 99% total
   integration coverage, 100% in `reports.py`, 98% in `services.py`, 80 card
   tests, Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.

@@ -46,7 +46,8 @@ separate authorization.
    translations and device views. Expand traceable, comparable reference
    data and model matching; validate cycle detection against high-resolution
    data. Improve forecast evaluation, calibration and economic projections.
-   Add configurable reports and alerts with deduplication.
+   Add configurable reports and alerts with statistical anomaly detection and
+   deduplication beyond the report ID exposed to caller actions.
 3. **v0.39 planning:** support 15-minute prices and constraints, integrate
    compatible forecast providers, and account for load, PV, storage and
    feed-in opportunity costs. First deliver explainable recommendations and
@@ -94,6 +95,14 @@ separate authorization.
   formatting and Pyright pass. Linux CI passed the full suite at code revision
   `5fd96ee`: 373 tests, `reports.py` at 100%, `services.py` at 98%, and 99%
   overall integration coverage.
+- **Report notification rules (in progress, 2026-12-09):** the scheduled-report
+  blueprint now supports notifications for every report, a saved-budget
+  exceedance, a configurable percentage increase over the preceding complete
+  period, or either alert. The increase is an explainable two-period rule, not
+  statistical anomaly detection. The stable report ID supports caller-side
+  deduplication; persistent alert-state deduplication, statistical outliers,
+  efficiency deterioration, savings opportunities and forecast-based report
+  warnings remain open. Linux CI verification is pending.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
   unmerged; its code revision `5fd96ee` passed GitHub `Validate` and

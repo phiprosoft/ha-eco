@@ -11,6 +11,7 @@ from homeassistant.components.blueprint.models import (  # pyright: ignore[repor
 )
 from homeassistant.components.blueprint.schemas import BLUEPRINT_SCHEMA
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.template import Template
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml_dict
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -26,7 +27,9 @@ from custom_components.electricity_lens.reports import (
 from .conftest import setup_entry
 
 
-def test_scheduled_report_blueprint_validates_and_substitutes_inputs() -> None:
+async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
+    hass,
+) -> None:
     blueprint_path = (
         Path(__file__).parents[1]
         / "blueprints"
@@ -51,6 +54,8 @@ def test_scheduled_report_blueprint_validates_and_substitutes_inputs() -> None:
                     "area": "household",
                     "figure": "cost",
                     "notification_actions": [],
+                    "notification_mode": "increase",
+                    "increase_threshold_percent": 25,
                 }
             }
         },
@@ -60,7 +65,70 @@ def test_scheduled_report_blueprint_validates_and_substitutes_inputs() -> None:
     assert automation["actions"][0]["action"] == "electricity_lens.report"
     assert automation["actions"][0]["data"]["period"] == "week"
     assert automation["actions"][0]["response_variable"] == "ha_eco_report"
-    assert automation["actions"][1]["sequence"] == []
+    assert automation["variables"]["report_notification_mode"] == "increase"
+    assert automation["variables"]["report_increase_threshold"] == 25
+    notify_choice = automation["actions"][1]["choose"][0]
+    assert notify_choice["sequence"] == []
+    condition = Template(notify_choice["conditions"][0]["value_template"], hass)
+    report = {"budget_exceeded": None, "change_percent": 30}
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "ha_eco_report": report,
+            }
+        )
+        is True
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "ha_eco_report": {**report, "change_percent": 10},
+            }
+        )
+        is False
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "report_notification_mode": "budget",
+                "ha_eco_report": {"budget_exceeded": True, "change_percent": None},
+            }
+        )
+        is True
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "report_notification_mode": "budget",
+                "ha_eco_report": {"budget_exceeded": None, "change_percent": None},
+            }
+        )
+        is False
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "report_notification_mode": "budget_or_increase",
+                "ha_eco_report": {"budget_exceeded": False, "change_percent": None},
+            }
+        )
+        is False
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "report_notification_mode": "always",
+                "ha_eco_report": {"budget_exceeded": None, "change_percent": None},
+            }
+        )
+        is True
+    )
 
 
 def test_month_report_windows_use_complete_local_calendar_months() -> None:

@@ -78,7 +78,7 @@ separate authorization.
   a ten-percent span of the median's magnitude and preserves ordering for
   negative medians, with a floating-point tolerance at the exact boundary;
   pure and Home Assistant statistic regressions cover negative rates and the
-  exact threshold. Code head `2a966d2` passes both GitHub workflows with 384
+  exact threshold. Code head `0a882f3` passes both GitHub workflows with 384
   Python tests at 99% integration coverage and 81 card tests. Field validation
   with a live dynamic tariff remains open.
 
@@ -142,7 +142,7 @@ separate authorization.
   HACS. The complete HA suite is not runnable on this Windows host because its
   pytest plugin imports `fcntl`.
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged. Exact code head `2a966d2` passes GitHub `Validate` and
+  unmerged. Exact code head `0a882f3` passes GitHub `Validate` and
   `CI/CD Pipeline`: 384 Python tests, 99% total integration coverage, 81 card
   tests, Ruff, formatting, Pyright and generated-file checks; `hassfest` and
   HACS pass too. The new EPREL declarations and negative-price behavior are
@@ -453,6 +453,7 @@ separate authorization.
   identifies the 30-day rate scenario as an extension of the recent weekly
   value, not a future-price forecast or behavioral savings estimate. WebSocket
   and card regression coverage uses the existing statistic; 384 Python tests
-  pass at 99% integration coverage, and 81 card tests pass. Live field
-  validation remains open: the authenticated HA dashboard currently reports a
-  disconnected WebSocket, and the PR branch is not installed.
+  pass at 99% integration coverage, and 81 card tests pass. The authenticated
+  HA dashboard reconnected after a read-only reload and rendered real analysis
+  data. Live validation of this feature remains open because the running
+  integration and card are still v0.37.1; the PR branch is not installed.

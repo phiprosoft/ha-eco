@@ -98,7 +98,7 @@ def async_register(hass: HomeAssistant) -> None:
             rows,
             ids,
             anomaly_start,
-            current_end,
+            current_start,
             denominator_ids=denominator_ids,
             scale=scale,
         )

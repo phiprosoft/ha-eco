@@ -81,6 +81,14 @@ separate authorization.
 
 ## Current work
 
+- **Report anomaly history (2026-12-09):** the report action already included
+  current-period days in its anomaly history, so long reports could use earlier
+  report days. The comparison now includes those days explicitly, allowing the
+  action to aggregate the historical period only once without repeating the
+  current-period aggregation. A regression covers a reversed long-period input
+  and confirms that later observations cannot enter an earlier day's baseline.
+  The statistical signal still requires field calibration.
+
 - **Weather forecast error metrics (in progress, 2026-12-09):** the heating
   model and constant-demand baseline now expose MAE, RMSE and signed bias on
   the same complete independent holdout days. Selection still uses MAE and

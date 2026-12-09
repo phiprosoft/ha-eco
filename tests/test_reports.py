@@ -66,7 +66,7 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
     assert automation["actions"][0]["data"]["period"] == "week"
     assert automation["actions"][0]["response_variable"] == "ha_eco_report"
     assert automation["variables"]["report_notification_mode"] == "increase"
-    assert automation["variables"]["report_increase_threshold"] == 25
+    assert automation["variables"]["report_change_threshold"] == 25
     notify_choice = automation["actions"][1]["choose"][0]
     assert notify_choice["sequence"] == []
     condition = Template(notify_choice["conditions"][0]["value_template"], hass)
@@ -93,6 +93,26 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
         condition.async_render(
             {
                 **automation["variables"],
+                "report_notification_mode": "decrease",
+                "ha_eco_report": {"budget_exceeded": None, "change_percent": -30},
+            }
+        )
+        is True
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "report_notification_mode": "decrease",
+                "ha_eco_report": {"budget_exceeded": None, "change_percent": -10},
+            }
+        )
+        is False
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
                 "report_notification_mode": "budget",
                 "ha_eco_report": {"budget_exceeded": True, "change_percent": None},
             }
@@ -108,6 +128,36 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
             }
         )
         is False
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "report_notification_mode": "any_alert",
+                "ha_eco_report": {"budget_exceeded": False, "change_percent": 30},
+            }
+        )
+        is True
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "report_notification_mode": "any_alert",
+                "ha_eco_report": {"budget_exceeded": False, "change_percent": -30},
+            }
+        )
+        is True
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "report_notification_mode": "budget_or_decrease",
+                "ha_eco_report": {"budget_exceeded": False, "change_percent": -30},
+            }
+        )
+        is True
     )
     assert (
         condition.async_render(

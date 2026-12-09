@@ -70,13 +70,21 @@ blueprint:
               value: increase
             - label: Budget exceeded or increase / Budgetüberschreitung oder Anstieg
               value: budget_or_increase
+            - label: Decrease vs previous period / Rückgang zum Vorzeitraum
+              value: decrease
+            - label: Budget exceeded or decrease / Budgetüberschreitung oder Rückgang
+              value: budget_or_decrease
+            - label: Any alert / Jede Warnung
+              value: any_alert
     increase_threshold_percent:
-      name: Increase threshold / Anstiegsschwelle
+      name: Change threshold / Änderungsschwelle
       description: >-
-        Minimum percentage increase from the preceding complete period.
-        This is a period comparison, not statistical anomaly detection.
-        Mindestanstieg gegenüber dem vorigen vollständigen Zeitraum.
-        Dies ist ein Zeitraumvergleich, keine statistische Auffälligkeitserkennung.
+        Minimum absolute percentage change from the preceding complete period.
+        Increase and decrease modes use this threshold. This is a period
+        comparison, not statistical anomaly detection.
+        Mindeständerung gegenüber dem vorigen vollständigen Zeitraum.
+        Anstiegs- und Rückgangsmodus nutzen diesen Wert. Dies ist ein
+        Zeitraumvergleich, keine statistische Auffälligkeitserkennung.
       default: 20
       selector:
         number:
@@ -89,7 +97,7 @@ blueprint:
 variables:
   report_period: !input period
   report_notification_mode: !input notification_mode
-  report_increase_threshold: !input increase_threshold_percent
+  report_change_threshold: !input increase_threshold_percent
 
 triggers:
   - trigger: time
@@ -115,11 +123,14 @@ actions:
           - condition: template
             value_template: >-
               {{ report_notification_mode == 'always'
-                 or (report_notification_mode in ['budget', 'budget_or_increase']
+                 or (report_notification_mode in ['budget', 'budget_or_increase', 'budget_or_decrease', 'any_alert']
                      and ha_eco_report.budget_exceeded == true)
-                 or (report_notification_mode in ['increase', 'budget_or_increase']
+                 or (report_notification_mode in ['increase', 'budget_or_increase', 'any_alert']
                      and ha_eco_report.change_percent is not none
-                     and ha_eco_report.change_percent >= report_increase_threshold) }}
+                     and ha_eco_report.change_percent >= report_change_threshold)
+                 or (report_notification_mode in ['decrease', 'budget_or_decrease', 'any_alert']
+                     and ha_eco_report.change_percent is not none
+                     and ha_eco_report.change_percent <= (0 - report_change_threshold)) }}
         sequence: !input notification_actions
 
 mode: single

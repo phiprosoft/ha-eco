@@ -97,14 +97,13 @@ separate authorization.
   overall integration coverage.
 - **Report notification rules (in progress, 2026-12-09):** the scheduled-report
   blueprint now supports notifications for every report, a saved-budget
-  exceedance, a configurable percentage increase over the preceding complete
-  period, or either alert. The increase is an explainable two-period rule, not
-  statistical anomaly detection. The stable report ID supports caller-side
+  exceedance, a configurable percentage increase or decrease over the preceding
+  complete period, or any of those alerts. A decrease can flag a COP decline,
+  but one two-period comparison is not a sustained efficiency diagnosis or
+  statistical anomaly detector. The stable report ID supports caller-side
   deduplication; persistent alert-state deduplication, statistical outliers,
-  efficiency deterioration, savings opportunities and forecast-based report
-  warnings remain open. Linux CI passes at `eac6cc0`: 373 tests,
-  `reports.py` at 100%, `services.py` at 98%, and 99% overall integration
-  coverage; `hassfest` and HACS pass too.
+  sustained efficiency deterioration, savings opportunities and forecast-based
+  report warnings remain open. The change is under CI review.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
   unmerged at `eac6cc0`, which passed GitHub `Validate` and

@@ -7,6 +7,7 @@ import io
 import math
 from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta
+from statistics import median
 from typing import TypedDict
 
 from homeassistant.util import dt as dt_util
@@ -29,6 +30,31 @@ class PeriodReport(TypedDict):
     complete_days: int
     coverage_percent: float
     daily: list[DailyReport]
+
+
+class DailyAnomaly(TypedDict):
+    """One unusual day and its same-weekday reference distribution."""
+
+    date: str
+    value: float
+    baseline_median: float
+    baseline_mad: float
+    baseline_days: int
+    robust_z_score: float | None
+    direction: str
+
+
+class AnomalyReport(TypedDict):
+    """Robust same-weekday anomaly summary for a completed period."""
+
+    method: str
+    available: bool
+    compared_days: int
+    minimum_baseline_days: int
+    lookback_weeks: int
+    threshold: float
+    anomaly_dates: list[str]
+    anomalies: list[DailyAnomaly]
 
 
 def _finite_sum(values: Iterable[float]) -> float | None:
@@ -189,6 +215,85 @@ def aggregate_report(
         "complete_days": complete_days,
         "coverage_percent": round(100 * complete_days / len(daily), 1) if daily else 0,
         "daily": daily,
+    }
+
+
+def compare_daily_anomalies(
+    history: list[DailyReport],
+    current: list[DailyReport],
+    *,
+    lookback_weeks: int = 8,
+    minimum_baseline_days: int = 6,
+    threshold: float = 3.5,
+) -> AnomalyReport:
+    """Find unusual daily values against previous occurrences of that weekday.
+
+    The modified z-score uses the median and median absolute deviation (MAD).
+    With a zero MAD, deviations of at least one percent are considered unusual;
+    smaller differences are treated as measurement precision noise. Incomplete
+    days and days with too few comparable observations are unavailable.
+    """
+    history_by_date = {day["date"]: day for day in history}
+    compared_days = 0
+    anomalies: list[DailyAnomaly] = []
+    for day in current:
+        value = day["value"]
+        if not day["complete"] or value is None or not math.isfinite(value):
+            continue
+        current_date = date.fromisoformat(day["date"])
+        baseline = [
+            previous["value"]
+            for weeks in range(1, lookback_weeks + 1)
+            if (
+                previous := history_by_date.get(
+                    (current_date - timedelta(days=7 * weeks)).isoformat()
+                )
+            )
+            is not None
+            and previous["complete"]
+            and previous["value"] is not None
+            and math.isfinite(previous["value"])
+        ]
+        if len(baseline) < minimum_baseline_days:
+            continue
+
+        compared_days += 1
+        baseline_median = median(baseline)
+        baseline_mad = median(abs(sample - baseline_median) for sample in baseline)
+        difference = value - baseline_median
+        if baseline_mad == 0:
+            unusual = not math.isclose(
+                value, baseline_median, rel_tol=0.01, abs_tol=1e-9
+            )
+            score = None
+        else:
+            score = 0.6745 * difference / baseline_mad
+            unusual = math.isfinite(score) and abs(score) >= threshold
+        if unusual:
+            robust_z_score = (
+                score if score is not None and math.isfinite(score) else None
+            )
+            anomalies.append(
+                {
+                    "date": day["date"],
+                    "value": value,
+                    "baseline_median": baseline_median,
+                    "baseline_mad": baseline_mad,
+                    "baseline_days": len(baseline),
+                    "robust_z_score": robust_z_score,
+                    "direction": "increase" if difference > 0 else "decrease",
+                }
+            )
+
+    return {
+        "method": "same_weekday_median_mad",
+        "available": compared_days > 0,
+        "compared_days": compared_days,
+        "minimum_baseline_days": minimum_baseline_days,
+        "lookback_weeks": lookback_weeks,
+        "threshold": threshold,
+        "anomaly_dates": [anomaly["date"] for anomaly in anomalies],
+        "anomalies": anomalies,
     }
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from datetime import timedelta
 from typing import Any
 
 import probatio
@@ -12,7 +13,12 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import ElectricityLensCoordinator
-from .reports import aggregate_report, report_csv, report_windows
+from .reports import (
+    aggregate_report,
+    compare_daily_anomalies,
+    report_csv,
+    report_windows,
+)
 from .sources import async_hourly_changes
 from .websocket_api import analytics_selection, async_figures
 
@@ -64,10 +70,12 @@ def async_register(hass: HomeAssistant) -> None:
                 translation_domain=DOMAIN, translation_key="invalid_report_selection"
             )
         ids, denominator_ids, scale = selection
+        anomaly_start = current_start - timedelta(days=8 * 7)
+        read_start = min(previous_start, anomaly_start)
         rows = await async_hourly_changes(
             hass,
             [*ids, *denominator_ids],
-            previous_start.timestamp(),
+            read_start.timestamp(),
             current_end.timestamp(),
         )
         current = aggregate_report(
@@ -86,6 +94,15 @@ def async_register(hass: HomeAssistant) -> None:
             denominator_ids=denominator_ids,
             scale=scale,
         )
+        anomaly_history = aggregate_report(
+            rows,
+            ids,
+            anomaly_start,
+            current_end,
+            denominator_ids=denominator_ids,
+            scale=scale,
+        )
+        anomalies = compare_daily_anomalies(anomaly_history["daily"], current["daily"])
         change = None
         if current["total"] is not None and previous["total"] not in (None, 0):
             percent_change = (
@@ -127,6 +144,7 @@ def async_register(hass: HomeAssistant) -> None:
                 "end": current_start.isoformat(),
                 **previous,
             },
+            "anomalies": anomalies,
             "csv": report_csv(current, previous),
             "change_percent": change,
             "budget_30_day": budget_30_day,

@@ -55,9 +55,11 @@ blueprint:
       name: Notify when / Benachrichtigen bei
       description: >-
         Choose when the optional actions run. A missing budget or comparison
-        never triggers its alert mode.
+        never triggers its alert mode. The anomaly mode requires enough
+        complete same-weekday history.
         Wähle, wann die optionalen Aktionen ausgeführt werden. Fehlende Budgets
-        oder Vergleiche lösen den jeweiligen Warnmodus nicht aus.
+        oder Vergleiche lösen den jeweiligen Warnmodus nicht aus. Der
+        Auffälligkeitsmodus benötigt ausreichend vollständige Vergleichstage.
       default: always
       selector:
         select:
@@ -74,6 +76,8 @@ blueprint:
               value: decrease
             - label: Budget exceeded or decrease / Budgetüberschreitung oder Rückgang
               value: budget_or_decrease
+            - label: Unusual daily values / Ungewöhnliche Tageswerte
+              value: anomaly
             - label: Any alert / Jede Warnung
               value: any_alert
     notification_dedupe_entity:
@@ -95,7 +99,8 @@ blueprint:
       description: >-
         Minimum absolute percentage change from the preceding complete period.
         Increase and decrease modes use this threshold. This is a period
-        comparison, not statistical anomaly detection.
+        comparison; statistical anomalies use complete same-weekday history and
+        may be unavailable until enough reference days exist.
         Mindeständerung gegenüber dem vorigen vollständigen Zeitraum.
         Anstiegs- und Rückgangsmodus nutzen diesen Wert. Dies ist ein
         Zeitraumvergleich, keine statistische Auffälligkeitserkennung.
@@ -149,7 +154,9 @@ actions:
                      and ha_eco_report.change_percent >= report_change_threshold)
                  or (report_notification_mode in ['decrease', 'budget_or_decrease', 'any_alert']
                      and ha_eco_report.change_percent is not none
-                     and ha_eco_report.change_percent <= (0 - report_change_threshold))) }}
+                     and ha_eco_report.change_percent <= (0 - report_change_threshold))
+                 or (report_notification_mode in ['anomaly', 'any_alert']
+                     and ha_eco_report.get('anomalies', {}).get('anomaly_dates', []) | length > 0) }}
         sequence:
           - sequence: !input notification_actions
           - if:

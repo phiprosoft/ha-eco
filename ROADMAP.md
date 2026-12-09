@@ -100,12 +100,18 @@ separate authorization.
   blueprint now supports notifications for every report, a saved-budget
   exceedance, a configurable percentage increase or decrease over the preceding
   complete period, or any of those alerts. A decrease can flag a COP decline,
-  but one two-period comparison is not a sustained efficiency diagnosis or
-  statistical anomaly detector. The stable report ID supports caller-side
-  deduplication, and an optional dedicated `input_text` helper in the blueprint
-  now suppresses repeat notifications for the same report. Statistical
-  outliers, sustained efficiency trends, savings opportunities and
-  forecast-based report warnings remain open. Linux CI passes at `994267c`:
+  but one two-period comparison is not a sustained efficiency diagnosis. This
+  working change adds an optional same-weekday median/MAD detector using up to
+  eight complete reference days and a minimum of six; it reports missing
+  history as unavailable. Regression tests cover high and low outliers, zero
+  MAD, incomplete days, insufficient history, recorder lookback and blueprint
+  alert conditions. Local Ruff, formatting and Pyright pass; the full Python
+  suite cannot start on Windows because HA's pytest plugin imports Unix-only
+  `fcntl`. Linux CI is pending for this change. Field calibration, sustained
+  efficiency trends, savings opportunities and forecast-based report warnings
+  remain open. The stable report ID supports caller-side deduplication, and an
+  optional dedicated `input_text` helper in the blueprint suppresses repeat
+  notifications for the same report. Linux CI passes at `994267c`:
   375 tests, `reports.py` at 100%, `services.py` at 98%, and 99% overall
   integration coverage; `hassfest` and HACS pass too.
 

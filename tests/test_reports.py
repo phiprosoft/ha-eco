@@ -1,6 +1,6 @@
 """Tests for local report periods and missing-data handling."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -19,7 +19,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.electricity_lens import services as service_module
 from custom_components.electricity_lens.const import DOMAIN
 from custom_components.electricity_lens.reports import (
+    DailyReport,
     aggregate_report,
+    compare_daily_anomalies,
     report_csv,
     report_windows,
 )
@@ -87,6 +89,48 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
             {
                 **automation["variables"],
                 "ha_eco_report": report,
+            }
+        )
+        is True
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "report_notification_mode": "anomaly",
+                "ha_eco_report": {
+                    "budget_exceeded": False,
+                    "change_percent": 0,
+                    "anomalies": {"anomaly_dates": ["2026-03-01"]},
+                },
+            }
+        )
+        is True
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "report_notification_mode": "anomaly",
+                "ha_eco_report": {
+                    "budget_exceeded": False,
+                    "change_percent": 0,
+                    "anomalies": {"anomaly_dates": []},
+                },
+            }
+        )
+        is False
+    )
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "report_notification_mode": "any_alert",
+                "ha_eco_report": {
+                    "budget_exceeded": False,
+                    "change_percent": 0,
+                    "anomalies": {"anomaly_dates": ["2026-03-01"]},
+                },
             }
         )
         is True
@@ -234,6 +278,91 @@ def test_report_windows_reject_unsupported_period() -> None:
     now = dt_util.as_local(datetime.fromisoformat("2026-03-15T12:00:00+01:00"))
     with pytest.raises(ValueError, match="Unsupported"):
         report_windows("hour", now)
+
+
+def test_daily_anomalies_use_same_weekday_median_and_mad() -> None:
+    target_date = datetime.fromisoformat("2026-03-02").date()
+    sample_values = [9.0, 10.0, 10.0, 11.0, 10.0, 9.0, 10.0, 11.0]
+    history: list[DailyReport] = [
+        {
+            "date": (target_date - timedelta(days=7 * week)).isoformat(),
+            "value": sample_values[week - 1],
+            "complete": True,
+        }
+        for week in range(1, 9)
+    ]
+    ordinary_day: DailyReport = {
+        "date": target_date.isoformat(),
+        "value": 11.0,
+        "complete": True,
+    }
+    ordinary = compare_daily_anomalies(
+        history,
+        [ordinary_day],
+    )
+    assert ordinary["available"] is True
+    assert ordinary["compared_days"] == 1
+    assert ordinary["anomaly_dates"] == []
+
+    unusual_day: DailyReport = {
+        "date": target_date.isoformat(),
+        "value": 14.0,
+        "complete": True,
+    }
+    unusual = compare_daily_anomalies(
+        history,
+        [unusual_day],
+    )
+    assert unusual["anomaly_dates"] == [target_date.isoformat()]
+    assert unusual["anomalies"][0]["baseline_days"] == 8
+    assert unusual["anomalies"][0]["direction"] == "increase"
+    score = unusual["anomalies"][0]["robust_z_score"]
+    assert score is not None
+    assert score >= 3.5
+
+    low_day: DailyReport = {
+        "date": target_date.isoformat(),
+        "value": 6.0,
+        "complete": True,
+    }
+    low = compare_daily_anomalies(
+        history,
+        [low_day],
+    )
+    assert low["anomalies"][0]["direction"] == "decrease"
+
+
+def test_daily_anomalies_handle_zero_mad_and_insufficient_history() -> None:
+    target_date = datetime.fromisoformat("2026-03-02").date()
+    stable_history: list[DailyReport] = [
+        {
+            "date": (target_date - timedelta(days=7 * week)).isoformat(),
+            "value": 10.0,
+            "complete": True,
+        }
+        for week in range(1, 9)
+    ]
+    stable_change = compare_daily_anomalies(
+        stable_history,
+        [{"date": target_date.isoformat(), "value": 10.2, "complete": True}],
+    )
+    assert stable_change["anomaly_dates"] == [target_date.isoformat()]
+    assert stable_change["anomalies"][0]["baseline_mad"] == 0
+    assert stable_change["anomalies"][0]["robust_z_score"] is None
+
+    unavailable = compare_daily_anomalies(
+        stable_history[:5],
+        [{"date": target_date.isoformat(), "value": 100.0, "complete": True}],
+    )
+    assert unavailable["available"] is False
+    assert unavailable["compared_days"] == 0
+    assert unavailable["anomaly_dates"] == []
+
+    incomplete = compare_daily_anomalies(
+        stable_history,
+        [{"date": target_date.isoformat(), "value": None, "complete": False}],
+    )
+    assert incomplete["available"] is False
 
 
 def test_report_marks_missing_hours_and_never_returns_partial_total() -> None:
@@ -411,7 +540,9 @@ async def test_report_action_returns_comparison_and_coverage(
             "analytics_selection",
             return_value=(["sensor.energy"], [], 1.0),
         ),
-        patch.object(service_module, "async_hourly_changes", return_value=rows),
+        patch.object(
+            service_module, "async_hourly_changes", return_value=rows
+        ) as hourly_changes,
     ):
         response = await hass.services.async_call(
             DOMAIN,
@@ -431,6 +562,12 @@ async def test_report_action_returns_comparison_and_coverage(
     assert response["current"]["total"] == 24
     assert response["previous"]["total"] == 24
     assert response["change_percent"] == 0
+    assert response["anomalies"]["available"] is False
+    assert response["anomalies"]["anomaly_dates"] == []
+    assert (
+        hourly_changes.call_args.args[2]
+        == (current_start - timedelta(days=56)).timestamp()
+    )
     assert response["report_id"] == (
         f"household:energy:day:{current_start.date().isoformat()}"
     )
@@ -479,7 +616,7 @@ async def test_report_action_suppresses_overflowed_change_percent(
         patch.object(
             service_module,
             "aggregate_report",
-            side_effect=[current_report, previous_report],
+            side_effect=[current_report, previous_report, current_report],
         ),
     ):
         response = await hass.services.async_call(

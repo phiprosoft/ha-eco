@@ -66,8 +66,9 @@ def test_report_csv_keeps_missing_values_empty() -> None:
     missing = aggregate_report({}, ["energy"], start, end)
     exported = report_csv(missing, missing).splitlines()
     assert exported[0] == "period,date,value,complete"
-    assert exported[1] == "current,2026-01-01,,False"
-    assert exported[2] == "previous,2026-01-01,,False"
+    local_date = start.date().isoformat()
+    assert exported[1] == f"current,{local_date},,False"
+    assert exported[2] == f"previous,{local_date},,False"
 
 
 def test_ratio_report_uses_period_sums() -> None:

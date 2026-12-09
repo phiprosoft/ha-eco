@@ -428,5 +428,8 @@ separate authorization.
   helper sends once on the first scheduled run above budget and rearms when the
   sensor returns within budget. Notification templates expose the projected
   amount, budget and status. Blueprint regression coverage now exercises
-  exceeded, within-budget, unavailable and deduplication states. Live HA
-  blueprint validation and field calibration remain open.
+  exceeded, within-budget, unavailable and deduplication states. At exact code
+  head `4bc3c60`, GitHub CI passes 381 Python tests at 99% integration coverage
+  and 81 frontend tests; Ruff, formatting, Pyright, generated-file checks,
+  HACS and hassfest also pass. Live HA blueprint validation and field
+  calibration remain open.

@@ -93,6 +93,22 @@ def async_register(hass: HomeAssistant) -> None:
             if current["total"] is not None and previous["total"] not in (None, 0)
             else None
         )
+        profile = (
+            await coordinator.profiles.async_get(f"{area}:{figure}")
+            if figure in {"cost", "import_cost"}
+            else None
+        )
+        budget_30_day = profile["budget"] if profile is not None else None
+        budget = (
+            budget_30_day * current["expected_days"] / 30
+            if budget_30_day is not None
+            else None
+        )
+        budget_exceeded = (
+            current["total"] > budget
+            if current["total"] is not None and budget is not None
+            else None
+        )
         return {
             "report_id": f"{area}:{figure}:{period}:{current_start.date().isoformat()}",
             "area": area,
@@ -110,6 +126,9 @@ def async_register(hass: HomeAssistant) -> None:
                 **previous,
             },
             "change_percent": change,
+            "budget_30_day": budget_30_day,
+            "budget": budget,
+            "budget_exceeded": budget_exceeded,
         }
 
     hass.services.async_register(  # pyright: ignore[reportUnknownMemberType]

@@ -78,6 +78,11 @@ separate authorization.
   coverage; both new report modules have 100% line coverage. `hassfest` and
   HACS also pass. Live HA verification is still needed; v0.38 remains
   unfinished and no install package is ready.
+- **Period budget warnings (in progress, 2026-12-09):** report actions now
+  read the existing saved 30-day budget for cost figures, scale it by the
+  completed period's calendar days, and return a three-state
+  `budget_exceeded` value. Missing totals or budgets remain unknown. Regression
+  coverage and CI for this extension are pending.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
   unmerged at `fd998f2`; its report-action code at `14e2289` and documentation

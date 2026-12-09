@@ -190,3 +190,58 @@ async def test_report_action_requires_loaded_integration(
             blocking=True,
             return_response=True,
         )
+
+
+@pytest.mark.parametrize(
+    ("saved_budget", "expected_exceeded"), [(60.0, True), (None, None)]
+)
+@pytest.mark.usefixtures("energy")
+async def test_cost_report_scales_saved_budget_and_preserves_unknown(
+    hass,
+    config_entry: MockConfigEntry,
+    saved_budget: float | None,
+    expected_exceeded: bool | None,
+) -> None:
+    await setup_entry(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    previous_start = dt_util.as_local(
+        datetime.fromisoformat("2026-01-01T00:00:00+00:00")
+    )
+    current_start = dt_util.as_local(
+        datetime.fromisoformat("2026-01-02T00:00:00+00:00")
+    )
+    current_end = dt_util.as_local(datetime.fromisoformat("2026-01-03T00:00:00+00:00"))
+    rows = {
+        "sensor.cost": {
+            previous_start.timestamp() + index * 3600: 1.0 for index in range(48)
+        }
+    }
+    with (
+        patch.object(
+            service_module,
+            "report_windows",
+            return_value=(current_start, current_end, previous_start),
+        ),
+        patch.object(service_module, "async_figures", return_value={}),
+        patch.object(
+            service_module,
+            "analytics_selection",
+            return_value=(["sensor.cost"], [], 1.0),
+        ),
+        patch.object(service_module, "async_hourly_changes", return_value=rows),
+        patch.object(
+            coordinator.profiles,
+            "async_get",
+            return_value={"budget": saved_budget} if saved_budget is not None else None,
+        ),
+    ):
+        response = await hass.services.async_call(
+            DOMAIN,
+            "report",
+            {"area": "household", "figure": "cost", "period": "day"},
+            blocking=True,
+            return_response=True,
+        )
+    assert response["budget_30_day"] == saved_budget
+    assert response["budget"] == (2 if saved_budget is not None else None)
+    assert response["budget_exceeded"] is expected_exceeded

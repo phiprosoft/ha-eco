@@ -373,3 +373,15 @@ separate authorization.
   It disabled the Home Assistant pytest plugin and did not exercise the full
   integration; the current PR head has since passed the complete Linux quality
   gate separately.
+- At `9dc2a79`, the economics scenario accepts optional pessimistic and
+  optimistic annual-saving assumptions around the existing realistic value.
+  Each case reports nominal and discounted balances, payback, cash flow and
+  IRR under the same grants, costs, growth, degradation, discount, term and
+  replacement inputs. The existing base result remains unchanged; optional
+  bounds must be supplied together and ordered. The card and README identify
+  all three as user-entered assumptions, not measured savings or calibrated
+  probabilities. Linux CI passed 379 Python tests at 99% total integration
+  coverage and 80 card tests; Validate and CI/CD Pipeline passed at this exact
+  head. This remains a scenario calculator: it does not infer a future annual
+  saving from measured HA history. The live HA review covered the installed
+  version only, so this PR card has not been installed or visually checked.

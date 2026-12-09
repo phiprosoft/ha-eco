@@ -65,6 +65,14 @@ def _surplus(result: CategoryResult) -> dict[str, Any]:
     }
 
 
+def _projection(result: CategoryResult) -> dict[str, Any]:
+    """Return the basis and data-quality context for an annualized estimate."""
+    return {
+        "basis_days": result.projection_days,
+        "heat_estimated": result.heat_estimated,
+    }
+
+
 CATEGORY_SENSORS: tuple[CategorySensorDescription, ...] = (
     CategorySensorDescription(
         key="saving",
@@ -104,6 +112,15 @@ CATEGORY_SENSORS: tuple[CategorySensorDescription, ...] = (
         suggested_display_precision=0,
         value_fn=lambda result: result.per_year,
         unit_fn=lambda currency: f"{currency}/a",
+    ),
+    CategorySensorDescription(
+        key="projected_saving_per_year",
+        translation_key="projected_saving_per_year",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_fn=lambda result: result.projected_per_year,
+        unit_fn=lambda currency: f"{currency}/a",
+        attributes_fn=_projection,
     ),
 )
 
@@ -275,6 +292,7 @@ class CategorySensor(ElectricityLensEntity, SensorEntity):  # pyright: ignore[re
             "counting_since",
             "investment",
             "yearly_from",
+            "basis_days",
             "price",
             "heating",
             "heat_estimated",

@@ -1513,8 +1513,14 @@
           },
           "historical_until": {
             "name": "Historical data through"
+          },
+          "basis_days": {
+            "name": "Days in estimate"
           }
         }
+      },
+      "projected_saving_per_year": {
+        "name": "Annual saving estimate"
       },
       "saving_per_year": {
         "name": "Saving per year"

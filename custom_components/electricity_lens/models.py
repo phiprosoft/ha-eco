@@ -482,6 +482,8 @@ class CategoryResult:
     investment: float | None = None
     payback: float | None = None
     per_year: float | None = None
+    projected_per_year: float | None = None
+    projection_days: int | None = None
     years_left: float | None = None
     annual_return: float | None = None
     counting_since: datetime | None = None

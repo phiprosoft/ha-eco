@@ -385,3 +385,12 @@ separate authorization.
   head. This remains a scenario calculator: it does not infer a future annual
   saving from measured HA history. The live HA review covered the installed
   version only, so this PR card has not been installed or visually checked.
+- **Early annual-saving projection (in progress, 2026-12-09):** add a separate
+  translated HA sensor that annualizes the tracked hourly saving after 90 days
+  and before a full year. It excludes separately entered aggregate history,
+  reports its basis length, and marks partly estimated heat-pump data. The
+  existing historical annual average remains separate and unchanged. README,
+  pure calculation tests and an integration assertion cover the behavior.
+  Ruff, formatting and Pyright pass; the local full gate stops when HA's pytest
+  plugin imports Unix-only `fcntl` on Windows. Linux CI and visual validation
+  on the installed PR code are pending.

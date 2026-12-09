@@ -205,6 +205,44 @@ def test_summarize() -> None:
     assert later.payback is None
 
 
+def test_summarize_annualized_saving_after_90_days() -> None:
+    """Keep the measured annual average separate from an early projection."""
+    early = summarize(
+        saving=90,
+        counting_since=0,
+        until=89 * DAY,
+        investment=1000,
+        projection_saving=90,
+        projection_counting_since=0,
+    )
+    assert early.per_year is None
+    assert early.projected_per_year is None
+    assert early.projection_days is None
+
+    projected = summarize(
+        saving=90,
+        counting_since=0,
+        until=90 * DAY,
+        investment=1000,
+        projection_saving=90,
+        projection_counting_since=0,
+    )
+    assert projected.per_year is None
+    assert projected.projected_per_year == pytest.approx(YEAR / DAY)
+    assert projected.projection_days == 90
+
+    yearly = summarize(
+        saving=YEAR / DAY,
+        counting_since=0,
+        until=YEAR,
+        investment=1000,
+        projection_saving=YEAR / DAY,
+        projection_counting_since=0,
+    )
+    assert yearly.per_year == pytest.approx(YEAR / DAY)
+    assert yearly.projected_per_year is None
+
+
 def test_payback_figures() -> None:
     """Years left until paid back, the return from then on."""
     paying = summarize(saving=2000, counting_since=0, until=2 * YEAR, investment=5000)

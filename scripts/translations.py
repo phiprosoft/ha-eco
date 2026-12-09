@@ -383,6 +383,7 @@ TEXTS: dict[str, dict[str, Any]] = {
             "saving": "Saving",
             "payback": "Paid back",
             "saving_per_year": "Saving per year",
+            "projected_saving_per_year": "Annual saving estimate",
             "annual_return": "Return per year",
             "balance": "Balance",
             "forecast_rest_today": "Solar left today",
@@ -424,6 +425,7 @@ TEXTS: dict[str, dict[str, Any]] = {
             "historical_method": "Historical calculation method",
             "historical_estimated": "Historical heat estimated",
             "historical_until": "Historical data through",
+            "basis_days": "Days in estimate",
         },
         "figure_attributes": {
             "payback": {"investment": "Investment", "years_left": "Years left"},
@@ -844,6 +846,7 @@ TEXTS: dict[str, dict[str, Any]] = {
             "saving": "Ersparnis",
             "payback": "Amortisiert",
             "saving_per_year": "Ersparnis pro Jahr",
+            "projected_saving_per_year": "Hochgerechnete Jahresersparnis",
             "annual_return": "Rendite pro Jahr",
             "balance": "Bilanz",
             "forecast_rest_today": "PV heute noch",
@@ -885,6 +888,7 @@ TEXTS: dict[str, dict[str, Any]] = {
             "historical_method": "Methode der historischen Berechnung",
             "historical_estimated": "Historische Wärme geschätzt",
             "historical_until": "Historische Daten bis",
+            "basis_days": "Tage in der Berechnungsgrundlage",
         },
         "figure_attributes": {
             "payback": {"investment": "Investition", "years_left": "Restliche Jahre"},
@@ -1313,10 +1317,17 @@ def build(t: dict[str, Any]) -> dict[str, Any]:
                     "name": t["entities"]["saving"],
                     "state_attributes": attributes,
                 },
+                "projected_saving_per_year": {
+                    "name": t["entities"]["projected_saving_per_year"],
+                    "state_attributes": {
+                        key: attributes[key] for key in ("basis_days", "heat_estimated")
+                    },
+                },
                 **{
                     key: {"name": t["entities"][key]}
                     for key in (
                         "saving_per_year",
+                        "projected_saving_per_year",
                         "forecast_rest_today",
                         "forecast_tomorrow",
                         "analytics_energy",

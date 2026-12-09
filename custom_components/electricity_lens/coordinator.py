@@ -1463,6 +1463,8 @@ class ElectricityLensCoordinator(DataUpdateCoordinator[PaybackData]):
                 counting_since=counting_since,
                 until=state.next_hour,
                 investment=config.total_investment,
+                projection_saving=state.saving,
+                projection_counting_since=_ceil_hour(state.data_start),
             )
             results[subentry_id] = CategoryResult(
                 calculating=False,
@@ -1476,6 +1478,8 @@ class ElectricityLensCoordinator(DataUpdateCoordinator[PaybackData]):
                 historical_estimated=config.historical_estimated,
                 payback=summary.payback,
                 per_year=summary.per_year,
+                projected_per_year=summary.projected_per_year,
+                projection_days=summary.projection_days,
                 years_left=summary.years_left,
                 annual_return=summary.annual_return,
                 counting_since=dt_util.utc_from_timestamp(counting_since),

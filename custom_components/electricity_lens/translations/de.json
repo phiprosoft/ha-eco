@@ -1513,8 +1513,14 @@
           },
           "historical_until": {
             "name": "Historische Daten bis"
+          },
+          "basis_days": {
+            "name": "Tage in der Berechnungsgrundlage"
           }
         }
+      },
+      "projected_saving_per_year": {
+        "name": "Hochgerechnete Jahresersparnis"
       },
       "saving_per_year": {
         "name": "Ersparnis pro Jahr"

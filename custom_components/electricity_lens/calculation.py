@@ -10,7 +10,7 @@ from bisect import bisect_right
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, tzinfo
-from math import log1p
+from math import isfinite, log1p
 
 from .const import (
     CATEGORY_HEAT_PUMP,
@@ -34,6 +34,7 @@ from .const import (
 
 HOUR = 3600.0
 DAY = 24 * HOUR
+MIN_PROJECTION_DAYS = 90
 YEAR = 365.25 * DAY
 # Below this an hour's import is too small to derive a price from its costs.
 MIN_PRICED_ENERGY = 0.01
@@ -701,6 +702,10 @@ class Summary:
     """Share of the investment the savings have covered, in percent."""
     per_year: float | None
     """Average saving per year, once there are twelve months of data."""
+    projected_per_year: float | None
+    """Annualized recent saving after a minimum measured period."""
+    projection_days: int | None
+    """Days of computed category history behind the annualized estimate."""
     yearly_from: float
     """When the yearly average becomes available."""
     years_left: float | None
@@ -742,6 +747,8 @@ def summarize(
     counting_since: float,
     until: float,
     investment: float | None,
+    projection_saving: float | None = None,
+    projection_counting_since: float | None = None,
 ) -> Summary:
     """Return payback figures, leaving out what the data cannot support."""
     yearly_from = counting_since + YEAR
@@ -749,6 +756,22 @@ def summarize(
     per_year = None
     if until >= yearly_from:
         per_year = saving / years
+    projected_per_year = None
+    projection_days = None
+    projection_duration = (
+        until - projection_counting_since
+        if projection_saving is not None and projection_counting_since is not None
+        else 0.0
+    )
+    if (
+        projection_saving is not None
+        and projection_counting_since is not None
+        and MIN_PROJECTION_DAYS * DAY <= projection_duration < YEAR
+    ):
+        projected = projection_saving / (projection_duration / YEAR)
+        if isfinite(projected):
+            projected_per_year = projected
+            projection_days = int(projection_duration / DAY)
     payback = None
     years_left = None
     annual_return = None
@@ -762,6 +785,8 @@ def summarize(
     return Summary(
         payback=payback,
         per_year=per_year,
+        projected_per_year=projected_per_year,
+        projection_days=projection_days,
         yearly_from=yearly_from,
         years_left=years_left,
         annual_return=annual_return,

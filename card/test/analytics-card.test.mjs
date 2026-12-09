@@ -324,6 +324,17 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
       "2026-01-28", "Observed", "Missing data", "Not applicable",
     ]);
     assert.equal(tableRows[28].childNodes[1].textContent, "Forecast");
+    card._result.historical_low[0] = null;
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    const updatedTable = nodes.find(
+      (node) => node.tag === "details" && node.childNodes[0]?.textContent === "Daily values table",
+    );
+    const updatedRows = descendants(updatedTable).find((node) => node.tag === "tbody").childNodes;
+    assert.equal(
+      updatedRows[28].childNodes[3].childNodes[1].textContent,
+      "Observed range: Not available",
+    );
     assert.ok(nodes.some((node) => node.textContent === "Walk-forward windows"));
     assert.ok(nodes.some((node) => node.textContent?.includes("expanding histories")));
     assert.ok(nodes.some((node) => node.textContent === "90% band / past range (kWh)"));
@@ -336,6 +347,14 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
     assert.ok(nodes.some((node) => node.textContent === "Empirisches 90%-Intervall"));
     assert.ok(nodes.some((node) => node.textContent === "6 von 7 vollständig"));
     assert.ok(nodes.some((node) => node.textContent === "Tageswerte als Tabelle"));
+    const germanTable = nodes.find(
+      (node) => node.tag === "details" && node.childNodes[0]?.textContent === "Tageswerte als Tabelle",
+    );
+    const germanRows = descendants(germanTable).find((node) => node.tag === "tbody").childNodes;
+    assert.equal(
+      germanRows[28].childNodes[3].childNodes[1].textContent,
+      "Beobachtete Spanne: Nicht verfügbar",
+    );
     assert.ok(nodes.some((node) => node.textContent === "Walk-forward-Fenster"));
     assert.ok(nodes.some((node) => node.textContent === "Modellvergleich in Woche 3"));
     card._result.daily_history[27] = 1;

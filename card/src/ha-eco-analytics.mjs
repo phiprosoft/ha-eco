@@ -728,6 +728,9 @@ function register() {
       const format = (n, unit = "") => typeof n === "number" && Number.isFinite(n)
         ? new Intl.NumberFormat(language(this._hass), { maximumFractionDigits: 2 }).format(n) + (unit ? " " + unit : "")
         : "—";
+      const formatRange = (low, high) => Number.isFinite(low) && Number.isFinite(high)
+        ? format(low) + " – " + format(high)
+        : t.missing;
       const style = el("style");
       style.textContent = DASHBOARD_STYLE;
       const card = el("ha-card");
@@ -1071,8 +1074,8 @@ function register() {
           dateHeading.setAttribute("scope", "row");
           const ranges = el("td");
           ranges.append(
-            el("span", result.forecast_low?.[day] == null || result.forecast_high?.[day] == null ? t.missing : format(result.forecast_low[day]) + " – " + format(result.forecast_high[day])),
-            el("small", t.range + ": " + format(result.historical_low[day]) + " – " + format(result.historical_high[day]), "secondary"),
+            el("span", formatRange(result.forecast_low?.[day], result.forecast_high?.[day])),
+            el("small", t.range + ": " + formatRange(result.historical_low?.[day], result.historical_high?.[day]), "secondary"),
           );
           row.append(
             dateHeading,

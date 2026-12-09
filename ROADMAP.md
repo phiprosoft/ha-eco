@@ -78,9 +78,9 @@ separate authorization.
   a ten-percent span of the median's magnitude and preserves ordering for
   negative medians, with a floating-point tolerance at the exact boundary;
   pure and Home Assistant statistic regressions cover negative rates and the
-  exact threshold. Code head `0a882f3` passes both GitHub workflows with 384
-  Python tests at 99% integration coverage and 81 card tests. Field validation
-  with a live dynamic tariff remains open.
+  exact threshold. The current PR head `ba03f4f` passes both GitHub workflows
+  with 384 Python tests at 99% integration coverage and 81 card tests. Field
+  validation with a live dynamic tariff remains open.
 
 - **Scheduled reports (in progress, 2026-12-09):** added the initial
   response-only `electricity_lens.report` HA action for completed local day,
@@ -142,7 +142,7 @@ separate authorization.
   HACS. The complete HA suite is not runnable on this Windows host because its
   pytest plugin imports `fcntl`.
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged. Exact code head `0a882f3` passes GitHub `Validate` and
+  unmerged. Exact PR head `ba03f4f` passes GitHub `Validate` and
   `CI/CD Pipeline`: 384 Python tests, 99% total integration coverage, 81 card
   tests, Ruff, formatting, Pyright and generated-file checks; `hassfest` and
   HACS pass too. The new EPREL declarations and negative-price behavior are
@@ -150,7 +150,9 @@ separate authorization.
   The local Windows checks cover the isolated modules and card suite, since
   Home Assistant's pytest plugin cannot initialize there because it imports
   Unix-only `fcntl`. The PR branch is not installed in HA, so v0.38 is still
-  under development and is not yet a HA installation package or release.
+  under development and is not yet a HA installation package or release. A live
+  authenticated check on 2026-12-09 confirmed the installed analytics page loads
+  current recorder-backed data; it does not exercise the PR features.
 
 - Analytics loading and input-change messages use polite live status, while
   failures in the main analysis, catalogue, weather, battery and

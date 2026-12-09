@@ -132,8 +132,8 @@ separate authorization.
   HACS. The complete HA suite is not runnable on this Windows host because its
   pytest plugin imports `fcntl`.
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged. Exact code head `02b92d5` passes GitHub `Validate` and
-  `CI/CD Pipeline`: 382 Python tests, 99% total integration coverage, 81 card
+  unmerged. Exact code head `f358758` passes GitHub `Validate` and
+  `CI/CD Pipeline`: 383 Python tests, 99% total integration coverage, 81 card
   tests, Ruff, formatting, Pyright and generated-file checks; `hassfest` and
   HACS pass too. The new EPREL declarations are included in those tests.
   The local Windows checks cover the isolated modules and card suite, since
@@ -441,5 +441,7 @@ separate authorization.
   present. The card labels it as tariff saving in English and German and
   identifies the 30-day rate scenario as an extension of the recent weekly
   value, not a future-price forecast or behavioral savings estimate. WebSocket
-  and card regression coverage uses the existing statistic; field validation
-  and further savings-opportunity analysis remain open.
+  and card regression coverage uses the existing statistic; 383 Python tests
+  pass at 99% integration coverage, and 81 card tests pass. Live field
+  validation remains open: the authenticated HA dashboard currently reports a
+  disconnected WebSocket, and the PR branch is not installed.

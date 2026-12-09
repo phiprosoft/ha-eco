@@ -35,6 +35,15 @@ separate authorization.
   data-quality and settings disclosures, Home Assistant navigation and the area
   and metric selectors; the accessibility tree reported focus at each control.
   Focus styling and screen-reader behavior remain unchecked.
+- **Live gap-state check (2026-12-09):** after the authenticated HA analytics
+  view reconnected, the installed v0.37.1 dashboard rendered the current
+  household analysis at a 718×724 browser viewport. The latest seven-day total
+  remained unavailable while the chart explicitly marked the missing 2026-12-03
+  observation; a preceding complete week and the next-week rate scenario were
+  still shown separately. The document had no horizontal overflow and the
+  browser console returned no warnings or errors. The embedded browser does not
+  expose viewport resizing in this session, so this pass adds no new responsive
+  sizes; it does not exercise PR code, the report workflow or dark theme.
 
 ## Priorities
 

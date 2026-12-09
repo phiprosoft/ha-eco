@@ -129,7 +129,7 @@ separate authorization.
   HACS. The complete HA suite is not runnable on this Windows host because its
   pytest plugin imports `fcntl`.
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `f296fbb`, which passed GitHub `Validate` and
+  unmerged at `274fb82`, which passed GitHub `Validate` and
   `CI/CD Pipeline`. The Linux quality gate reports 380 Python tests, 99% total
   integration coverage, 100% in `reports.py` and `analytics.py`, 98% in
   `services.py`, 81 card tests, Ruff, Pyright and generated-file checks;
@@ -402,7 +402,8 @@ separate authorization.
   show how many of the latest seven days are complete directly below the recent
   total. A missing day keeps the total unavailable; the new detail makes that
   state easier to interpret without treating gaps as zero. English and German
-  strings and a rendering regression case are covered. All 81 frontend tests,
-  TypeScript checking and the generated frontend build pass locally. The live
-  HA view is still running the installed v0.37.1 build, so this branch change
-  has not been visually checked in HA.
+  strings and a rendering regression case are covered. At `274fb82`, GitHub
+  CI passes 380 Python tests at 99% integration coverage and 81 frontend tests;
+  TypeScript, Ruff, Pyright, generated-file checks, HACS and hassfest also pass.
+  The live HA view is still running the installed v0.37.1 build, so this branch
+  change has not been visually checked in HA.

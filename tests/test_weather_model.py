@@ -68,6 +68,26 @@ def test_holdout_and_extrapolation() -> None:
     assert result["total"] is None
 
 
+def test_weather_model_is_unavailable_when_baseline_wins_holdout() -> None:
+    temperatures = [2, 4, 6, 8, 10, 12, 14] * 4
+    demand = [2 + 3 * (18 - temperature) for temperature in temperatures[:21]]
+    demand.extend([32] * 7)
+    result = weather_estimate(
+        {
+            "demand": demand,
+            "past_c": [temperature for temperature in temperatures for _ in range(24)],
+            "future_c": [6] * 168,
+        }
+    )
+    assert result["test_days"] == 7
+    assert result["test_mae"] is not None
+    assert result["baseline_mae"] is not None
+    assert result["test_mae"] > result["baseline_mae"]
+    assert result["model"] is None
+    assert result["daily"] == [None] * 7
+    assert result["total"] is None
+
+
 def test_insufficient_or_unrelated_training() -> None:
     for past, demand in (
         ([None] * 672, [1] * 28),

@@ -293,6 +293,14 @@ separate authorization.
   is active. A synthetic regression case reduces squared fitting error against
   the former clipped-intercept method; this does not establish real-world
   forecast accuracy or replace independent field validation.
+- **Weather model selection (in progress, 2026-12-09):** keep the seven-day
+  temperature model only when its untouched test-week MAE is no worse than the
+  constant-demand baseline. Otherwise leave its forecast unavailable while
+  retaining both errors for review. An unrelated constant-demand holdout
+  regression proves the baseline can reject a misleading weather fit. Pure
+  weather regressions, Ruff, formatting, Pyright, all 81 card tests, TypeScript
+  checking and the generated asset build pass locally. Linux Home Assistant CI
+  and real-device validation are pending.
 - The new 15/60-minute scenario has tests for negative prices, gaps, PV
   opportunity costs, explicit grid-only inputs and hourly compatibility. The
   card's automated test covers manual 15-minute input and grid-only selection;

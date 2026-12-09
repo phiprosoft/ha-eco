@@ -144,7 +144,10 @@ def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
         average = mean(y for _, y in training)
         errors = [abs(_predict(held_out, x) - y) for x, y in testing]
         baseline = [abs(average - y) for _, y in testing]
-    model = _fit(_pairs(demand, past)) if held_out is not None else None
+    # Keep the weather projection only when its untouched week demonstrates
+    # at least as much accuracy as the constant-demand baseline.
+    validated = bool(errors) and mean(errors) <= mean(baseline)
+    model = _fit(_pairs(demand, past)) if held_out is not None and validated else None
     predictions = [
         _predict(model, x) if model is not None and x is not None else None
         for x in future

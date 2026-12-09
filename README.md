@@ -305,7 +305,9 @@ uses the median and median absolute deviation (MAD),
 with a modified z-score threshold of 3.5. When MAD is zero, a difference above
 1% marks an unusual value to avoid division by zero. The response includes the
 method, thresholds, comparison count, anomalous dates, baseline values and
-directions. This statistical rule is an initial screening signal; it has not
+directions. It also lists runs of at least three consecutive anomalous days in
+the same direction within the report period. Missing or ordinary days break a
+run; runs do not cross report boundaries. This statistical rule is an initial screening signal; it has not
 been calibrated against field data and does not establish a cause or a sustained
 efficiency trend. The automation checks daily at the chosen time
 and runs only at the cadence you selected. In notification action templates,

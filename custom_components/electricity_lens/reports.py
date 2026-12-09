@@ -44,6 +44,15 @@ class DailyAnomaly(TypedDict):
     direction: str
 
 
+class AnomalyRun(TypedDict):
+    """Consecutive unusual dates in one direction."""
+
+    start: str
+    end: str
+    days: int
+    direction: str
+
+
 class AnomalyReport(TypedDict):
     """Robust same-weekday anomaly summary for a completed period."""
 
@@ -55,6 +64,7 @@ class AnomalyReport(TypedDict):
     threshold: float
     anomaly_dates: list[str]
     anomalies: list[DailyAnomaly]
+    sustained_runs: list[AnomalyRun]
 
 
 def _finite_sum(values: Iterable[float]) -> float | None:
@@ -309,6 +319,29 @@ def compare_daily_anomalies(
                 }
             )
 
+    runs: list[AnomalyRun] = []
+    run: AnomalyRun | None = None
+    for anomaly in sorted(anomalies, key=lambda item: item["date"]):
+        if (
+            run is not None
+            and anomaly["direction"] == run["direction"]
+            and date.fromisoformat(anomaly["date"])
+            == date.fromisoformat(run["end"]) + timedelta(days=1)
+        ):
+            run["end"] = anomaly["date"]
+            run["days"] += 1
+        else:
+            if run is not None and run["days"] >= 3:
+                runs.append(run)
+            run = {
+                "start": anomaly["date"],
+                "end": anomaly["date"],
+                "days": 1,
+                "direction": anomaly["direction"],
+            }
+    if run is not None and run["days"] >= 3:
+        runs.append(run)
+
     return {
         "method": "same_weekday_median_mad",
         "available": compared_days > 0,
@@ -318,6 +351,7 @@ def compare_daily_anomalies(
         "threshold": threshold,
         "anomaly_dates": [anomaly["date"] for anomaly in anomalies],
         "anomalies": anomalies,
+        "sustained_runs": runs,
     }
 
 

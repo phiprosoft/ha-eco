@@ -1106,6 +1106,8 @@ function register() {
           };
           item(t.weatherTrain, weather.train_days, "/ 21"); item(t.weatherTest, weather.test_days, "/ 7");
           item(t.mae, weather.test_mae, unit); item(t.baselineError, weather.baseline_mae, unit);
+          item(t.rmse, weather.test_rmse, unit); item(t.baselineRmse, weather.baseline_rmse, unit);
+          item(t.bias, weather.test_bias, unit); item(t.baselineBias, weather.baseline_bias, unit);
           item(t.weatherSlope, weather.model?.kwh_per_degree_day, "kWh");
           item(t.weatherBaseLoad, weather.model?.base_kwh, "kWh");
           item(t.future, weather.total, unit); item(t.weatherExtrapolated, weather.extrapolated_days.length);

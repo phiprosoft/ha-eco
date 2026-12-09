@@ -27,6 +27,10 @@ def test_heating_model() -> None:
     assert result["test_days"] == 7
     assert result["test_mae"] == 0
     assert result["baseline_mae"] == pytest.approx(72 / 7)
+    assert result["test_rmse"] == 0
+    assert result["baseline_rmse"] == pytest.approx(12)
+    assert result["test_bias"] == 0
+    assert result["baseline_bias"] == 0
     assert result["daily"] == [38] * 7
     assert result["total"] == 266
 
@@ -63,6 +67,8 @@ def test_holdout_and_extrapolation() -> None:
     data["future_c"] = [-10] * 24 + [None] + [6] * 143
     result = weather_estimate(data)
     assert result["test_mae"] == 68
+    assert result["test_bias"] == -68
+    assert result["test_rmse"] == pytest.approx((68**2 + 12**2) ** 0.5)
     assert result["extrapolated_days"] == [0]
     assert result["daily"][1] is None
     assert result["total"] is None
@@ -82,6 +88,10 @@ def test_weather_model_is_unavailable_when_baseline_wins_holdout() -> None:
     assert result["test_days"] == 7
     assert result["test_mae"] is not None
     assert result["baseline_mae"] is not None
+    assert result["test_rmse"] is not None
+    assert result["baseline_rmse"] is not None
+    assert result["test_bias"] is not None
+    assert result["baseline_bias"] is not None
     assert result["test_mae"] > result["baseline_mae"]
     assert result["model"] is None
     assert result["daily"] == [None] * 7

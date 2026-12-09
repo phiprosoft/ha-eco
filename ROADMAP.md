@@ -81,6 +81,13 @@ separate authorization.
 
 ## Current work
 
+- **Weather forecast error metrics (in progress, 2026-12-09):** the heating
+  model and constant-demand baseline now expose MAE, RMSE and signed bias on
+  the same complete independent holdout days. Selection still uses MAE and
+  requires at least five complete days. The analytics card displays all six
+  metrics; regressions cover exact and losing forecasts. CI and HA installation
+  validation are pending.
+
 - **Negative dynamic prices (in progress, 2026-12-09):** price levels used a
   positive-only multiplicative threshold, so a seven-day median below zero
   silently disabled cheap/expensive classification. The calculation now uses

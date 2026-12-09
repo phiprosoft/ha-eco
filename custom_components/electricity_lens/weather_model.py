@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from statistics import mean
 from typing import TypedDict, cast
@@ -33,6 +34,10 @@ class WeatherEstimate(TypedDict):
     test_days: int
     test_mae: float | None
     baseline_mae: float | None
+    test_rmse: float | None
+    baseline_rmse: float | None
+    test_bias: float | None
+    baseline_bias: float | None
     daily: list[float | None]
     extrapolated_days: list[int]
     total: float | None
@@ -143,11 +148,13 @@ def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
     baseline: list[float] = []
     if held_out is not None and testing:
         average = mean(y for _, y in training)
-        errors = [abs(_predict(held_out, x) - y) for x, y in testing]
-        baseline = [abs(average - y) for _, y in testing]
+        errors = [_predict(held_out, x) - y for x, y in testing]
+        baseline = [average - y for _, y in testing]
     # Keep the weather projection only when its untouched week demonstrates
     # at least as much accuracy as the constant-demand baseline.
-    validated = len(errors) >= MIN_TEST and mean(errors) <= mean(baseline)
+    validated = len(errors) >= MIN_TEST and mean(map(abs, errors)) <= mean(
+        map(abs, baseline)
+    )
     model = _fit(_pairs(demand, past)) if held_out is not None and validated else None
     predictions = [
         _predict(model, x) if model is not None and x is not None else None
@@ -164,8 +171,18 @@ def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
         "model": model,
         "train_days": len(training),
         "test_days": len(errors),
-        "test_mae": mean(errors) if errors else None,
-        "baseline_mae": mean(baseline) if baseline else None,
+        "test_mae": mean(map(abs, errors)) if errors else None,
+        "baseline_mae": mean(map(abs, baseline)) if baseline else None,
+        "test_rmse": math.hypot(*(error / math.sqrt(len(errors)) for error in errors))
+        if errors
+        else None,
+        "baseline_rmse": math.hypot(
+            *(error / math.sqrt(len(baseline)) for error in baseline)
+        )
+        if baseline
+        else None,
+        "test_bias": mean(errors) if errors else None,
+        "baseline_bias": mean(baseline) if baseline else None,
         "daily": predictions,
         "extrapolated_days": extrapolated,
         "total": sum(value for value in predictions if value is not None)

@@ -515,7 +515,9 @@ than 100,000 state changes fall back to hourly statistics for the last 28
 complete UTC days, which cannot resolve short cycles. The read-only
 `electricity_lens/operation` command takes
 `area` and a numeric string `threshold`. It reports average energy and
-duration, idle average power, observed idle energy and excluded periods. Idle
+duration, idle average power, observed idle energy and excluded fragments.
+Several fragments may belong to one physical run when measurements have gaps.
+Idle
 energy covers measured intervals only. Idle means below the selected threshold
 and can include actual device activity; it is not necessarily avoidable standby
 use, an annual projection, or a verified saving. No device controls are

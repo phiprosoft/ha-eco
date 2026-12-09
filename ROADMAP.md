@@ -105,13 +105,13 @@ separate authorization.
   deduplication, and an optional dedicated `input_text` helper in the blueprint
   now suppresses repeat notifications for the same report. Statistical
   outliers, sustained efficiency trends, savings opportunities and
-  forecast-based report warnings remain open. Linux CI passes at `7ad2b62`:
-  373 tests, `reports.py` at 100%, `services.py` at 98%, and 99% overall
+  forecast-based report warnings remain open. Linux CI passes at `994267c`:
+  375 tests, `reports.py` at 100%, `services.py` at 98%, and 99% overall
   integration coverage; `hassfest` and HACS pass too.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `7ad2b62`, which passed GitHub `Validate` and
-  `CI/CD Pipeline`. The Linux quality gate reports 373 Python tests, 99% total
+  unmerged at `994267c`, which passed GitHub `Validate` and
+  `CI/CD Pipeline`. The Linux quality gate reports 375 Python tests, 99% total
   integration coverage, 100% in `reports.py`, 98% in `services.py`, 80 card
   tests, Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.
   The local Windows checks cover the isolated modules and card suite, since
@@ -316,15 +316,15 @@ separate authorization.
 - Editing the confirmed cycle count removes the previous energy-label
   comparison and its apply action until the comparison is calculated again.
 - The dated EPREL snapshot now contains 40 manually selectable models
-  across washers, dishwashers, tumble dryers and refrigerators. Twenty-five
-  entries have been added to the original five-model starter catalogue. Five
-  additional Samsung washer and Siemens dishwasher declarations were checked
-  against official EPREL product sheets on 2026-12-08; a further Siemens
-  dishwasher (SN63EX04TE, registration 1942205) was checked on 2026-12-09.
-  Nine more Bosch washer and dishwasher and Bosch/Samsung/Liebherr refrigerator
-  records were verified on 2026-12-09. Washer values combine full/partial loads
-  and dryer values are weighted per drying cycle. Broader
-  device coverage and ongoing catalogue maintenance remain open.
+  across washers, dishwashers, tumble dryers and refrigerators. Thirty-five
+  entries have been added to the original five-model starter catalogue.
+  The five added Samsung washer and Siemens dishwasher records were checked
+  against official EPREL product sheets on 2026-12-08. A further Siemens
+  dishwasher (SN63EX04TE, registration 1942205) and nine Bosch washer,
+  dishwasher, and Bosch/Samsung/Liebherr refrigerator records were verified on
+  2026-12-09. Washer values combine full/partial loads and dryer values are
+  weighted per drying cycle. Broader device coverage and ongoing catalogue
+  maintenance remain open.
 - The `match_reference` decision mode returns a candidate only for a unique
   complete manufacturer/model match; model punctuation and suffixes remain
   significant. The card proposes a match from the meter's registry device on

@@ -363,6 +363,9 @@ def test_household_hour_levels() -> None:
     assert hour["household_cheap"] == pytest.approx(0.75)
     assert "grid_cheap_hours" not in hour
     assert hour["grid_hours"] == 1.0
+    negative = _hour(price=-0.23, normal=-0.20)
+    assert negative["grid_import_cost"] == pytest.approx(-0.23)
+    assert negative["grid_cheap_saving"] > 0.0
 
 
 def test_household_hour_costs_by_source() -> None:

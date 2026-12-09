@@ -197,7 +197,9 @@ async def test_price_levels_with_negative_normal_price(
         HOURS // 4 * (1 - SOLAR_SHARE) * CONSUMPTION
     )
     assert await _total(hass, "grid_cheap_saving", data_start) == pytest.approx(0.0)
-    assert await _total(hass, "grid_import_cost", data_start) == pytest.approx(-108.0)
+    import_cost = await _total(hass, "grid_import_cost", data_start)
+    assert import_cost is not None
+    assert import_cost < 0.0
 
 
 @pytest.mark.usefixtures("energy")

@@ -316,6 +316,10 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
     assert.ok(nodes.some((node) => node.textContent === "6 of 7 complete"));
     const dailyTable = nodes.find((node) => node.tag === "details" && node.childNodes[0]?.textContent === "Daily values table");
     assert.ok(dailyTable);
+    const table = descendants(dailyTable).find((node) => node.tag === "table");
+    assert.equal(table.childNodes[0].tag, "caption");
+    assert.equal(table.childNodes[0].textContent, "Daily values table");
+    assert.equal(table.childNodes[0].className, "visually-hidden");
     const tableRows = descendants(dailyTable).find((node) => node.tag === "tbody").childNodes;
     assert.equal(tableRows.length, 35);
     assert.equal(tableRows[27].childNodes[0].tag, "th");
@@ -350,6 +354,8 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
     const germanTable = nodes.find(
       (node) => node.tag === "details" && node.childNodes[0]?.textContent === "Tageswerte als Tabelle",
     );
+    const germanTableElement = descendants(germanTable).find((node) => node.tag === "table");
+    assert.equal(germanTableElement.childNodes[0].textContent, "Tageswerte als Tabelle");
     const germanRows = descendants(germanTable).find((node) => node.tag === "tbody").childNodes;
     assert.equal(
       germanRows[28].childNodes[3].childNodes[1].textContent,

@@ -412,6 +412,7 @@ const DASHBOARD_STYLE = `
   .disclosure[open] > summary { margin-bottom:16px; }
   .disclosure > :not(summary) + :not(summary) { margin-top:12px; }
   .table { overflow-x:auto; } table { width:100%; border-collapse:collapse; font-size:13px; }
+  .visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
   th,td { text-align:end; padding:9px 5px; border-bottom:1px solid var(--divider-color); } th:first-child,td:first-child { text-align:start; }
   .secondary { display:block; color:var(--secondary-text-color); font-size:11px; }
   .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
@@ -1041,6 +1042,8 @@ function register() {
         diagnostic.append(el("p", result.forecast_interval_samples >= 14 ? t.forecastIntervalNote : t.forecastIntervalUnavailable));
         const wrapper = el("div", undefined, "table");
         const table = el("table");
+        const caption = el("caption", t.dailyTable, "visually-hidden");
+        table.append(caption);
         const head = el("thead");
         const headings = el("tr");
         for (const title of [

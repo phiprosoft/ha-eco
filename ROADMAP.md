@@ -460,6 +460,13 @@ separate authorization.
   TypeScript, Ruff, Pyright, generated-file checks, HACS and hassfest also pass.
   Live HA and screen-reader review remain pending because the installed
   instance still runs v0.37.1.
+- **Accessible table name (implemented, 2026-12-09):** the 35-row observed and
+  forecast table now has a localized, visually hidden `<caption>`, so assistive
+  technology can identify the table independently of its surrounding disclosure.
+  The existing row and column headers and missing-data labels remain intact.
+  English/German regressions pass; all 81 frontend tests, TypeScript checking and
+  the generated card build pass locally. Screen-reader announcement order still
+  needs live validation against the PR build.
 - **Scheduled forecast-budget alert (in progress, 2026-12-09):** connect an
   enabled HA Eco cost forecast sensor to the bilingual scheduled-report
   blueprint. The new alert compares the sensor's existing 30-day rate scenario

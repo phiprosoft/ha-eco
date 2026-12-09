@@ -239,6 +239,12 @@ test("editing analysis inputs removes stale results and disables export", async 
     assert.equal(idleStat.childNodes[1].textContent, "1 h");
     const idleEnergy = nodes.find((node) => node.childNodes?.[0]?.textContent === "Observed idle energy");
     assert.equal(idleEnergy.childNodes[1].textContent, "0.01 kWh");
+    card._hass.language = "de";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent?.includes("Eco-40–60-Programm, gewichtete Beladungen")));
+    assert.ok(nodes.some((node) => node.textContent?.includes("kWh/Zyklus")));
+    card._hass.language = "en";
     card._operation.method = "hourly_statistics";
     card._operation.idle_energy_kwh = null;
     card._render();

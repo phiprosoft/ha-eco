@@ -77,7 +77,9 @@ separate authorization.
   silently disabled cheap/expensive classification. The calculation now uses
   a ten-percent span of the median's magnitude and preserves ordering for
   negative medians; pure and Home Assistant statistic regressions cover it.
-  CI validation is pending.
+  Code head `dca4aa8` passes both GitHub workflows with 384 Python tests at
+  99% integration coverage and 81 card tests. Field validation with a live
+  dynamic tariff remains open.
 
 - **Scheduled reports (in progress, 2026-12-09):** added the initial
   response-only `electricity_lens.report` HA action for completed local day,
@@ -139,10 +141,11 @@ separate authorization.
   HACS. The complete HA suite is not runnable on this Windows host because its
   pytest plugin imports `fcntl`.
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged. Exact code head `f358758` passes GitHub `Validate` and
-  `CI/CD Pipeline`: 383 Python tests, 99% total integration coverage, 81 card
+  unmerged. Exact code head `dca4aa8` passes GitHub `Validate` and
+  `CI/CD Pipeline`: 384 Python tests, 99% total integration coverage, 81 card
   tests, Ruff, formatting, Pyright and generated-file checks; `hassfest` and
-  HACS pass too. The new EPREL declarations are included in those tests.
+  HACS pass too. The new EPREL declarations and negative-price behavior are
+  included in those tests.
   The local Windows checks cover the isolated modules and card suite, since
   Home Assistant's pytest plugin cannot initialize there because it imports
   Unix-only `fcntl`. The PR branch is not installed in HA, so v0.38 is still
@@ -448,7 +451,7 @@ separate authorization.
   present. The card labels it as tariff saving in English and German and
   identifies the 30-day rate scenario as an extension of the recent weekly
   value, not a future-price forecast or behavioral savings estimate. WebSocket
-  and card regression coverage uses the existing statistic; 383 Python tests
+  and card regression coverage uses the existing statistic; 384 Python tests
   pass at 99% integration coverage, and 81 card tests pass. Live field
   validation remains open: the authenticated HA dashboard currently reports a
   disconnected WebSocket, and the PR branch is not installed.

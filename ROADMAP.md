@@ -293,17 +293,16 @@ separate authorization.
   is active. A synthetic regression case reduces squared fitting error against
   the former clipped-intercept method; this does not establish real-world
   forecast accuracy or replace independent field validation.
-- **Weather model selection (implemented, field validation pending, 2026-12-09):** keep the seven-day
-  temperature model only when its untouched test-week MAE is no worse than the
-  constant-demand baseline. Otherwise leave its forecast unavailable while
-  retaining both errors for review. An unrelated constant-demand holdout
-  regression proves the baseline can reject a misleading weather fit. At code
-  head `189f775`, GitHub CI passes 389 Python tests at 99% integration coverage,
+- **Weather model selection (implemented, field validation pending, 2026-12-09):**
+  keep the seven-day temperature model only when at least five test days are
+  complete and its untouched test-week MAE is no worse than the constant-demand
+  baseline. Otherwise leave its forecast unavailable while retaining both
+  errors for review. Regressions cover a constant-demand holdout where the
+  fitted weather model loses and a week with only four comparable days. At code
+  head `f5907d2`, GitHub CI passes 390 Python tests at 99% integration coverage,
   all 81 frontend tests, Ruff, formatting, Pyright, generated-file checks, HACS
   and hassfest. Live validation remains open because HA still runs the published
   v0.37.1 build; the model is also not validated across longer seasonal datasets.
-  Follow-up code head `0c05038` also requires at least five complete holdout
-  days; its full CI validation is running.
 - The new 15/60-minute scenario has tests for negative prices, gaps, PV
   opportunity costs, explicit grid-only inputs and hourly compatibility. The
   card's automated test covers manual 15-minute input and grid-only selection;

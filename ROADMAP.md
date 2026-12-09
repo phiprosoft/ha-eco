@@ -93,10 +93,11 @@ separate authorization.
   Python tests at 99% total integration coverage; `reports.py` has 100% and
   `services.py` 98% line coverage. Ruff, Pyright, generated-file checks,
   `hassfest` and HACS also pass at the latest validated code revision. The
-  report aggregator now maps UTC-hour statistics into local calendar dates,
-  including fractional-hour UTC offsets and 23/25-hour DST days; a missing
-  expected statistic still makes the day unavailable. Regression cases cover
-  Kathmandu and both Berlin clock changes. The
+  report aggregator now aligns expected UTC-hour starts with local report
+  windows, including fractional-hour UTC offsets and 23/25-hour DST days. A
+  missing expected statistic still makes the day unavailable; no partial-hour
+  energy is estimated. Regression cases cover Kathmandu and both Berlin clock
+  changes. The
   deployed v0.37.1 dashboard was visually checked in HA after reconnect; this
   does not verify the new report action or blueprint. v0.38 remains unfinished
   and no install package is ready.

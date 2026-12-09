@@ -78,20 +78,19 @@ def _finite_ratio(numerator: float, denominator: float, scale: float) -> float |
 
 
 def _hour_starts_for_local_day(start: datetime, end: datetime) -> list[float]:
-    """Return UTC-hour statistics whose starts belong to one local day.
+    """Return UTC-hour statistics whose starts fall within the local day.
 
     Home Assistant stores hourly statistics on UTC-hour boundaries. Local
     midnight can fall between those boundaries in time zones with a fractional
-    hour UTC offset. Group the available UTC starts by their local calendar
-    date, matching HA's local-day reduction, instead of assuming midnight is
-    itself an hourly statistics boundary.
+    hour UTC offset. Start at the first UTC-hour boundary in the requested
+    window, matching the recorder query, instead of assuming midnight is itself
+    an hourly statistics boundary.
     """
     timestamps: list[float] = []
     timestamp = math.ceil(start.timestamp() / 3600) * 3600
     end_timestamp = end.timestamp()
     while timestamp < end_timestamp:
-        if datetime.fromtimestamp(timestamp, start.tzinfo).date() == start.date():
-            timestamps.append(float(timestamp))
+        timestamps.append(float(timestamp))
         timestamp += 3600
     return timestamps
 

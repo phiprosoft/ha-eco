@@ -127,7 +127,9 @@ async def test_report_action_returns_comparison_and_coverage(
     assert response["current"]["total"] == 24
     assert response["previous"]["total"] == 24
     assert response["change_percent"] == 0
-    assert response["report_id"] == "household:energy:day:2026-01-02"
+    assert response["report_id"] == (
+        f"household:energy:day:{current_start.date().isoformat()}"
+    )
     rows["sensor.energy"].clear()
     incomplete_response = await hass.services.async_call(
         DOMAIN,

@@ -105,12 +105,12 @@ separate authorization.
   deduplication, and an optional dedicated `input_text` helper in the blueprint
   now suppresses repeat notifications for the same report. Statistical
   outliers, sustained efficiency trends, savings opportunities and
-  forecast-based report warnings remain open. Linux CI passes at `491ac21`: 373 tests,
-  `reports.py` at 100%, `services.py` at 98%, and 99% overall integration
-  coverage; `hassfest` and HACS pass too.
+  forecast-based report warnings remain open. Linux CI passes at `7ad2b62`:
+  373 tests, `reports.py` at 100%, `services.py` at 98%, and 99% overall
+  integration coverage; `hassfest` and HACS pass too.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `f1792d8`, which passed GitHub `Validate` and
+  unmerged at `7ad2b62`, which passed GitHub `Validate` and
   `CI/CD Pipeline`. The Linux quality gate reports 373 Python tests, 99% total
   integration coverage, 100% in `reports.py`, 98% in `services.py`, 80 card
   tests, Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.

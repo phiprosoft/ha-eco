@@ -132,7 +132,7 @@ separate authorization.
   HACS. The complete HA suite is not runnable on this Windows host because its
   pytest plugin imports `fcntl`.
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `274fb82`, which passed GitHub `Validate` and
+  unmerged at `85c09a5`, which passed GitHub `Validate` and
   `CI/CD Pipeline`. The Linux quality gate reports 380 Python tests, 99% total
   integration coverage, 100% in `reports.py` and `analytics.py`, 98% in
   `services.py`, 81 card tests, Ruff, Pyright and generated-file checks;
@@ -415,6 +415,8 @@ separate authorization.
   seven forecast days. Use row and column headers, identify observed versus
   forecast values, and retain missing days as “Missing data.” English and
   German labels are present. The card regression check verifies the 35 rows,
-  date row headers and a missing observed value. All 81 frontend tests,
-  TypeScript checking and the generated frontend build pass locally. Live HA
-  review remains pending because the installed instance still runs v0.37.1.
+  date row headers and a missing observed value. At `85c09a5`, GitHub CI passes
+  380 Python tests at 99% integration coverage and 81 frontend tests;
+  TypeScript, Ruff, Pyright, generated-file checks, HACS and hassfest also pass.
+  Live HA and screen-reader review remain pending because the installed
+  instance still runs v0.37.1.

@@ -105,19 +105,21 @@ separate authorization.
   eight complete reference days and a minimum of six; it reports missing
   history as unavailable. Regression tests cover high and low outliers, zero
   MAD, incomplete days, insufficient history, recorder lookback and blueprint
-  alert conditions. Local Ruff, formatting and Pyright pass; the full Python
+  alert conditions. At `08e93c2`, Linux CI passes 377 tests with 99% overall
+  integration coverage, `reports.py` at 100%, and `services.py` at 98%; Ruff,
+  Pyright, generated-file checks, `hassfest` and HACS pass. The full Python
   suite cannot start on Windows because HA's pytest plugin imports Unix-only
-  `fcntl`. Linux CI is pending for this change. Field calibration, sustained
-  efficiency trends, savings opportunities and forecast-based report warnings
-  remain open. The stable report ID supports caller-side deduplication, and an
+  `fcntl`. Field calibration, sustained efficiency trends, savings
+  opportunities and forecast-based report warnings remain open. The stable
+  report ID supports caller-side deduplication, and an
   optional dedicated `input_text` helper in the blueprint suppresses repeat
   notifications for the same report. Linux CI passes at `994267c`:
   375 tests, `reports.py` at 100%, `services.py` at 98%, and 99% overall
   integration coverage; `hassfest` and HACS pass too.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `994267c`, which passed GitHub `Validate` and
-  `CI/CD Pipeline`. The Linux quality gate reports 375 Python tests, 99% total
+  unmerged at `08e93c2`, which passed GitHub `Validate` and
+  `CI/CD Pipeline`. The Linux quality gate reports 377 Python tests, 99% total
   integration coverage, 100% in `reports.py`, 98% in `services.py`, 80 card
   tests, Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.
   The local Windows checks cover the isolated modules and card suite, since

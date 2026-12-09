@@ -76,6 +76,20 @@ blueprint:
               value: budget_or_decrease
             - label: Any alert / Jede Warnung
               value: any_alert
+    notification_dedupe_entity:
+      name: Last notified report helper / Merker für zuletzt gemeldeten Bericht
+      description: >-
+        Optional. Select a dedicated input_text helper for this automation to
+        suppress duplicate notifications for the same report. Create one under
+        Helpers first. Leave empty to allow every matching run.
+        Optional. Wähle einen eigenen input_text-Helfer für diese Automation,
+        um doppelte Meldungen desselben Berichts zu unterdrücken. Lege den
+        Helfer zuerst unter Helfer an. Leer lassen, um jeden passenden Lauf
+        zuzulassen.
+      default: ""
+      selector:
+        entity:
+          domain: input_text
     increase_threshold_percent:
       name: Change threshold / Änderungsschwelle
       description: >-
@@ -98,6 +112,8 @@ variables:
   report_period: !input period
   report_notification_mode: !input notification_mode
   report_change_threshold: !input increase_threshold_percent
+  report_notification_actions: !input notification_actions
+  report_dedupe_entity: !input notification_dedupe_entity
 
 triggers:
   - trigger: time
@@ -122,7 +138,10 @@ actions:
       - conditions:
           - condition: template
             value_template: >-
-              {{ report_notification_mode == 'always'
+              {{ report_notification_actions | length > 0
+                 and (not report_dedupe_entity
+                      or states(report_dedupe_entity) != ha_eco_report.get('report_id'))
+                 and (report_notification_mode == 'always'
                  or (report_notification_mode in ['budget', 'budget_or_increase', 'budget_or_decrease', 'any_alert']
                      and ha_eco_report.budget_exceeded == true)
                  or (report_notification_mode in ['increase', 'budget_or_increase', 'any_alert']
@@ -130,7 +149,18 @@ actions:
                      and ha_eco_report.change_percent >= report_change_threshold)
                  or (report_notification_mode in ['decrease', 'budget_or_decrease', 'any_alert']
                      and ha_eco_report.change_percent is not none
-                     and ha_eco_report.change_percent <= (0 - report_change_threshold)) }}
-        sequence: !input notification_actions
+                     and ha_eco_report.change_percent <= (0 - report_change_threshold))) }}
+        sequence:
+          - sequence: !input notification_actions
+          - if:
+              - condition: template
+                value_template: >-
+                  {{ report_dedupe_entity and ha_eco_report.get('report_id') is not none }}
+            then:
+              - action: input_text.set_value
+                target:
+                  entity_id: "{{ report_dedupe_entity }}"
+                data:
+                  value: "{{ ha_eco_report.get('report_id') }}"
 
 mode: single

@@ -302,6 +302,11 @@ use `ha_eco_report.current`,
 `ha_eco_report.previous`, `ha_eco_report.budget_exceeded` and
 `ha_eco_report.report_id`.
 
+To suppress repeated notifications for the same scheduled report, create a
+dedicated `input_text` helper for that automation and select it in the
+blueprint. It stores the most recently notified report ID. Leave the selector
+empty to allow every matching scheduled run.
+
 
 The experimental, read-only WebSocket command `electricity_lens/analytics`
 provides a historical comparison and a local seven-day forecast for an area

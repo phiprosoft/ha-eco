@@ -53,9 +53,15 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
                     "at": "08:00:00",
                     "area": "household",
                     "figure": "cost",
-                    "notification_actions": [],
+                    "notification_actions": [
+                        {
+                            "action": "persistent_notification.create",
+                            "data": {"message": "test report"},
+                        }
+                    ],
                     "notification_mode": "increase",
                     "increase_threshold_percent": 25,
+                    "notification_dedupe_entity": "input_text.last_report",
                 }
             }
         },
@@ -67,8 +73,13 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
     assert automation["actions"][0]["response_variable"] == "ha_eco_report"
     assert automation["variables"]["report_notification_mode"] == "increase"
     assert automation["variables"]["report_change_threshold"] == 25
+    assert automation["variables"]["report_dedupe_entity"] == "input_text.last_report"
     notify_choice = automation["actions"][1]["choose"][0]
-    assert notify_choice["sequence"] == []
+    assert (
+        notify_choice["sequence"][0]["sequence"][0]["action"]
+        == "persistent_notification.create"
+    )
+    assert notify_choice["sequence"][1]["then"][0]["action"] == "input_text.set_value"
     condition = Template(notify_choice["conditions"][0]["value_template"], hass)
     report = {"budget_exceeded": None, "change_percent": 30}
     assert (
@@ -79,6 +90,20 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
             }
         )
         is True
+    )
+    hass.states.async_set("input_text.last_report", "same-report")
+    assert (
+        condition.async_render(
+            {
+                **automation["variables"],
+                "ha_eco_report": {
+                    "report_id": "same-report",
+                    "budget_exceeded": None,
+                    "change_percent": 30,
+                },
+            }
+        )
+        is False
     )
     assert (
         condition.async_render(

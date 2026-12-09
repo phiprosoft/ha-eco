@@ -102,9 +102,10 @@ separate authorization.
   complete period, or any of those alerts. A decrease can flag a COP decline,
   but one two-period comparison is not a sustained efficiency diagnosis or
   statistical anomaly detector. The stable report ID supports caller-side
-  deduplication; persistent alert-state deduplication, statistical outliers,
-  sustained efficiency trends, savings opportunities and forecast-based report
-  warnings remain open. Linux CI passes at `491ac21`: 373 tests,
+  deduplication, and an optional dedicated `input_text` helper in the blueprint
+  now suppresses repeat notifications for the same report. Statistical
+  outliers, sustained efficiency trends, savings opportunities and
+  forecast-based report warnings remain open. Linux CI passes at `491ac21`: 373 tests,
   `reports.py` at 100%, `services.py` at 98%, and 99% overall integration
   coverage; `hassfest` and HACS pass too.
 

@@ -380,6 +380,16 @@ excluded from both sides of the adaptive comparison.
 The historical baseline never modifies recorded statistics or controls
 devices. Manufacturer reference datasets are not included.
 
+In addition to the final-week holdout, the standard weekday-mean forecast is
+evaluated with two expanding-history, out-of-sample windows: week three is
+predicted from the first two weeks, then week four from the first three. The
+analysis reports the number of comparable windows and days plus MAE, RMSE and
+signed bias across their paired days. Week three becomes training data in the
+second window, so these short rolling-origin metrics are diagnostic evidence,
+not independent long-term validation or a guarantee of future accuracy. Ratio
+figures forecast each component separately and divide the results, matching the
+production forecast method.
+
 ### Weather-dependent heating forecast
 
 For household, heating and individual-device energy or heat figures, the

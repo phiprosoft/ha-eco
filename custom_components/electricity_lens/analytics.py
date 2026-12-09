@@ -32,6 +32,11 @@ class Analytics(TypedDict):
     mae: float | None
     rmse: float | None
     bias: float | None
+    rolling_test_windows: int
+    rolling_test_days: int
+    rolling_mae: float | None
+    rolling_rmse: float | None
+    rolling_bias: float | None
     coverage_percent: float
     complete_days: int
     daily_history: list[float | None]
@@ -219,6 +224,66 @@ def _scenario(total: float | None, days: int) -> float | None:
     return value if math.isfinite(value) else None
 
 
+def _rolling_origin_windows(
+    days: Sequence[float | None],
+) -> list[tuple[Sequence[float | None], list[float | None]]]:
+    """Return week-three and week-four holdouts from expanding histories."""
+    return [
+        (days[origin : origin + DAYS_PER_WEEK], _forecast(days[:origin]))
+        for origin in (2 * DAYS_PER_WEEK, 3 * DAYS_PER_WEEK)
+    ]
+
+
+def _rolling_ratio_windows(
+    numerator: Sequence[float | None],
+    denominator: Sequence[float | None],
+    scale: float,
+) -> list[tuple[list[float | None], list[float | None]]]:
+    """Forecast ratio holdouts by dividing each expanding component forecast."""
+    result: list[tuple[list[float | None], list[float | None]]] = []
+    for origin in (2 * DAYS_PER_WEEK, 3 * DAYS_PER_WEEK):
+        actual = _ratio_series(
+            numerator[origin : origin + DAYS_PER_WEEK],
+            denominator[origin : origin + DAYS_PER_WEEK],
+            scale,
+        )
+        predicted = _ratio_series(
+            _forecast(numerator[:origin]),
+            _forecast(denominator[:origin]),
+            scale,
+        )
+        result.append((actual, predicted))
+    return result
+
+
+def _rolling_metrics(
+    windows: Sequence[tuple[Sequence[float | None], Sequence[float | None]]],
+) -> tuple[int, int, float | None, float | None, float | None]:
+    """Summarize paired errors from multiple out-of-sample forecast windows."""
+    errors: list[float] = []
+    tested_windows = 0
+    for actual, predicted in windows:
+        window_errors = [
+            forecast - observed
+            for forecast, observed in zip(predicted, actual, strict=True)
+            if forecast is not None
+            and observed is not None
+            and math.isfinite(forecast - observed)
+        ]
+        if window_errors:
+            tested_windows += 1
+            errors.extend(window_errors)
+    return (
+        tested_windows,
+        len(errors),
+        mean(abs(error) for error in errors) if errors else None,
+        math.hypot(*(error / math.sqrt(len(errors)) for error in errors))
+        if errors
+        else None,
+        mean(errors) if errors else None,
+    )
+
+
 def _summarize(
     *,
     days: list[float | None],
@@ -228,6 +293,7 @@ def _summarize(
     predictions: list[float | None],
     total: float | None,
     held_out: list[float | None],
+    rolling_windows: Sequence[tuple[Sequence[float | None], Sequence[float | None]]],
     additive: bool,
 ) -> Analytics:
     actual = days[-DAYS_PER_WEEK:]
@@ -262,6 +328,9 @@ def _summarize(
     interval_test_hits = sum(
         low <= observed <= high for observed, low, high in interval_test_pairs
     )
+    rolling_windows_tested, rolling_days, rolling_mae, rolling_rmse, rolling_bias = (
+        _rolling_metrics(rolling_windows)
+    )
     return {
         "valid_hours": valid_hours,
         "expected_hours": expected_hours,
@@ -276,6 +345,11 @@ def _summarize(
         if errors
         else None,
         "bias": mean(errors) if errors else None,
+        "rolling_test_windows": rolling_windows_tested,
+        "rolling_test_days": rolling_days,
+        "rolling_mae": rolling_mae,
+        "rolling_rmse": rolling_rmse,
+        "rolling_bias": rolling_bias,
         "coverage_percent": valid_hours / expected_hours * 100,
         "complete_days": sum(value is not None for value in days),
         "daily_history": days,
@@ -325,6 +399,7 @@ def analyze(hours: Sequence[float | None]) -> Analytics:
         predictions=predictions,
         total=_complete_sum(predictions),
         held_out=_forecast(days[:-DAYS_PER_WEEK]),
+        rolling_windows=_rolling_origin_windows(days),
         additive=True,
     )
 
@@ -372,5 +447,6 @@ def analyze_ratio(
             _forecast(bottom_days[:-DAYS_PER_WEEK]),
             scale,
         ),
+        rolling_windows=_rolling_ratio_windows(top_days, bottom_days, scale),
         additive=False,
     )

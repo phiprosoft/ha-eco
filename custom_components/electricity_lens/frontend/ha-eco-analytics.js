@@ -34,6 +34,9 @@ const EN = {
   adaptiveTitle: "Adaptive forecast", adaptiveModel: "Selected model", adaptiveTotal: "Alternative next 7 days",
   adaptiveDays: "Independent test days", adaptiveError: "Adaptive MAE/day", baselineError: "Baseline MAE/day",
   adaptiveRmse: "Adaptive RMSE/day", baselineRmse: "Baseline RMSE/day", adaptiveBias: "Adaptive bias/day", baselineBias: "Baseline bias/day",
+  rollingTestWindows: "Walk-forward windows", rollingTestDays: "Walk-forward test days",
+  rollingMae: "Walk-forward MAE/day", rollingRmse: "Walk-forward RMSE/day", rollingBias: "Walk-forward bias/day",
+  rollingNote: "The standard weekday-mean baseline is tested on weeks 3 and 4 using expanding histories. Week 3 becomes training data for week 4. This short walk-forward check is not a long-term accuracy guarantee.",
   selectionDays: "Week 3 validation days", selectionScores: "Model validation scores", selectionModel: "Candidate model", selectionMae: "MAE per day",
   mean: "Weekday average", recent_weighted: "Recent-weighted average", last_week: "Last week",
   adaptiveNote: "Selection uses week 3, evaluation uses week 4. The standard forecast remains unchanged. Errors are compared on the same available days. Bias is forecast minus observed: positive means overestimation.",
@@ -109,6 +112,9 @@ const DE = {
   adaptiveTitle: "Adaptive Prognose", adaptiveModel: "Gewähltes Modell", adaptiveTotal: "Alternative nächste 7 Tage",
   adaptiveDays: "Unabhängige Testtage", adaptiveError: "Adaptiver MAE/Tag", baselineError: "Basis-MAE/Tag",
   adaptiveRmse: "Adaptiver RMSE/Tag", baselineRmse: "Basis-RMSE/Tag", adaptiveBias: "Adaptiver Bias/Tag", baselineBias: "Basis-Bias/Tag",
+  rollingTestWindows: "Walk-forward-Fenster", rollingTestDays: "Walk-forward-Testtage",
+  rollingMae: "Walk-forward-MAE/Tag", rollingRmse: "Walk-forward-RMSE/Tag", rollingBias: "Walk-forward-Bias/Tag",
+  rollingNote: "Die Standardprognose mit Wochentagsmittel wird in Woche 3 und 4 mit wachsender Historie getestet. Woche 3 fließt als Trainingsdaten in Woche 4 ein. Diese kurze Walk-forward-Prüfung ist keine langfristige Genauigkeitsgarantie.",
   selectionDays: "Validierungstage Woche 3", selectionScores: "Modellvergleich in Woche 3", selectionModel: "Vergleichsmodell", selectionMae: "MAE pro Tag",
   mean: "Wochentagsmittel", recent_weighted: "Gewichtetes Mittel", last_week: "Letzte Woche",
   adaptiveNote: "Die Auswahl nutzt Woche 3, der Test Woche 4. Die Standardprognose bleibt unverändert. Fehler werden an denselben verfügbaren Tagen verglichen. Bias ist Prognose minus Messwert: positiv bedeutet Überschätzung.",
@@ -987,6 +993,12 @@ function register() {
         stat(t.mae, result.mae);
         stat(t.rmse, result.rmse);
         stat(t.bias, result.bias);
+        stat(t.rollingTestWindows, result.rolling_test_windows, "/ 2");
+        stat(t.rollingTestDays, result.rolling_test_days, "/ 14");
+        stat(t.rollingMae, result.rolling_mae);
+        stat(t.rollingRmse, result.rolling_rmse);
+        stat(t.rollingBias, result.rolling_bias);
+        diagnostic.append(el("p", t.rollingNote));
         stat(t.unusual, result.unusual_days.length, "/ 7");
         if (result.range_test_days != null) {
           stat(t.rangeTestDays, result.range_test_days, "/ 7");

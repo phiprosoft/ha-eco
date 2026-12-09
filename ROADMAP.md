@@ -117,8 +117,17 @@ separate authorization.
   375 tests, `reports.py` at 100%, `services.py` at 98%, and 99% overall
   integration coverage; `hassfest` and HACS pass too.
 
+- **Forecast evaluation (in progress, 2026-12-09):** the working branch adds
+  two expanding-history, out-of-sample windows for the standard weekday-mean
+  forecast and reports paired days, window count, MAE, RMSE and signed bias.
+  Ratio forecasts reproduce the production method by forecasting numerator and
+  denominator separately. German and English diagnostics explain that the
+  sequential windows are short evidence, not independent long-term validation.
+  Local card tests (80), Ruff, Pyright and arithmetic smoke checks pass; the
+  full HA suite is not runnable on this Windows host because its pytest plugin
+  imports `fcntl`. Linux CI is pending for this change.
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `08e93c2`, which passed GitHub `Validate` and
+  unmerged at `1c97f8b`, which passed GitHub `Validate` and
   `CI/CD Pipeline`. The Linux quality gate reports 377 Python tests, 99% total
   integration coverage, 100% in `reports.py`, 98% in `services.py`, 80 card
   tests, Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.

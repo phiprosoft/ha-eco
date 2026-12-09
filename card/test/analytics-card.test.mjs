@@ -246,6 +246,8 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
       forecast_start: "2026-01-29T00:00:00Z", historical_low: Array(7).fill(1),
       historical_high: Array(7).fill(2), unusual_days: [], coverage_percent: 100,
       complete_days: 28, backtest_days: 7, mae: 1, rmse: 1, bias: 0,
+      rolling_test_windows: 2, rolling_test_days: 14,
+      rolling_mae: 1.25, rolling_rmse: 1.5, rolling_bias: -0.5,
       range_test_days: 7, range_test_percent: 100, next_week_total: 7,
       adaptive: {
         model: "recent_weighted", selection_days: 6,
@@ -267,6 +269,8 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
     ]);
     assert.ok(nodes.some((node) => node.textContent === "Week 3 validation days"));
     assert.ok(nodes.some((node) => node.textContent === "Empirical 90% interval"));
+    assert.ok(nodes.some((node) => node.textContent === "Walk-forward windows"));
+    assert.ok(nodes.some((node) => node.textContent?.includes("expanding histories")));
     assert.ok(nodes.some((node) => node.textContent === "90% band / past range"));
     assert.ok(nodes.some((node) => node.textContent === "Inside 90% interval"));
     assert.ok(nodes.some((node) => node.textContent?.includes("weekday leave-one-out errors")));
@@ -275,6 +279,7 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
     card._render();
     nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent === "Empirisches 90%-Intervall"));
+    assert.ok(nodes.some((node) => node.textContent === "Walk-forward-Fenster"));
     assert.ok(nodes.some((node) => node.textContent === "Modellvergleich in Woche 3"));
   } finally {
     delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;

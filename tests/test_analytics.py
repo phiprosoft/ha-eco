@@ -31,6 +31,21 @@ def test_backtest_excludes_final_week() -> None:
     assert result["bias"] == -24
 
 
+def test_rolling_origin_backtests_include_two_out_of_sample_weeks() -> None:
+    hours = [
+        value
+        for daily in (1.0, 2.0, 3.0, 4.0)
+        for _ in range(7)
+        for value in [daily] * 24
+    ]
+    result = analyze(hours)
+    assert result["rolling_test_windows"] == 2
+    assert result["rolling_test_days"] == 14
+    assert result["rolling_mae"] == 42
+    assert result["rolling_rmse"] == pytest.approx((1800) ** 0.5)
+    assert result["rolling_bias"] == -42
+
+
 def test_empirical_interval_uses_only_training_errors_for_holdout() -> None:
     result = analyze([1.0] * 504 + [2.0] * 168)
     assert result["forecast_interval_level_percent"] == 90
@@ -175,6 +190,11 @@ def test_ratio_is_weighted_by_energy() -> None:
     assert result["forecast_low"] == result["forecast_high"] == result["next_week"]
     assert result["interval_test_days"] == result["interval_test_hits"] == 7
     assert result["interval_test_percent"] == 100
+    assert result["rolling_test_windows"] == 2
+    assert result["rolling_test_days"] == 14
+    assert (
+        result["rolling_mae"] == result["rolling_rmse"] == result["rolling_bias"] == 0
+    )
     assert result["scenario_30_days"] is None
     assert result["scenario_365_days"] is None
 

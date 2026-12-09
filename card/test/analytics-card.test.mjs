@@ -270,13 +270,13 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
     card._hass = { language: "en" };
     card._areas = [{ id: "household", name: "Household", figures: ["energy"] }];
     card._result = {
-      area: "household", figure: "energy", currency: "EUR", daily_history: Array(28).fill(1),
+      area: "household", figure: "energy", currency: "EUR", daily_history: [...Array(27).fill(1), null],
       forecast_low: Array(7).fill(0.5), forecast_high: Array(7).fill(1.5),
       forecast_interval_samples: 28, interval_test_days: 7, interval_test_percent: 100,
       next_week: Array(7).fill(1), history_start: "2026-01-01T00:00:00Z",
       forecast_start: "2026-01-29T00:00:00Z", historical_low: Array(7).fill(1),
       historical_high: Array(7).fill(2), unusual_days: [], coverage_percent: 100,
-      complete_days: 28, backtest_days: 7, mae: 1, rmse: 1, bias: 0,
+      recent_week: null, complete_days: 27, backtest_days: 6, mae: 1, rmse: 1, bias: 0,
       rolling_test_windows: 2, rolling_test_days: 14,
       rolling_mae: 1.25, rolling_rmse: 1.5, rolling_bias: -0.5,
       range_test_days: 7, range_test_percent: 100, next_week_total: 7,
@@ -300,6 +300,7 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
     ]);
     assert.ok(nodes.some((node) => node.textContent === "Week 3 validation days"));
     assert.ok(nodes.some((node) => node.textContent === "Empirical 90% interval"));
+    assert.ok(nodes.some((node) => node.textContent === "6 of 7 complete"));
     assert.ok(nodes.some((node) => node.textContent === "Walk-forward windows"));
     assert.ok(nodes.some((node) => node.textContent?.includes("expanding histories")));
     assert.ok(nodes.some((node) => node.textContent === "90% band / past range"));
@@ -310,8 +311,14 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
     card._render();
     nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent === "Empirisches 90%-Intervall"));
+    assert.ok(nodes.some((node) => node.textContent === "6 von 7 vollständig"));
     assert.ok(nodes.some((node) => node.textContent === "Walk-forward-Fenster"));
     assert.ok(nodes.some((node) => node.textContent === "Modellvergleich in Woche 3"));
+    card._result.daily_history[27] = 1;
+    card._result.recent_week = 7;
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent === "7 von 7 vollständig"));
   } finally {
     delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
   }

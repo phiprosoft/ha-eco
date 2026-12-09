@@ -398,3 +398,11 @@ separate authorization.
   tests at 99% total integration coverage and 81 card tests; Validate and
   CI/CD Pipeline (including HACS, hassfest, Ruff, Pyright and generated-file
   checks) are green. The installed PR code still needs visual validation.
+- **Recent-week coverage in the analytics overview (in progress, 2026-12-09):**
+  show how many of the latest seven days are complete directly below the recent
+  total. A missing day keeps the total unavailable; the new detail makes that
+  state easier to interpret without treating gaps as zero. English and German
+  strings and a rendering regression case are covered. All 81 frontend tests,
+  TypeScript checking and the generated frontend build pass locally. The live
+  HA view is still running the installed v0.37.1 build, so this branch change
+  has not been visually checked in HA.

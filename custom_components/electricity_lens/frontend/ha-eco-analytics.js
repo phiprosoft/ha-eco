@@ -12,6 +12,7 @@ const EN = {
   inputsChanged: "Inputs changed. Update or run the analysis again.",
   error: "Analysis unavailable. Check HA Eco and try again.",
   recent: "Last 7 days", previous: "Previous 7 days", future: "Next 7 days",
+  recentCoverage: "{count} of 7 complete",
   change: "Change", difference: "Difference from reference", coverage: "Data coverage",
   rangeTestDays: "Range test days", rangeTestCoverage: "Within earlier range", rangeTestNote: "The final week is checked against the earlier observed range for the same weekday. At most seven days are tested; this is not a calibrated prediction interval.",
   forecastIntervalSamples: "Interval errors", intervalTestDays: "Interval test days", intervalTestCoverage: "Inside 90% interval", forecastInterval: "Empirical 90% interval", intervalAndRange: "90% band / past range", forecastIntervalNote: "This empirical band uses weekday leave-one-out errors (each observed day is left out in turn) and a finite-sample 90% quantile. It needs at least 14 usable errors; coverage is checked against the untouched final week. It is not a calibrated guarantee.", forecastIntervalUnavailable: "The empirical interval is unavailable because fewer than 14 usable weekday errors remain.",
@@ -93,6 +94,7 @@ const DE = {
   inputsChanged: "Eingaben geändert. Bitte aktualisieren oder die Analyse erneut ausführen.",
   error: "Analyse nicht verfügbar. HA Eco prüfen und erneut versuchen.",
   recent: "Letzte 7 Tage", previous: "Vorherige 7 Tage", future: "Nächste 7 Tage",
+  recentCoverage: "{count} von 7 vollständig",
   change: "Änderung", difference: "Abweichung zur Referenz", coverage: "Datenabdeckung",
   rangeTestDays: "Testtage der Spanne", rangeTestCoverage: "Innerhalb früherer Spanne", rangeTestNote: "Die letzte Woche wird mit der zuvor beobachteten Spanne desselben Wochentags verglichen. Höchstens sieben Tage werden geprüft; dies ist kein kalibriertes Prognoseintervall.",
   forecastIntervalSamples: "Intervallfehler", intervalTestDays: "Intervall-Testtage", intervalTestCoverage: "Im 90%-Intervall", forecastInterval: "Empirisches 90%-Intervall", intervalAndRange: "90%-Band / frühere Spanne", forecastIntervalNote: "Dieses empirische Band nutzt Wochentagsprognosen, bei denen jeweils ein Messwert ausgelassen wird, und ein endlichstichprobenkorrigiertes 90%-Quantil. Es benötigt mindestens 14 verwendbare Fehler; die Abdeckung wird an der unangetasteten letzten Woche geprüft. Es ist keine kalibrierte Garantie.", forecastIntervalUnavailable: "Das empirische Intervall ist nicht verfügbar, weil weniger als 14 verwendbare Wochentagsfehler vorliegen.",
@@ -974,12 +976,21 @@ function register() {
       if (result) {
         const unit = metricUnit(result.figure, result.currency);
         let stats = el("div", undefined, "stats hero");
-        const stat = (name, value, suffix = unit) => {
+        const stat = (name, value, suffix = unit, detail = null) => {
           const item = el("div", undefined, "stat");
           item.append(el("span", name), el("strong", format(value, suffix)));
+          if (detail) item.append(el("small", detail, "secondary"));
           stats.append(item);
         };
-        stat(t.recent, result.recent_week);
+        const recentDays = Array.isArray(result.daily_history)
+          ? result.daily_history.slice(-7).filter(Number.isFinite).length
+          : null;
+        stat(
+          t.recent,
+          result.recent_week,
+          unit,
+          recentDays === null ? null : t.recentCoverage.replace("{count}", String(recentDays))
+        );
         stat(t.previous, result.previous_week);
         stat(t.future, result.next_week_total);
         stat(t.change, result.change_percent, "%");

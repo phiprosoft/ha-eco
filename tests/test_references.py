@@ -14,11 +14,11 @@ from custom_components.electricity_lens.references import (
 
 def test_catalogue() -> None:
     entries = reference_catalog({})["references"]
-    assert len(entries) == 44
-    assert len({entry["id"] for entry in entries}) == 44
+    assert len(entries) == 49
+    assert len({entry["id"] for entry in entries}) == 49
     assert sum(entry["category"] == "washer" for entry in entries) == 14
     assert sum(entry["category"] == "dishwasher" for entry in entries) == 10
-    assert sum(entry["category"] == "refrigerator" for entry in entries) == 9
+    assert sum(entry["category"] == "refrigerator" for entry in entries) == 14
     assert sum(entry["category"] == "tumble_dryer" for entry in entries) == 11
     assert all(
         entry["source"].startswith("https://eprel.ec.europa.eu/") for entry in entries
@@ -110,6 +110,46 @@ def test_added_samsung_and_liebherr_refrigerator_sheets() -> None:
     assert samsung_large["capacity"] == "649 L"
     assert samsung_large["value"] == 362
     assert samsung_large["energy_class"] == "E"
+
+
+def test_added_refrigerator_declarations() -> None:
+    bosch = reference_catalog({"query": "1432215"})["references"][0]
+    assert (
+        bosch["model"],
+        bosch["capacity"],
+        bosch["value"],
+        bosch["energy_class"],
+    ) == (
+        "KGN27NBEAG",
+        "255 L",
+        229,
+        "E",
+    )
+
+    samsung = [
+        reference_catalog({"query": registration})["references"][0]
+        for registration in ("2227715", "1750666", "1501946", "1768848")
+    ]
+    assert [
+        (
+            entry["id"],
+            entry["model"],
+            entry["capacity"],
+            entry["value"],
+            entry["energy_class"],
+        )
+        for entry in samsung
+    ] == [
+        ("2227715", "BRB80F30BES0", "298 L", 229, "E"),
+        ("1750666", "RB34C602EWW", "344 L", 254, "E"),
+        ("1501946", "RB38C636DB1", "386 L", 211, "D"),
+        ("1768848", "RF24BB620EB1", "674 L", 338, "E"),
+    ]
+    assert all(
+        entry["basis"] == "annual_kwh"
+        and entry["source"].endswith(f"Fiche_{entry['id']}_EN.pdf")
+        for entry in [bosch, *samsung]
+    )
 
 
 def test_samsung_and_siemens_reference_sheets() -> None:

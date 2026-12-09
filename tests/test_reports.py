@@ -515,6 +515,25 @@ def test_new_sustained_anomalies_cross_boundaries_without_repeated_alerts() -> N
     assert new_sustained_anomalies(history, current, start) == []
 
 
+def test_sustained_anomalies_from_hourly_statistics_across_report_boundary() -> None:
+    start = datetime.fromisoformat("2026-03-02T00:00:00+00:00")
+    history_start = start - timedelta(days=59)
+    rows = {
+        "energy": {
+            (history_start + timedelta(hours=hour)).timestamp(): (
+                8 / 24 if hour >= 57 * 24 else 10 / 24
+            )
+            for hour in range(60 * 24)
+        }
+    }
+    history = aggregate_report(rows, ["energy"], history_start, start)
+    current = aggregate_report(rows, ["energy"], start, start + timedelta(days=1))
+    result = new_sustained_anomalies(history["daily"], current["daily"], start.date())
+    assert result == [
+        {"start": "2026-02-28", "end": "2026-03-02", "days": 3, "direction": "decrease"}
+    ]
+
+
 def test_daily_anomalies_roll_forward_within_report() -> None:
     start = datetime.fromisoformat("2026-01-05").date()
     days: list[DailyReport] = [

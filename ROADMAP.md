@@ -81,6 +81,15 @@ separate authorization.
 
 ## Current work
 
+- **Consecutive anomaly alerts (2026-12-09):** reports identify runs of at
+  least three unusual days in the same direction. The optional sustained
+  decrease notification uses the previous three days across report boundaries
+  and triggers only when a run first reaches three days in the current report.
+  Missing days break a run. Local tests cover gaps, ongoing runs and aggregation
+  from hourly statistics. At `0c6b337`, the Linux quality gate, HACS and
+  hassfest pass. This remains a statistical screening signal requiring field
+  calibration; weather and operating conditions can affect efficiency figures.
+
 - **Device power coverage (2026-12-09):** coverage is explicitly measured
   against the requested seven-day window. The normal recorder adapter already
   inserts both window boundaries, so its denominator was already seven days;

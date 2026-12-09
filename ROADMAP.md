@@ -410,3 +410,11 @@ separate authorization.
   TypeScript, Ruff, Pyright, generated-file checks, HACS and hassfest also pass.
   The live HA view is still running the installed v0.37.1 build, so this branch
   change has not been visually checked in HA.
+- **Accessible daily history table (in progress, 2026-12-09):** extend the
+  existing collapsed forecast table to include all 28 observed days and the
+  seven forecast days. Use row and column headers, identify observed versus
+  forecast values, and retain missing days as “Missing data.” English and
+  German labels are present. The card regression check verifies the 35 rows,
+  date row headers and a missing observed value. All 81 frontend tests,
+  TypeScript checking and the generated frontend build pass locally. Live HA
+  review remains pending because the installed instance still runs v0.37.1.

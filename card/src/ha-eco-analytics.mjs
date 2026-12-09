@@ -5,7 +5,7 @@ const PLAN_CARD = "ha-eco-planning-card";
 const STRATEGY = "ha-eco-analytics";
 const URL = "https://github.com/phiprosoft/ha-eco";
 const EN = {
-  overview: "Overview", chartTitle: "History and forecast", chartNote: "Daily values · UTC", settings: "Reference and analysis settings", diagnostics: "Data quality and details", forecastTable: "Daily forecast table", missingDay: "Missing data", sources: "Forecast sources", results: "Results", cashflow: "Discounted balance over time", year: "Year", planningNote: "Choose a scenario and enter its assumptions.",
+  overview: "Overview", chartTitle: "History and forecast", chartNote: "Daily values · UTC", settings: "Reference and analysis settings", diagnostics: "Data quality and details", dailyTable: "Daily values table", dataType: "Data type", valueColumn: "Value", notApplicable: "Not applicable", missingDay: "Missing data", sources: "Forecast sources", results: "Results", cashflow: "Discounted balance over time", year: "Year", planningNote: "Choose a scenario and enter its assumptions.",
   title: "HA Eco Analytics", area: "Area", figure: "Figure", reference: "Weekly reference",
   refresh: "Update", export: "Export CSV", loading: "Loading…", missing: "Not available",
   exportJson: "Export JSON", exportError: "Export unavailable: the analysis contains invalid data.",
@@ -87,7 +87,7 @@ const EN = {
   invalid: "Check the entered values and time range.",
 };
 const DE = {
-  overview: "Übersicht", chartTitle: "Verlauf und Prognose", chartNote: "Tageswerte · UTC", settings: "Referenzen und Analyseeinstellungen", diagnostics: "Datenqualität und Details", forecastTable: "Tagesprognose als Tabelle", missingDay: "Fehlende Daten", sources: "Prognosequellen", results: "Ergebnisse", cashflow: "Abgezinste Bilanz im Verlauf", year: "Jahr", planningNote: "Szenario wählen und Annahmen eingeben.",
+  overview: "Übersicht", chartTitle: "Verlauf und Prognose", chartNote: "Tageswerte · UTC", settings: "Referenzen und Analyseeinstellungen", diagnostics: "Datenqualität und Details", dailyTable: "Tageswerte als Tabelle", dataType: "Datenart", valueColumn: "Wert", notApplicable: "Nicht zutreffend", missingDay: "Fehlende Daten", sources: "Prognosequellen", results: "Ergebnisse", cashflow: "Abgezinste Bilanz im Verlauf", year: "Jahr", planningNote: "Szenario wählen und Annahmen eingeben.",
   title: "HA Eco Analyse", area: "Bereich", figure: "Kennzahl", reference: "Wochenreferenz",
   refresh: "Aktualisieren", export: "CSV exportieren", loading: "Lädt…", missing: "Nicht verfügbar",
   exportJson: "JSON exportieren", exportError: "Export nicht verfügbar: Die Analyse enthält ungültige Daten.",
@@ -1035,29 +1035,53 @@ function register() {
         const table = el("table");
         const head = el("thead");
         const headings = el("tr");
-        for (const title of [t.date, t.predicted + (unit ? " (" + unit + ")" : ""), t.intervalAndRange]) headings.append(el("th", title));
+        for (const title of [
+          t.date,
+          t.dataType,
+          t.valueColumn + (unit ? " (" + unit + ")" : ""),
+          t.intervalAndRange + (unit ? " (" + unit + ")" : ""),
+        ]) {
+          const heading = el("th", title);
+          heading.setAttribute("scope", "col");
+          headings.append(heading);
+        }
         head.append(headings);
         table.append(head);
         const rows = el("tbody");
+        for (let day = 0; day < result.daily_history.length; day++) {
+          const row = el("tr");
+          const dateHeading = el("th", utcDay(result.history_start, day));
+          dateHeading.setAttribute("scope", "row");
+          row.append(
+            dateHeading,
+            el("td", t.actual),
+            el("td", result.daily_history[day] == null ? t.missingDay : format(result.daily_history[day])),
+            el("td", t.notApplicable),
+          );
+          rows.append(row);
+        }
         for (let day = 0; day < result.next_week.length; day++) {
           const row = el("tr");
+          const dateHeading = el("th", utcDay(result.forecast_start, day));
+          dateHeading.setAttribute("scope", "row");
           const ranges = el("td");
           ranges.append(
             el("span", result.forecast_low?.[day] == null || result.forecast_high?.[day] == null ? t.missing : format(result.forecast_low[day]) + " – " + format(result.forecast_high[day])),
             el("small", t.range + ": " + format(result.historical_low[day]) + " – " + format(result.historical_high[day]), "secondary"),
           );
           row.append(
-            el("td", utcDay(result.forecast_start, day)),
-            el("td", format(result.next_week[day])),
+            dateHeading,
+            el("td", t.predicted),
+            el("td", result.next_week[day] == null ? t.missingDay : format(result.next_week[day])),
             ranges,
           );
           rows.append(row);
         }
         table.append(rows);
         wrapper.append(table);
-        const forecastDetails = detailsSection(t.forecastTable);
-        forecastDetails.append(wrapper);
-        diagnostic.append(forecastDetails, el("p", t.note));
+        const dailyDetails = detailsSection(t.dailyTable);
+        dailyDetails.append(wrapper);
+        diagnostic.append(dailyDetails, el("p", t.note));
         analysisOutput.append(diagnostic);
         if (heating && this._weatherError) additional.append(announce(el("p", t.error), "alert"));
         if (heating && this._weather) {

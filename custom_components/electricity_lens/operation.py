@@ -30,6 +30,7 @@ class OperationAnalysis(TypedDict):
     median_energy_kwh: float | None
     average_duration_hours: float | None
     idle_average_watts: float | None
+    idle_energy_kwh: float | None
 
 
 class PowerOperatingPeriod(TypedDict):
@@ -53,6 +54,7 @@ class PowerOperationAnalysis(TypedDict):
     median_energy_kwh: float | None
     average_duration_hours: float | None
     idle_average_watts: float | None
+    idle_energy_kwh: float | None
 
 
 def analyze_operation(
@@ -119,6 +121,7 @@ def analyze_operation(
         if periods
         else None,
         "idle_average_watts": mean(idle) * 1000 if idle else None,
+        "idle_energy_kwh": sum(idle) if idle else None,
     }
 
 
@@ -172,6 +175,7 @@ def analyze_power_operation(
         if periods
         else None,
         "idle_average_watts": idle_watt_hours / idle_hours if idle_hours else None,
+        "idle_energy_kwh": idle_watt_hours / 1000 if idle_hours else None,
     }
 
 

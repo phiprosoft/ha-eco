@@ -423,7 +423,9 @@ a constant-demand baseline. At least 14 valid training days, sufficient
 temperature variation and positive sensitivity are required. The weather model
 is shown only when at least five of the seven test days are complete and its
 test-week MAE is no worse than the constant-demand baseline; otherwise its
-forecast is unavailable and both test errors remain visible. When it qualifies,
+forecast is unavailable and both sets of test errors remain visible. MAE,
+RMSE and signed bias use the same complete test days; bias is forecast minus
+observed, so a positive value indicates overestimation. When it qualifies,
 the model refits on all 28 days for the next seven
 UTC days. If its fitted base demand would be
 negative, it fits the sensitivity again with the base constrained to zero.
@@ -594,7 +596,7 @@ is aligned across all configured providers, requiring every provider to
 report a value for an hour. Estimated surplus subtracts the explicit constant
 base load, excluding the planned device, and does not model batteries,
 curtailment or other variable consumption. It is an estimate, not measured
-surplus. Weather-dependent demand forecasts are not implemented.
+surplus. This planning calculation does not use weather-dependent demand.
 
 ## The dashboard
 

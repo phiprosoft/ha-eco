@@ -80,10 +80,10 @@ separate authorization.
   unfinished and no install package is ready.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `eedc29b`. GitHub Actions `Validate` and `CI/CD Pipeline` both
-  completed successfully on this exact head. The Linux quality gate reports
-  352 Python tests, 99% total integration coverage, 100% in `analytics.py`, 80
-  card tests,
+  unmerged at `fd998f2`; its report-action code at `14e2289` and documentation
+  update at `fd998f2` both have green GitHub `Validate` and `CI/CD Pipeline`
+  workflows. The Linux quality gate reports 364 Python tests, 99% total
+  integration coverage, 100% in `reports.py` and `services.py`, 80 card tests,
   Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.
   The local Windows checks cover the isolated modules and card suite, since
   Home Assistant's pytest plugin cannot initialize there because it imports

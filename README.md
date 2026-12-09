@@ -501,7 +501,8 @@ operating periods with an adjustable power threshold (W). If the energy
 dashboard has a registered power sensor for the device, HA Eco examines its
 last seven days of recorded changes, converts W or kW to watts, and weights
 each reading by the time until the next sample. Gaps over 15 minutes, invalid
-samples and periods touching the history boundary are excluded. This assumes a
+samples and periods touching the history boundary are excluded. For a reading
+before the window, the gap is measured from its actual timestamp. This assumes a
 reading holds until the next change; it identifies operating periods, not
 verified appliance cycles. Coverage uses the full requested seven-day window,
 including time outside the first and last recorded samples. Unsupported power histories and histories with more

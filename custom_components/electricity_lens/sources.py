@@ -441,8 +441,22 @@ async def async_power_changes(
         ),
         None,
     )
+    next_change = next(
+        (
+            state.last_changed.timestamp()
+            for state in ordered
+            if state.last_changed.timestamp() > start
+        ),
+        end,
+    )
     samples: list[tuple[float, float | None]] = [
-        (start, _state_power_watts(start_state) if start_state is not None else None)
+        (
+            start,
+            _state_power_watts(start_state)
+            if start_state is not None
+            and min(next_change, end) - start_state.last_changed.timestamp() <= 900
+            else None,
+        )
     ]
     end_sample: tuple[float, float | None] | None = None
     for state in ordered:

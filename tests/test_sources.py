@@ -89,6 +89,45 @@ async def test_power_changes_normalize_units_and_invalid_samples(
     ]
 
 
+@pytest.mark.usefixtures("energy")
+async def test_power_changes_reject_stale_start_state(
+    hass: HomeAssistant, data_start: datetime
+) -> None:
+    entity_id = "sensor.washer_power"
+    states = {
+        entity_id: [
+            SimpleNamespace(
+                state="100",
+                attributes={"unit_of_measurement": "W"},
+                last_changed=data_start - timedelta(minutes=14),
+            ),
+            SimpleNamespace(
+                state="200",
+                attributes={"unit_of_measurement": "W"},
+                last_changed=data_start + timedelta(minutes=2),
+            ),
+        ]
+    }
+    with (
+        patch(
+            "custom_components.electricity_lens.sources.er.async_get",
+            return_value=SimpleNamespace(async_get=lambda _: object()),
+        ),
+        patch(
+            "custom_components.electricity_lens.sources.state_changes_during_period",
+            return_value=states,
+        ),
+    ):
+        samples = await async_power_changes(
+            hass,
+            entity_id,
+            data_start.timestamp(),
+            (data_start + timedelta(minutes=3)).timestamp(),
+        )
+    assert samples[0] == (data_start.timestamp(), None)
+    assert samples[1][1] == 200
+
+
 def test_parse_unified_grid() -> None:
     """The current grid format gives import, export, and prices."""
     setup = parse_preferences(PREFS)

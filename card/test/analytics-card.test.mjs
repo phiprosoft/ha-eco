@@ -74,6 +74,12 @@ test("planning sends an unknown single-hour surplus to the backend", async () =>
     assert.equal(submitted.grid_only, undefined);
     assert.equal(submitted.earliest_slot, undefined);
     assert.equal(submitted.latest_slot, undefined);
+    card.setConfig({ mode: "economics", investment: 1000, annual_saving: 150,
+      pessimistic_annual_saving: 120, optimistic_annual_saving: 225, years: 10 });
+    await card._calculate();
+    assert.equal(submittedMode, "economics");
+    assert.equal(submitted.pessimistic_annual_saving, 120);
+    assert.equal(submitted.optimistic_annual_saving, 225);
   } finally {
     delete globalThis.HTMLElement;
     delete globalThis.customElements;
@@ -97,7 +103,11 @@ test("editing a planning input removes stale results and no-window messages", as
   globalThis.HTMLElement = class { attachShadow() { this.shadowRoot = new Element("shadow"); } };
   globalThis.customElements = registry;
   globalThis.window = { customElements: registry, setInterval: () => 1 };
-  globalThis.document = { documentElement: { lang: "en" }, createElement: (tag) => new Element(tag) };
+  globalThis.document = {
+    documentElement: { lang: "en" }, createElement: (tag) => new Element(tag),
+    createElementNS: (_namespace, tag) => new Element(tag),
+    createTextNode: (text) => Object.assign(new Element("text"), { textContent: text }),
+  };
   const descendants = (node) => [node, ...node.childNodes.flatMap(descendants)];
   try {
     await import("../src/ha-eco-analytics.mjs?invalidation-test");
@@ -122,6 +132,27 @@ test("editing a planning input removes stale results and no-window messages", as
     checkbox.listeners.change();
     assert.equal(card._result, undefined);
     assert.ok(!descendants(card.shadowRoot).some((node) => node.textContent === "No complete operating window"));
+
+    card.setConfig({ mode: "economics" });
+    card._result = {
+      currency: "EUR",
+      result: {
+        nominal_balance: [-1000, 100], discounted_balance: [-1000, 80],
+        payback_year: 8, discounted_payback_year: 9, irr_percent: 8,
+        scenarios: Object.fromEntries([["pessimistic", 120], ["realistic", 150], ["optimistic", 225]].map(([key, annual_saving]) => [key, {
+          annual_saving, nominal_balance: [-1000, annual_saving],
+          discounted_balance: [-1000, annual_saving * 0.8], payback_year: 8,
+        }])),
+      },
+    };
+    card._render();
+    const nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent === "Pessimistic annual saving (optional)"));
+    assert.ok(nodes.some((node) => node.textContent?.includes("not measured savings")));
+    const scenarioRows = nodes.find((node) => node.tag === "tbody").childNodes;
+    assert.deepEqual(scenarioRows.map((row) => row.childNodes[0].textContent), [
+      "Pessimistic", "Realistic", "Optimistic",
+    ]);
   } finally {
     delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
   }

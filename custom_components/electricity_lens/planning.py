@@ -55,15 +55,22 @@ class IntervalSchedule(TypedDict):
     valid_windows: int
 
 
-class Economics(TypedDict):
-    """Nominal and discounted cash flows of an explicitly entered scenario."""
+class EconomicsCase(TypedDict):
+    """Cash-flow results for one annual-saving assumption."""
 
+    annual_saving: float
     nominal_balance: list[float]
     discounted_balance: list[float]
     cash_flow: list[float]
     payback_year: int | None
     discounted_payback_year: int | None
     irr_percent: float | None
+
+
+class Economics(EconomicsCase):
+    """Nominal, discounted and optional sensitivity case results."""
+
+    scenarios: dict[str, EconomicsCase] | None
 
 
 class Tariffs(TypedDict):
@@ -315,6 +322,47 @@ def _irr(cash_flow: list[float]) -> float | None:
     return (lower + upper) * 50
 
 
+def _economics_case(
+    *,
+    investment: float,
+    grants: float,
+    annual_saving: float,
+    annual_cost: float,
+    growth: float,
+    degradation: float,
+    discount: float,
+    years: int,
+    replacement_year: int,
+    replacement_cost: float,
+) -> EconomicsCase:
+    """Project cash flows for one annual saving assumption."""
+    initial_balance = grants - investment
+    nominal = [initial_balance]
+    discounted = [initial_balance]
+    cash_flow = [initial_balance]
+    for year in range(1, years + 1):
+        saving = annual_saving * ((1 + growth) * (1 - degradation)) ** (year - 1)
+        flow = saving - annual_cost
+        if year == replacement_year:
+            flow -= replacement_cost
+        cash_flow.append(flow)
+        nominal.append(nominal[-1] + flow)
+        discounted.append(discounted[-1] + flow / (1 + discount) ** year)
+    return {
+        "annual_saving": annual_saving,
+        "nominal_balance": nominal,
+        "discounted_balance": discounted,
+        "cash_flow": cash_flow,
+        "irr_percent": _irr(cash_flow),
+        "payback_year": next(
+            (year for year, value in enumerate(nominal) if value >= 0), None
+        ),
+        "discounted_payback_year": next(
+            (year for year, value in enumerate(discounted) if value >= 0), None
+        ),
+    }
+
+
 def economics(data: Mapping[str, object]) -> Economics:
     """Model investment, grants, annual costs, degradation and one replacement.
 
@@ -338,29 +386,58 @@ def economics(data: Mapping[str, object]) -> Economics:
     replacement_cost = _number(data.get("replacement_cost", 0), minimum=0)
     if replacement_cost and not replacement_year:
         raise InputError("A replacement cost needs a replacement year")
-    nominal = [grants - investment]
-    discounted = nominal.copy()
-    cash_flow = nominal.copy()
-    for year in range(1, years + 1):
-        saving = annual_saving * ((1 + growth) * (1 - degradation)) ** (year - 1)
-        flow = saving - annual_cost
-        if year == replacement_year:
-            flow -= replacement_cost
-        cash_flow.append(flow)
-        nominal.append(nominal[-1] + flow)
-        discounted.append(discounted[-1] + flow / (1 + discount) ** year)
-    return {
-        "nominal_balance": nominal,
-        "discounted_balance": discounted,
-        "cash_flow": cash_flow,
-        "irr_percent": _irr(cash_flow),
-        "payback_year": next(
-            (year for year, value in enumerate(nominal) if value >= 0), None
-        ),
-        "discounted_payback_year": next(
-            (year for year, value in enumerate(discounted) if value >= 0), None
-        ),
-    }
+    base = _economics_case(
+        investment=investment,
+        grants=grants,
+        annual_saving=annual_saving,
+        annual_cost=annual_cost,
+        growth=growth,
+        degradation=degradation,
+        discount=discount,
+        years=years,
+        replacement_year=replacement_year,
+        replacement_cost=replacement_cost,
+    )
+    has_pessimistic = "pessimistic_annual_saving" in data
+    has_optimistic = "optimistic_annual_saving" in data
+    if has_pessimistic != has_optimistic:
+        raise InputError("Supply both pessimistic and optimistic annual savings")
+    scenarios: dict[str, EconomicsCase] | None = None
+    if has_pessimistic and has_optimistic:
+        pessimistic = _number(data["pessimistic_annual_saving"])
+        optimistic = _number(data["optimistic_annual_saving"])
+        if pessimistic > annual_saving or optimistic < annual_saving:
+            raise InputError(
+                "Annual savings must satisfy pessimistic <= realistic <= optimistic"
+            )
+        scenarios = {
+            "pessimistic": _economics_case(
+                investment=investment,
+                grants=grants,
+                annual_saving=pessimistic,
+                annual_cost=annual_cost,
+                growth=growth,
+                degradation=degradation,
+                discount=discount,
+                years=years,
+                replacement_year=replacement_year,
+                replacement_cost=replacement_cost,
+            ),
+            "realistic": base,
+            "optimistic": _economics_case(
+                investment=investment,
+                grants=grants,
+                annual_saving=optimistic,
+                annual_cost=annual_cost,
+                growth=growth,
+                degradation=degradation,
+                discount=discount,
+                years=years,
+                replacement_year=replacement_year,
+                replacement_cost=replacement_cost,
+            ),
+        }
+    return {**base, "scenarios": scenarios}
 
 
 def tariffs(data: Mapping[str, object]) -> Tariffs:

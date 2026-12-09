@@ -525,7 +525,15 @@ a JSON-encoded `payload` string. Supported scenarios:
   discounted cash flows, payback years and the internal rate of return (IRR)
   for that scenario. IRR is available only with exactly one cash-flow sign
   change and a solution between −99.9% and 1000% per year; otherwise it is
-  unavailable. It is not a measured return or a guarantee.
+  unavailable. Optional `pessimistic_annual_saving` and
+  `optimistic_annual_saving` inputs add pessimistic, realistic (the existing
+  `annual_saving`) and optimistic cases using the same cost, growth, degradation,
+  replacement and discount assumptions. Supply both optional bounds and keep
+  pessimistic ≤ realistic ≤ optimistic. All three are explicit user-entered
+  annual-saving assumptions, not measured savings or calibrated probabilities.
+  Existing calls without the optional inputs preserve their original result
+  fields and return `scenarios: null`. This is not a measured return or a
+  guarantee.
 - `tariffs`: hourly grid `energy` and `prices`, `fixed_price`, and optional
   `dynamic_fee` and `fixed_fee` for exactly that period.
 - `emissions`: hourly grid `energy` (kWh) and `intensity` (kg CO2/kWh).

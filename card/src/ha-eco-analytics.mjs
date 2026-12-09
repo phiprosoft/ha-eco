@@ -70,6 +70,9 @@ const EN = {
   intervalProfile: "Device energy per interval (kWh, optional)", profileNote: "Enter one value per operating interval for a variable load. When provided, the profile replaces the total energy input; leave it empty for constant power.",
   referenceStart: "Reference start (hour offset)", start: "First hour (ISO date/time)",
   investment: "Investment", grants: "Grants", annualSaving: "Annual saving", annualCost: "Annual costs",
+  pessimisticSaving: "Pessimistic annual saving (optional)", optimisticSaving: "Optimistic annual saving (optional)",
+  economicCases: "Saving scenarios", scenarioCase: "Case", pessimistic: "Pessimistic", realistic: "Realistic", optimistic: "Optimistic",
+  economicScenarioNote: "All three cases use annual-saving assumptions you enter; they are scenarios, not measured savings or calibrated probabilities. Supply both optional bounds and keep pessimistic ≤ realistic ≤ optimistic.",
   growth: "Saving growth (%)", degradation: "Degradation (%)", discount: "Discount rate (%)",
   years: "Years", replacementYear: "Replacement year", replacementCost: "Replacement cost",
   fixedPrice: "Fixed price/kWh", dynamicFee: "Dynamic standing charge", fixedFee: "Fixed standing charge",
@@ -148,6 +151,9 @@ const DE = {
   intervalProfile: "Geräteenergie je Intervall (kWh, optional)", profileNote: "Für variable Leistung einen Wert je Betriebsintervall angeben. Das Profil ersetzt die Eingabe der Gesamtenergie; leer lassen für konstante Leistung.",
   referenceStart: "Vergleichsstart (Stundenoffset)", start: "Erste Stunde (ISO-Datum/Uhrzeit)",
   investment: "Investition", grants: "Förderungen", annualSaving: "Jährliche Ersparnis", annualCost: "Jährliche Kosten",
+  pessimisticSaving: "Pessimistische jährliche Ersparnis (optional)", optimisticSaving: "Optimistische jährliche Ersparnis (optional)",
+  economicCases: "Ersparnisszenarien", scenarioCase: "Fall", pessimistic: "Pessimistisch", realistic: "Realistisch", optimistic: "Optimistisch",
+  economicScenarioNote: "Alle drei Fälle nutzen eingegebene Annahmen zur jährlichen Ersparnis; es sind Szenarien, keine gemessenen Ersparnisse oder kalibrierten Wahrscheinlichkeiten. Beide optionalen Grenzen angeben und pessimistisch ≤ realistisch ≤ optimistisch einhalten.",
   growth: "Wachstum der Ersparnis (%)", degradation: "Alterung (%)", discount: "Abzinsung (%)",
   years: "Jahre", replacementYear: "Ersatzjahr", replacementCost: "Ersatzkosten",
   fixedPrice: "Festpreis/kWh", dynamicFee: "Dynamischer Grundpreis", fixedFee: "Fester Grundpreis",
@@ -1125,6 +1131,7 @@ function register() {
         price_time_field: "start", price_value_field: "value", surplus_time_field: "start", surplus_value_field: "value",
         reference_start: "0", start: "", investment: "", grants: "0",
         annual_saving: "", annual_cost: "0", growth_pct: "0", degradation_pct: "0",
+        pessimistic_annual_saving: "", optimistic_annual_saving: "",
         discount_pct: "0", years: "25", replacement_year: "0", replacement_cost: "0",
         energy_list: "", fixed_price: "", fixed_fee: "0", dynamic_fee: "0", intensity: "",
         price_entity: "", price_attribute: "forecast", price_unit: "currency",
@@ -1238,6 +1245,8 @@ function register() {
             throw new Error("Invalid interval start");
         } else if (this._mode === "economics") {
           payload = Object.fromEntries(["investment", "grants", "annual_saving", "annual_cost", "growth_pct", "degradation_pct", "discount_pct", "years", "replacement_year", "replacement_cost"].map((key) => [key, num(key)]));
+          for (const key of ["pessimistic_annual_saving", "optimistic_annual_saving"])
+            if (String(v[key]).trim()) payload[key] = num(key);
         } else if (this._mode === "tariffs") {
           payload = { energy: parseSeries(v.energy_list), prices: parseSeries(v.prices), fixed_price: num("fixed_price"),
             fixed_fee: num("fixed_fee"), dynamic_fee: num("dynamic_fee") };
@@ -1317,7 +1326,7 @@ function register() {
         checkbox.addEventListener("change", () => { this._gridOnly = checkbox.checked; invalidateResult(); });
         label.append(checkbox); fields.append(label);
       } else if (this._mode === "economics") {
-        for (const [key, title] of [["investment","investment"],["grants","grants"],["annual_saving","annualSaving"],["annual_cost","annualCost"],["growth_pct","growth"],["degradation_pct","degradation"],["discount_pct","discount"],["years","years"],["replacement_year","replacementYear"],["replacement_cost","replacementCost"]]) field(key, title);
+        for (const [key, title] of [["investment","investment"],["grants","grants"],["annual_saving","annualSaving"],["pessimistic_annual_saving","pessimisticSaving"],["optimistic_annual_saving","optimisticSaving"],["annual_cost","annualCost"],["growth_pct","growth"],["degradation_pct","degradation"],["discount_pct","discount"],["years","years"],["replacement_year","replacementYear"],["replacement_cost","replacementCost"]]) field(key, title);
       } else {
         field("energy_list", "energyList", "textarea");
         if (this._mode === "tariffs") {
@@ -1326,6 +1335,7 @@ function register() {
         } else field("intensity", "intensityList", "textarea");
       }
       form.append(fields, el("p", this._mode === "schedule_intervals" ? t.intervalNote : t.planNote));
+      if (this._mode === "economics") form.append(el("p", t.economicScenarioNote));
       if (this._mode === "schedule_intervals") form.append(el("p", t.profileNote));
       if (this._mode === "schedule" || this._mode === "schedule_intervals") {
         const sources = detailsSection(t.sources, Boolean(this._sourcesOpen));
@@ -1371,6 +1381,27 @@ function register() {
           row("discounted", format(data.discounted_balance.at(-1), currency));
           row("payback", format(data.payback_year)); row("discountedPayback", format(data.discounted_payback_year));
           row("irr", format(data.irr_percent, "%"));
+          if (data.scenarios) {
+            const table = el("table");
+            const head = el("thead");
+            const headings = el("tr");
+            for (const title of [t.scenarioCase, t.annualSaving, t.nominal, t.discounted, t.payback]) headings.append(el("th", title));
+            head.append(headings); table.append(head);
+            const rows = el("tbody");
+            for (const key of ["pessimistic", "realistic", "optimistic"]) {
+              const scenario = data.scenarios[key];
+              const line = el("tr");
+              line.append(el("td", t[key]), el("td", format(scenario.annual_saving, currency)),
+                el("td", format(scenario.nominal_balance.at(-1), currency)),
+                el("td", format(scenario.discounted_balance.at(-1), currency)),
+                el("td", format(scenario.payback_year)));
+              rows.append(line);
+            }
+            table.append(rows);
+            const wrapper = el("div", undefined, "table");
+            wrapper.append(table);
+            results.append(el("h4", t.economicCases), wrapper, el("p", t.economicScenarioNote));
+          }
         } else if (this._mode === "tariffs") {
           row("grid", format(data.energy_kwh, "kWh")); row("dynamic", format(data.dynamic_cost, currency));
           row("fixed", format(data.fixed_cost, currency)); row("plannedSaving", format(data.saving, currency));

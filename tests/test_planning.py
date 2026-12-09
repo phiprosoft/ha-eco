@@ -277,6 +277,48 @@ def test_economics_growth_and_no_payback() -> None:
         economics({"investment": 100, "annual_saving": 10, "replacement_cost": 5})
 
 
+def test_economics_optional_sensitivity_cases_preserve_realistic_result() -> None:
+    result = economics(
+        {
+            "investment": 1000,
+            "annual_saving": 150,
+            "pessimistic_annual_saving": 120,
+            "optimistic_annual_saving": 225,
+            "annual_cost": 10,
+            "years": 10,
+            "discount_pct": 5,
+        }
+    )
+    scenarios = result["scenarios"]
+    assert scenarios is not None
+    assert list(scenarios) == ["pessimistic", "realistic", "optimistic"]
+    assert scenarios["realistic"]["annual_saving"] == 150
+    assert scenarios["realistic"]["cash_flow"] == result["cash_flow"]
+    assert scenarios["pessimistic"]["payback_year"] == 10
+    assert scenarios["optimistic"]["payback_year"] == 5
+    assert (
+        scenarios["pessimistic"]["nominal_balance"][-1] < result["nominal_balance"][-1]
+    )
+    assert (
+        scenarios["optimistic"]["discounted_balance"][-1]
+        > result["discounted_balance"][-1]
+    )
+
+    with pytest.raises(InputError, match="both pessimistic and optimistic"):
+        economics(
+            {"investment": 100, "annual_saving": 20, "pessimistic_annual_saving": 10}
+        )
+    with pytest.raises(InputError, match="pessimistic <= realistic <= optimistic"):
+        economics(
+            {
+                "investment": 100,
+                "annual_saving": 20,
+                "pessimistic_annual_saving": 25,
+                "optimistic_annual_saving": 30,
+            }
+        )
+
+
 def test_tariff_comparison() -> None:
     result = tariffs(
         {

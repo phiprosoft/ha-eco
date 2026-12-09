@@ -337,16 +337,20 @@ separate authorization.
   interaction test covers reference and weather inputs; HA visual checks remain.
 - Editing the confirmed cycle count removes the previous energy-label
   comparison and its apply action until the comparison is calculated again.
-- The dated EPREL snapshot now contains 40 manually selectable models
-  across washers, dishwashers, tumble dryers and refrigerators. Thirty-five
+- The dated EPREL snapshot now contains 44 manually selectable models
+  across washers, dishwashers, tumble dryers and refrigerators. Thirty-nine
   entries have been added to the original five-model starter catalogue.
   The five added Samsung washer and Siemens dishwasher records were checked
   against official EPREL product sheets on 2026-12-08. A further Siemens
   dishwasher (SN63EX04TE, registration 1942205) and nine Bosch washer,
   dishwasher, and Bosch/Samsung/Liebherr refrigerator records were verified on
-  2026-12-09. Washer values combine full/partial loads and dryer values are
-  weighted per drying cycle. Broader device coverage and ongoing catalogue
-  maintenance remain open.
+  2026-12-09. Four more dryer sheets were verified on 2026-12-09: Bosch
+  WQG233DNPL (8 kg, 1.02 kWh/cycle, C), Siemens WT45HVA3 (8 kg, 1.32 kWh,
+  E), Electrolux EW7D495UDE (9 kg, 1.06 kWh, C), and Gorenje DG2P7E/PL
+  (7 kg, 1.25 kWh, E). These are supplier declarations under Delegated
+  Regulation (EU) 2023/2534, not measurements of household use. Washer values
+  combine full/partial loads and dryer values are weighted per drying cycle.
+  Broader device coverage and ongoing catalogue maintenance remain open.
 - The `match_reference` decision mode returns a candidate only for a unique
   complete manufacturer/model match; model punctuation and suffixes remain
   significant. The card proposes a match from the meter's registry device on

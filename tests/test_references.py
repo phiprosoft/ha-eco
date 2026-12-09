@@ -14,12 +14,12 @@ from custom_components.electricity_lens.references import (
 
 def test_catalogue() -> None:
     entries = reference_catalog({})["references"]
-    assert len(entries) == 40
-    assert len({entry["id"] for entry in entries}) == 40
+    assert len(entries) == 44
+    assert len({entry["id"] for entry in entries}) == 44
     assert sum(entry["category"] == "washer" for entry in entries) == 14
     assert sum(entry["category"] == "dishwasher" for entry in entries) == 10
     assert sum(entry["category"] == "refrigerator" for entry in entries) == 9
-    assert sum(entry["category"] == "tumble_dryer" for entry in entries) == 7
+    assert sum(entry["category"] == "tumble_dryer" for entry in entries) == 11
     assert all(
         entry["source"].startswith("https://eprel.ec.europa.eu/") for entry in entries
     )
@@ -184,6 +184,48 @@ def test_weighted_dryer_cycle_declarations() -> None:
     matched = match_reference({"brand": "Candy", "model": "GD 9N2-80"})
     assert matched["reference"] is not None
     assert matched["reference"]["id"] == "2463570"
+
+
+def test_added_2023_dryer_reference_sheets() -> None:
+    bosch = reference_catalog({"query": "2274355"})["references"][0]
+    assert (bosch["brand"], bosch["model"], bosch["capacity"]) == (
+        "Bosch",
+        "WQG233DNPL",
+        "8 kg",
+    )
+    assert bosch["value"] == 1.02
+    assert bosch["energy_class"] == "C"
+
+    siemens = reference_catalog({"query": "2114833"})["references"][0]
+    assert (siemens["brand"], siemens["model"], siemens["capacity"]) == (
+        "Siemens",
+        "WT45HVA3",
+        "8 kg",
+    )
+    assert siemens["value"] == 1.32
+    assert siemens["energy_class"] == "E"
+
+    electrolux = reference_catalog({"query": "2409814"})["references"][0]
+    assert electrolux["model"] == "EW7D495UDE 916900336"
+    assert electrolux["capacity"] == "9 kg"
+    assert electrolux["value"] == 1.06
+    assert electrolux["energy_class"] == "C"
+
+    gorenje = reference_catalog({"query": "2680432"})["references"][0]
+    assert gorenje["model"] == "DG2P7E/PL"
+    assert gorenje["capacity"] == "7 kg"
+    assert gorenje["value"] == 1.25
+    assert gorenje["energy_class"] == "E"
+    assert all(
+        entry["basis"] == "weighted_drying_cycle"
+        and entry["source"].startswith(
+            "https://eprel.ec.europa.eu/fiches/tumbledryers20232534/"
+        )
+        for entry in (bosch, siemens, electrolux, gorenje)
+    )
+    assert compare_reference({"id": "2274355", "cycles": 3})[
+        "expected_week_kwh"
+    ] == pytest.approx(3.06)
 
 
 def test_model_match_requires_unique_complete_identity() -> None:

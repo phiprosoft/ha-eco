@@ -81,6 +81,16 @@ separate authorization.
 
 ## Current work
 
+- **Device power coverage (2026-12-09):** coverage is explicitly measured
+  against the requested seven-day window. The normal recorder adapter already
+  inserts both window boundaries, so its denominator was already seven days;
+  the explicit denominator also protects alternate or incomplete sample sources.
+  At the start boundary, a prior sample is now excluded if its actual age up to
+  the next reading exceeds 15 minutes. A recorder regression covers a reading
+  14 minutes before the boundary followed by one two minutes after it. Local
+  Ruff and Pyright pass; the Linux integration gate and real-sensor validation
+  remain pending.
+
 - **Report anomaly history (2026-12-09):** the report action already included
   current-period days in its anomaly history, so long reports could use earlier
   report days. The comparison now includes those days explicitly, allowing the

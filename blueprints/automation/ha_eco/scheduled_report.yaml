@@ -156,7 +156,7 @@ actions:
                      and ha_eco_report.change_percent is not none
                      and ha_eco_report.change_percent <= (0 - report_change_threshold))
                  or (report_notification_mode in ['anomaly', 'any_alert']
-                     and ha_eco_report.get('anomalies', {}).get('anomaly_dates', []) | length > 0) }}
+                     and ha_eco_report.get('anomalies', {}).get('anomaly_dates', []) | length > 0)) }}
         sequence:
           - sequence: !input notification_actions
           - if:

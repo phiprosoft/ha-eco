@@ -10,7 +10,7 @@ from bisect import bisect_right
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, tzinfo
-from math import isclose, isfinite, log1p
+from math import expm1, isclose, isfinite, log1p
 
 from .const import (
     CATEGORY_HEAT_PUMP,
@@ -726,20 +726,29 @@ def internal_rate_of_return(
 
     The investment at the start, the saving evenly over the years since, and no
     value left at the end: zero when the saving has just covered the investment.
-    None before that.
+    None before that, for non-finite inputs, or when the return exceeds 500%.
     """
-    if investment <= 0 or saving < investment or years < 0.1:
+    if (
+        not all(isfinite(value) for value in (investment, saving, years))
+        or investment <= 0
+        or saving < investment
+        or years < 0.1
+    ):
         return None
+
+    def worth_now(rate: float) -> float:
+        growth = log1p(rate)
+        period_growth = growth * years
+        factor = -expm1(-period_growth) / period_growth if period_growth > 0 else 1.0
+        return saving * factor
+
     low, high = 0.0, 5.0
+    # Do not silently report the 500% search ceiling as the actual return.
+    if worth_now(high) > investment:
+        return None
     for _ in range(30):
         rate = (low + high) / 2
-        growth = log1p(rate)
-        worth_now = (
-            saving / years * ((1 - (1 + rate) ** -years) / growth)
-            if growth > 1e-9
-            else saving
-        )
-        if worth_now > investment:
+        if worth_now(rate) > investment:
             low = rate
         else:
             high = rate
@@ -760,7 +769,9 @@ def summarize(
     years = (until - counting_since) / YEAR
     per_year = None
     if until >= yearly_from:
-        per_year = saving / years
+        yearly_saving = saving / years
+        if isfinite(yearly_saving):
+            per_year = yearly_saving
     projected_per_year = None
     projection_days = None
     projection_duration = (
@@ -780,10 +791,14 @@ def summarize(
     payback = None
     years_left = None
     annual_return = None
-    if investment is not None and investment > 0:
-        payback = saving / investment * 100
+    if investment is not None and isfinite(investment) and investment > 0:
+        percentage = saving / investment * 100
+        if isfinite(percentage):
+            payback = percentage
         if saving < investment and per_year is not None and per_year > 0:
-            years_left = (investment - saving) / per_year
+            remaining = (investment - saving) / per_year
+            if isfinite(remaining):
+                years_left = remaining
         annual_return = internal_rate_of_return(
             investment=investment, saving=saving, years=years
         )

@@ -409,6 +409,14 @@ separate authorization.
   head. This remains a scenario calculator: it does not infer a future annual
   saving from measured HA history. The live HA review covered the installed
   version only, so this PR card has not been installed or visually checked.
+- **Finite category return metrics (in progress, 2026-12-09):** the measured
+  category IRR no longer reports its 500% search ceiling as an exact result;
+  returns outside the supported range and non-finite inputs remain unavailable.
+  Payback, years-left and annual averages also suppress unrepresentable values.
+  The discount calculation uses a stable `expm1` form. Pure regressions cover
+  over-range returns and extreme finite money values; Ruff, formatting and
+  Pyright pass locally. Full Home Assistant tests are being validated in Linux
+  CI because the Windows pytest plugin imports Unix-only `fcntl`.
 - **Early annual-saving projection (field validation pending, 2026-12-09):** a
   separate translated HA sensor annualizes tracked hourly saving after 90 days
   and before a full year. It excludes separately entered aggregate history,

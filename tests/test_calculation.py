@@ -275,6 +275,21 @@ def test_internal_rate_of_return() -> None:
     assert rate(investment=1000, saving=999, years=5) is None
     assert rate(investment=0, saving=999, years=5) is None
     assert rate(investment=1000, saving=2000, years=0.05) is None
+    # A return above the solver's supported range is unavailable, not 500%.
+    assert rate(investment=1000, saving=20000, years=1) is None
+
+
+def test_summarize_suppresses_unrepresentable_financial_metrics() -> None:
+    result = summarize(
+        saving=1e308,
+        counting_since=0,
+        until=YEAR,
+        investment=1e-308,
+    )
+    assert result.per_year == 1e308
+    assert result.payback is None
+    assert result.years_left is None
+    assert result.annual_return is None
 
 
 def test_normal_price() -> None:

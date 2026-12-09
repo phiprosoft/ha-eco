@@ -10,7 +10,11 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.electricity_lens import services as service_module
 from custom_components.electricity_lens.const import DOMAIN
-from custom_components.electricity_lens.reports import aggregate_report, report_windows
+from custom_components.electricity_lens.reports import (
+    aggregate_report,
+    report_csv,
+    report_windows,
+)
 
 from .conftest import setup_entry
 
@@ -54,6 +58,16 @@ def test_report_marks_missing_hours_and_never_returns_partial_total() -> None:
     assert result["total"] is None
     assert result["complete_days"] == 1
     assert result["daily"][1]["value"] is None
+
+
+def test_report_csv_keeps_missing_values_empty() -> None:
+    start = dt_util.as_local(datetime.fromisoformat("2026-01-01T00:00:00+01:00"))
+    end = dt_util.as_local(datetime.fromisoformat("2026-01-02T00:00:00+01:00"))
+    missing = aggregate_report({}, ["energy"], start, end)
+    exported = report_csv(missing, missing).splitlines()
+    assert exported[0] == "period,date,value,complete"
+    assert exported[1] == "current,2026-01-01,,False"
+    assert exported[2] == "previous,2026-01-01,,False"
 
 
 def test_ratio_report_uses_period_sums() -> None:
@@ -138,6 +152,8 @@ async def test_report_action_returns_comparison_and_coverage(
     assert response["report_id"] == (
         f"household:energy:day:{current_start.date().isoformat()}"
     )
+    assert response["csv"].startswith("period,date,value,complete\r\n")
+    assert response["csv"].count("\n") == 3
     assert incomplete_response["change_percent"] is None
     assert incomplete_response["current"]["total"] is None
 

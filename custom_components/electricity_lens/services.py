@@ -11,7 +11,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import ElectricityLensCoordinator
-from .reports import aggregate_report, report_windows
+from .reports import aggregate_report, report_csv, report_windows
 from .sources import async_hourly_changes
 from .websocket_api import analytics_selection, async_figures
 
@@ -125,6 +125,7 @@ def async_register(hass: HomeAssistant) -> None:
                 "end": current_start.isoformat(),
                 **previous,
             },
+            "csv": report_csv(current, previous),
             "change_percent": change,
             "budget_30_day": budget_30_day,
             "budget": budget,

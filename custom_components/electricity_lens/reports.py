@@ -2,11 +2,32 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import math
 from datetime import date, datetime, time, timedelta
-from typing import Any
+from typing import TypedDict
 
 from homeassistant.util import dt as dt_util
+
+
+class DailyReport(TypedDict):
+    """One local day in a report period."""
+
+    date: str
+    value: float | None
+    complete: bool
+
+
+class PeriodReport(TypedDict):
+    """Daily values and completeness summary for one period."""
+
+    total: float | None
+    complete: bool
+    expected_days: int
+    complete_days: int
+    coverage_percent: float
+    daily: list[DailyReport]
 
 
 def report_windows(period: str, now: datetime) -> tuple[datetime, datetime, datetime]:
@@ -56,11 +77,11 @@ def aggregate_report(
     *,
     denominator_ids: list[str] | None = None,
     scale: float = 1,
-) -> dict[str, Any]:
+) -> PeriodReport:
     """Aggregate a period without treating missing hourly values as zero."""
     denominator_ids = denominator_ids or []
     cursor = start
-    daily: list[dict[str, Any]] = []
+    daily: list[DailyReport] = []
     period_numerator = 0.0
     period_denominator = 0.0
     period_complete = True
@@ -139,3 +160,21 @@ def aggregate_report(
         "coverage_percent": round(100 * complete_days / len(daily), 1) if daily else 0,
         "daily": daily,
     }
+
+
+def report_csv(current: PeriodReport, previous: PeriodReport) -> str:
+    """Export daily values without converting missing readings to zero."""
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(("period", "date", "value", "complete"))
+    for label, period in (("current", current), ("previous", previous)):
+        for day in period["daily"]:
+            writer.writerow(
+                (
+                    label,
+                    day["date"],
+                    day["value"] if day["value"] is not None else "",
+                    day["complete"],
+                )
+            )
+    return output.getvalue()

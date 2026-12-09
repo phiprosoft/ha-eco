@@ -72,17 +72,16 @@ separate authorization.
   response-only `electricity_lens.report` HA action for completed local day,
   week, month and year periods with prior-period comparison, daily coverage,
   missing-data handling and a deduplication ID. Documentation and English /
-  German service labels are present. This is a report-data endpoint, not an
-  automatic scheduler, anomaly detector, configurable alert system or CSV
-  exporter. Linux CI now passes 364 Python tests at 99% total integration
-  coverage; both new report modules have 100% line coverage. `hassfest` and
-  HACS also pass. Live HA verification is still needed; v0.38 remains
-  unfinished and no install package is ready.
+  German service labels are present. The action returns JSON data and CSV text;
+  it does not schedule itself. Linux CI currently passes 366 Python tests at
+  99% total integration coverage; both report modules have 100% line coverage.
+  `hassfest` and HACS also pass. Live HA verification is still needed; v0.38
+  remains unfinished and no install package is ready.
 - **Period budget warnings (in progress, 2026-12-09):** report actions now
   read the existing saved 30-day budget for cost figures, scale it by the
   completed period's calendar days, and return a three-state
-  `budget_exceeded` value. Missing totals or budgets remain unknown. Regression
-  coverage and CI for this extension are pending.
+  `budget_exceeded` value. Missing totals or budgets remain unknown. Linux CI
+  passes the budget regression tests; coverage is 100% for `services.py`.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
   unmerged at `fd998f2`; its report-action code at `14e2289` and documentation

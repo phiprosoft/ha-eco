@@ -279,8 +279,9 @@ the response-only `electricity_lens.report` action. Supply an `area` and
 `figure` from `electricity_lens/figures` and choose the period; store its result
 with `response_variable`. The response contains current and preceding complete
 local calendar periods, daily values, coverage and a stable `report_id` for
-deduplication. A period total is `null` if any required hourly statistics are
-missing. For `cost` and `import_cost`, the response also includes the saved
+deduplication, plus daily CSV text with blank values for missing data. A period
+total is `null` if any required hourly statistics are missing. For `cost` and
+`import_cost`, the response also includes the saved
 30-day budget scaled by the number of calendar days in the report period and a
 `budget_exceeded` flag. The flag is unknown if the budget or complete cost total
 is unavailable. HA Eco does not schedule reports or send notifications:

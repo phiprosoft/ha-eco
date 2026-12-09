@@ -132,11 +132,10 @@ separate authorization.
   HACS. The complete HA suite is not runnable on this Windows host because its
   pytest plugin imports `fcntl`.
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `85c09a5`, which passed GitHub `Validate` and
-  `CI/CD Pipeline`. The Linux quality gate reports 380 Python tests, 99% total
-  integration coverage, 100% in `reports.py` and `analytics.py`, 98% in
-  `services.py`, 81 card tests, Ruff, Pyright and generated-file checks;
-  `hassfest` and HACS passed too.
+  unmerged. Exact code head `4bc3c60` passes GitHub `Validate` and
+  `CI/CD Pipeline`: 381 Python tests, 99% total integration coverage, 81 card
+  tests, Ruff, formatting, Pyright and generated-file checks; `hassfest` and
+  HACS pass too. PR documentation head `e928d94` also passes both workflows.
   The local Windows checks cover the isolated modules and card suite, since
   Home Assistant's pytest plugin cannot initialize there because it imports
   Unix-only `fcntl`. The PR branch is not installed in HA, so v0.38 is still

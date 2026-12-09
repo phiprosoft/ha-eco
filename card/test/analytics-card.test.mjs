@@ -194,9 +194,16 @@ test("editing analysis inputs removes stale results and disables export", async 
     card._status = "";
     card._result = { area: "household", figure: "energy", currency: "EUR", daily_history: [1], next_week: [2], history_start: "2026-01-01T00:00:00Z", forecast_start: "2026-01-02T00:00:00Z", historical_low: [1], historical_high: [2], unusual_days: [], coverage_percent: 100, next_week_total: 2 };
     const originalResult = card._result;
-    card._weather = { model: null, daily: [], extrapolated_days: [] };
+    card._weather = { model: null, train_days: 21, test_days: 5, test_mae: 1, baseline_mae: 2,
+      test_rmse: 1.5, baseline_rmse: 2.5, test_bias: -0.5, baseline_bias: 0.5,
+      total: null, extrapolated_days: [], daily: [] };
     card._render();
     nodes = descendants(card.shadowRoot);
+    const weatherStats = nodes.find((node) => node.tag === "h3" && node.textContent === "Weather-dependent heating forecast").parent.childNodes;
+    const weatherSummary = weatherStats.find((node) => node.className === "stats");
+    assert.ok(weatherSummary.childNodes.some((node) => node.childNodes[0].textContent === "RMSE per day" && node.childNodes[1].textContent === "1.5 kWh"));
+    assert.ok(weatherSummary.childNodes.some((node) => node.childNodes[0].textContent === "Baseline bias/day" && node.childNodes[1].textContent === "0.5 kWh"));
+    assert.ok(nodes.some((node) => node.textContent?.includes("positive means overestimation")));
     assert.ok(nodes.some((node) => node.textContent === "Weather-dependent heating forecast"));
     const weatherLabel = nodes.find((node) => node.tag === "label" && node.textContent === "Outdoor temperature sensor");
     weatherLabel.childNodes[0].value = "sensor.new_temperature";

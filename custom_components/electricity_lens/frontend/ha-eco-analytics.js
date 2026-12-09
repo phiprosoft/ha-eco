@@ -35,6 +35,7 @@ const EN = {
   adaptiveTitle: "Adaptive forecast", adaptiveModel: "Selected model", adaptiveTotal: "Alternative next 7 days",
   adaptiveDays: "Independent test days", adaptiveError: "Adaptive MAE/day", baselineError: "Baseline MAE/day",
   adaptiveRmse: "Adaptive RMSE/day", baselineRmse: "Baseline RMSE/day", adaptiveBias: "Adaptive bias/day", baselineBias: "Baseline bias/day",
+  weatherBiasNote: "Bias is forecast minus observed: positive means overestimation.",
   rollingTestWindows: "Walk-forward windows", rollingTestDays: "Walk-forward test days",
   rollingMae: "Walk-forward MAE/day", rollingRmse: "Walk-forward RMSE/day", rollingBias: "Walk-forward bias/day",
   rollingNote: "The standard weekday-mean baseline is tested on weeks 3 and 4 using expanding histories. Week 3 becomes training data for week 4. This short walk-forward check is not a long-term accuracy guarantee.",
@@ -119,6 +120,7 @@ const DE = {
   adaptiveTitle: "Adaptive Prognose", adaptiveModel: "Gewähltes Modell", adaptiveTotal: "Alternative nächste 7 Tage",
   adaptiveDays: "Unabhängige Testtage", adaptiveError: "Adaptiver MAE/Tag", baselineError: "Basis-MAE/Tag",
   adaptiveRmse: "Adaptiver RMSE/Tag", baselineRmse: "Basis-RMSE/Tag", adaptiveBias: "Adaptiver Bias/Tag", baselineBias: "Basis-Bias/Tag",
+  weatherBiasNote: "Bias ist Prognose minus Messwert: Positive Werte bedeuten eine Überschätzung.",
   rollingTestWindows: "Walk-forward-Fenster", rollingTestDays: "Walk-forward-Testtage",
   rollingMae: "Walk-forward-MAE/Tag", rollingRmse: "Walk-forward-RMSE/Tag", rollingBias: "Walk-forward-Bias/Tag",
   rollingNote: "Die Standardprognose mit Wochentagsmittel wird in Woche 3 und 4 mit wachsender Historie getestet. Woche 3 fließt als Trainingsdaten in Woche 4 ein. Diese kurze Walk-forward-Prüfung ist keine langfristige Genauigkeitsgarantie.",
@@ -1112,7 +1114,7 @@ function register() {
           item(t.weatherBaseLoad, weather.model?.base_kwh, "kWh");
           item(t.future, weather.total, unit); item(t.weatherExtrapolated, weather.extrapolated_days.length);
           for (let day = 0; day < weather.daily.length; day++) item(utcDay(result.forecast_start, day), weather.daily[day], unit);
-          additional.append(summary, el("p", t.weatherNote));
+          additional.append(summary, el("p", t.weatherNote), el("p", t.weatherBiasNote));
         }
         if (result.adaptive) {
           const adaptive = result.adaptive;

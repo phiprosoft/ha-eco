@@ -26,6 +26,7 @@ const EN = {
   operationDuration: "Average duration", operationIdle: "Average idle power", operationActive: "Active hours",
   operationIdleHours: "Observed idle hours",
   operationIdleEnergy: "Observed idle energy",
+  labelAnnual: "Annual label value", labelWasher: "Eco 40–60 programme, weighted loads", labelDishwasher: "Eco programme, cold water", labelDryer: "Weighted drying cycle", labelCycleUnit: "kWh/cycle",
   operationIdleNote: "Idle means below the selected threshold; it can include device activity and is not necessarily avoidable standby use.",
   operationNote: "Hourly estimates only: periods must be surrounded by measured idle hours. Gaps and boundary runs are excluded. Multiple short cycles within an hour cannot be resolved.",
   operationPowerNote: "Power sensor, last 7 days: readings are weighted by time. Coverage refers to the full seven days. Gaps over 15 minutes and periods at the history boundaries are excluded. These are operating periods, not verified appliance cycles.",
@@ -114,6 +115,7 @@ const DE = {
   operationDuration: "Mittlere Dauer", operationIdle: "Mittlere Leistung in Ruhephasen", operationActive: "Aktive Stunden",
   operationIdleHours: "Erfasste Ruhestunden",
   operationIdleEnergy: "Erfasster Ruheverbrauch",
+  labelAnnual: "Jahreswert laut Energielabel", labelWasher: "Eco-40–60-Programm, gewichtete Beladungen", labelDishwasher: "Eco-Programm, Kaltwasseranschluss", labelDryer: "Gewichteter Trocknungszyklus", labelCycleUnit: "kWh/Zyklus",
   operationIdleNote: "Ruhe bedeutet unterhalb der gewählten Schwelle; darin kann Gerätebetrieb enthalten sein. Der Verbrauch ist nicht zwangsläufig vermeidbarer Standby-Verbrauch.",
   operationNote: "Stündliche Schätzung: Phasen müssen von gemessenen Ruhe-Stunden begrenzt sein. Lücken und Randphasen werden ausgeschlossen. Mehrere kurze Zyklen in einer Stunde sind nicht unterscheidbar.",
   operationPowerNote: "Leistungssensor, letzte 7 Tage: Messwerte werden zeitgewichtet. Die Datenabdeckung bezieht sich auf die vollen sieben Tage. Lücken über 15 Minuten und Phasen am Rand des Zeitraums werden ausgeschlossen. Das sind Betriebsphasen, keine bestätigten Gerätezyklen.",
@@ -909,7 +911,8 @@ function register() {
           if (chosen) {
             const source = el("a", "EPREL " + chosen.id + " · " + chosen.checked);
             source.href = chosen.source; source.target = "_blank"; source.rel = "noopener noreferrer";
-            settings.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " kWh/cycle") + " · " + chosen.basis + " · " + chosen.energy_class), source);
+            const basis = { annual_kwh: t.labelAnnual, eco_40_60_cycle: t.labelWasher, eco_cold_fill_cycle: t.labelDishwasher, weighted_drying_cycle: t.labelDryer }[chosen.basis] || t.missing;
+            settings.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " " + t.labelCycleUnit) + " · " + basis + " · " + chosen.energy_class), source);
             if (chosen.basis !== "annual_kwh") {
               const cycleLabel = el("label", t.catalogCycles);
               const cycles = el("input"); cycles.type = "number"; cycles.min = "1"; cycles.step = "1";

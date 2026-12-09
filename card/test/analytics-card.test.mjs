@@ -225,7 +225,7 @@ test("editing analysis inputs removes stale results and disables export", async 
     card._area = "device.test";
     card._areas = [{ id: "device.test", name: "Washer", kind: "device", figures: ["energy"] }];
     card._result = originalResult;
-    card._catalog = [{ id: "1", brand: "Example", model: "A", capacity: "8 kg", basis: "eco_cycle", value: 1, energy_class: "A", source: "https://example.com", checked: "2026-01-01" }];
+    card._catalog = [{ id: "1", brand: "Example", model: "A", capacity: "8 kg", basis: "eco_40_60_cycle", value: 1, energy_class: "A", source: "https://example.com", checked: "2026-01-01" }];
     card._catalogId = "1";
     card._catalogCycles = "2";
     card._catalogComparison = { expected_week_kwh: 2, difference_kwh: 1, difference_percent: 50, reference: card._catalog[0] };
@@ -233,6 +233,7 @@ test("editing analysis inputs removes stale results and disables export", async 
     card._render();
     nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent === "Apply as weekly reference"));
+    assert.ok(nodes.some((node) => node.textContent?.includes("Eco 40–60 programme, weighted loads")));
     assert.ok(nodes.some((node) => node.textContent?.includes("Power sensor, last 7 days")));
     const idleStat = nodes.find((node) => node.childNodes?.[0]?.textContent === "Observed idle hours");
     assert.equal(idleStat.childNodes[1].textContent, "1 h");

@@ -14,8 +14,11 @@ from custom_components.electricity_lens.references import (
 
 def test_catalogue() -> None:
     entries = reference_catalog({})["references"]
-    assert len(entries) == 31
-    assert len({entry["id"] for entry in entries}) == 31
+    assert len(entries) == 40
+    assert len({entry["id"] for entry in entries}) == 40
+    assert sum(entry["category"] == "washer" for entry in entries) == 14
+    assert sum(entry["category"] == "dishwasher" for entry in entries) == 10
+    assert sum(entry["category"] == "refrigerator" for entry in entries) == 9
     assert sum(entry["category"] == "tumble_dryer" for entry in entries) == 7
     assert all(
         entry["source"].startswith("https://eprel.ec.europa.eu/") for entry in entries
@@ -53,6 +56,60 @@ def test_catalogue() -> None:
     assert reference_catalog({"query": "unknown"})["references"] == []
     with pytest.raises(InputError, match="Invalid reference query"):
         reference_catalog({"query": True})
+
+
+def test_added_bosch_reference_sheets() -> None:
+    washer_10kg = reference_catalog({"query": "2074017"})["references"][0]
+    assert washer_10kg["model"] == "WGG254FLSN"
+    assert washer_10kg["capacity"] == "10 kg"
+    assert washer_10kg["value"] == 0.511
+    assert washer_10kg["energy_class"] == "A"
+
+    washer_7kg = reference_catalog({"query": "1910914"})["references"][0]
+    assert washer_7kg["model"] == "WGE02471"
+    assert washer_7kg["value"] == 0.402
+
+    dishwasher = reference_catalog({"query": "365195"})["references"][0]
+    assert dishwasher["model"] == "SMD6ZCX60G"
+    assert dishwasher["capacity"] == "13 place settings"
+    assert dishwasher["value"] == 0.736
+    assert dishwasher["basis"] == "eco_cold_fill_cycle"
+
+    slim_dishwasher = reference_catalog({"query": "1462698"})["references"][0]
+    assert slim_dishwasher["model"] == "SPS4EKI24E"
+    assert slim_dishwasher["capacity"] == "10 place settings"
+    assert slim_dishwasher["value"] == 0.593
+
+    fridge = reference_catalog({"query": "260427"})["references"][0]
+    assert fridge["model"] == "KGE39AICA"
+    assert fridge["capacity"] == "343 L"
+    assert fridge["value"] == 149
+    assert fridge["energy_class"] == "C"
+
+    large_fridge = reference_catalog({"query": "1259273"})["references"][0]
+    assert large_fridge["model"] == "KFD96APEA"
+    assert large_fridge["capacity"] == "574 L"
+    assert large_fridge["value"] == 327
+
+
+def test_added_samsung_and_liebherr_refrigerator_sheets() -> None:
+    samsung = reference_catalog({"query": "1368059"})["references"][0]
+    assert samsung["model"] == "RB34C600DSA"
+    assert samsung["capacity"] == "344 L"
+    assert samsung["value"] == 204
+    assert samsung["energy_class"] == "D"
+
+    liebher = reference_catalog({"query": "1815274"})["references"][0]
+    assert liebher["model"] == "Re 1400_091137651"
+    assert liebher["capacity"] == "125 L"
+    assert liebher["value"] == 90
+    assert liebher["energy_class"] == "E"
+
+    samsung_large = reference_catalog({"query": "1509405"})["references"][0]
+    assert samsung_large["model"] == "RF59C70TES9"
+    assert samsung_large["capacity"] == "649 L"
+    assert samsung_large["value"] == 362
+    assert samsung_large["energy_class"] == "E"
 
 
 def test_samsung_and_siemens_reference_sheets() -> None:

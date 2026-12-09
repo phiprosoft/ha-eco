@@ -302,6 +302,8 @@ separate authorization.
   all 81 frontend tests, Ruff, formatting, Pyright, generated-file checks, HACS
   and hassfest. Live validation remains open because HA still runs the published
   v0.37.1 build; the model is also not validated across longer seasonal datasets.
+  Follow-up code head `0c05038` also requires at least five complete holdout
+  days; its full CI validation is running.
 - The new 15/60-minute scenario has tests for negative prices, gaps, PV
   opportunity costs, explicit grid-only inputs and hourly compatibility. The
   card's automated test covers manual 15-minute input and grid-only selection;

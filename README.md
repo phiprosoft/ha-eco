@@ -503,7 +503,8 @@ last seven days of recorded changes, converts W or kW to watts, and weights
 each reading by the time until the next sample. Gaps over 15 minutes, invalid
 samples and periods touching the history boundary are excluded. This assumes a
 reading holds until the next change; it identifies operating periods, not
-verified appliance cycles. Unsupported power histories and histories with more
+verified appliance cycles. Coverage uses the full requested seven-day window,
+including time outside the first and last recorded samples. Unsupported power histories and histories with more
 than 100,000 state changes fall back to hourly statistics for the last 28
 complete UTC days, which cannot resolve short cycles. The read-only
 `electricity_lens/operation` command takes

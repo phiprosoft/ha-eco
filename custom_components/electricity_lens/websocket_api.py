@@ -769,6 +769,9 @@ async def ws_operation(
         and power_result["valid_hours"] > 0
         and power_start is not None
     ):
+        # Coverage is relative to the requested seven-day window, including
+        # unobserved time before the first and after the last sample.
+        power_result["hours"] = 7 * 24
         result = power_result
         method = "power_sensor"
         history_start = power_start

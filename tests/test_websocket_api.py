@@ -854,6 +854,8 @@ async def test_device_operation_uses_power_history_when_available(
         response = await client.receive_json()
     assert response["success"]
     assert response["result"]["method"] == "power_sensor"
+    assert response["result"]["hours"] == 168
+    assert response["result"]["valid_hours"] == pytest.approx(4 / 60)
     assert response["result"]["periods"][0]["energy_kwh"] == pytest.approx(
         0.0066667, abs=1e-7
     )

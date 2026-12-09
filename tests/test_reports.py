@@ -104,6 +104,78 @@ def test_report_marks_missing_hours_and_never_returns_partial_total() -> None:
     assert result["daily"][1]["value"] is None
 
 
+def test_report_keeps_daily_and_period_overflow_unavailable() -> None:
+    start = dt_util.as_local(datetime.fromisoformat("2026-01-01T00:00:00+01:00"))
+    end = dt_util.as_local(datetime.fromisoformat("2026-01-03T00:00:00+01:00"))
+    timestamps = [start.timestamp() + index * 3600 for index in range(48)]
+
+    daily_overflow = aggregate_report(
+        {"energy": dict.fromkeys(timestamps, 1e307)}, ["energy"], start, end
+    )
+    assert daily_overflow["total"] is None
+    assert daily_overflow["daily"][0]["value"] is None
+    assert daily_overflow["complete"] is True
+
+    nonfinite_input = aggregate_report(
+        {"energy": dict.fromkeys(timestamps, float("nan"))},
+        ["energy"],
+        start,
+        end,
+    )
+    assert nonfinite_input["total"] is None
+    assert nonfinite_input["complete"] is False
+
+    period_values = dict.fromkeys(timestamps, 0.0)
+    period_values[timestamps[0]] = 1e308
+    period_values[timestamps[24]] = 1e308
+    period_overflow = aggregate_report(
+        {"energy": period_values}, ["energy"], start, end
+    )
+    assert period_overflow["daily"][0]["value"] == 1e308
+    assert period_overflow["daily"][1]["value"] == 1e308
+    assert period_overflow["total"] is None
+
+
+def test_ratio_report_keeps_overflow_unavailable() -> None:
+    start = dt_util.as_local(datetime.fromisoformat("2026-01-01T00:00:00+01:00"))
+    end = dt_util.as_local(datetime.fromisoformat("2026-01-02T00:00:00+01:00"))
+    timestamps = [start.timestamp() + index * 3600 for index in range(24)]
+    result = aggregate_report(
+        {
+            "numerator": dict.fromkeys(timestamps, 1e308 / 24),
+            "denominator": dict.fromkeys(timestamps, 1e-308 / 24),
+        },
+        ["numerator"],
+        start,
+        end,
+        denominator_ids=["denominator"],
+    )
+    assert result["total"] is None
+    assert result["daily"][0]["value"] is None
+    assert result["complete"] is True
+
+
+def test_period_ratio_can_be_finite_when_daily_ratio_overflows() -> None:
+    start = dt_util.as_local(datetime.fromisoformat("2026-01-01T00:00:00+01:00"))
+    end = dt_util.as_local(datetime.fromisoformat("2026-01-03T00:00:00+01:00"))
+    timestamps = [start.timestamp() + index * 3600 for index in range(48)]
+    numerators = dict.fromkeys(timestamps, 0.0)
+    denominators = dict.fromkeys(timestamps, 0.0)
+    numerators[timestamps[0]] = 1e308
+    denominators[timestamps[0]] = 1e-308
+    denominators[timestamps[24]] = 1e308
+    result = aggregate_report(
+        {"numerator": numerators, "denominator": denominators},
+        ["numerator"],
+        start,
+        end,
+        denominator_ids=["denominator"],
+    )
+    assert result["daily"][0]["value"] is None
+    assert result["total"] == 1
+    assert result["complete"] is True
+
+
 def test_report_csv_keeps_missing_values_empty() -> None:
     start = dt_util.as_local(datetime.fromisoformat("2026-01-01T00:00:00+01:00"))
     end = dt_util.as_local(datetime.fromisoformat("2026-01-02T00:00:00+01:00"))
@@ -201,6 +273,59 @@ async def test_report_action_returns_comparison_and_coverage(
     assert response["csv"].count("\n") == 3
     assert incomplete_response["change_percent"] is None
     assert incomplete_response["current"]["total"] is None
+
+
+@pytest.mark.usefixtures("energy")
+async def test_report_action_suppresses_overflowed_change_percent(
+    hass, config_entry: MockConfigEntry
+) -> None:
+    await setup_entry(hass, config_entry)
+    start = dt_util.as_local(datetime.fromisoformat("2026-01-02T00:00:00+00:00"))
+    end = dt_util.as_local(datetime.fromisoformat("2026-01-03T00:00:00+00:00"))
+    previous_start = dt_util.as_local(
+        datetime.fromisoformat("2026-01-01T00:00:00+00:00")
+    )
+    current_report = {
+        "total": 1e308,
+        "complete": True,
+        "expected_days": 1,
+        "complete_days": 1,
+        "coverage_percent": 100.0,
+        "daily": [{"date": "2026-01-02", "value": 1e308, "complete": True}],
+    }
+    previous_report = {
+        **current_report,
+        "total": -1e308,
+        "daily": [{"date": "2026-01-01", "value": -1e308, "complete": True}],
+    }
+    with (
+        patch.object(
+            service_module,
+            "report_windows",
+            return_value=(start, end, previous_start),
+        ),
+        patch.object(service_module, "async_figures", return_value={}),
+        patch.object(
+            service_module,
+            "analytics_selection",
+            return_value=([], [], 1.0),
+        ),
+        patch.object(service_module, "async_hourly_changes", return_value={}),
+        patch.object(
+            service_module,
+            "aggregate_report",
+            side_effect=[current_report, previous_report],
+        ),
+    ):
+        response = await hass.services.async_call(
+            DOMAIN,
+            "report",
+            {"area": "household", "figure": "energy", "period": "day"},
+            blocking=True,
+            return_response=True,
+        )
+    assert response["current"]["total"] == 1e308
+    assert response["change_percent"] is None
 
 
 @pytest.mark.usefixtures("energy")

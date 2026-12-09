@@ -86,6 +86,12 @@ separate authorization.
   completed period's calendar days, and return a three-state
   `budget_exceeded` value. Missing totals or budgets remain unknown. Linux CI
   passes the budget regression tests; coverage is 100% for `services.py`.
+- **Finite report arithmetic (in progress, 2026-12-09):** daily and period
+  sums, ratios, period changes and scaled budgets now suppress non-finite or
+  unrepresentable results instead of returning `inf`/`nan`. Tests cover daily
+  and period overflow, a finite period ratio despite an overflowing daily
+  ratio, and a non-finite change. Local Ruff, formatting and Pyright pass; the
+  Windows test gate still stops while loading Home Assistant's `fcntl` import.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
   unmerged at `28a8471`; GitHub `Validate` and `CI/CD Pipeline` both pass for
@@ -270,9 +276,10 @@ separate authorization.
 - The optional forecast sensor exposes the existing bias and the range check
   from the same calculation, without another recorder query. Its extended
   Home Assistant test passed in the current Linux integration gate.
-- Analytics percentage changes and 30/365-day rate scenarios now return
-  unavailable when finite inputs produce a non-finite result. Further audit
-  of extreme-value overflow in other derived metrics remains open.
+- Analytics percentage changes, 30/365-day rate scenarios and report
+  aggregation now return unavailable when finite inputs produce a non-finite
+  result. Further audit of extreme-value overflow in other derived metrics
+  remains open.
 - Backtest error pairs that overflow are excluded; adaptive candidates use the
   same comparable days. RMSE scales before combining errors to avoid an
   unnecessary intermediate overflow when the final result is representable.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import math
+from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta
 from typing import TypedDict
 
@@ -28,6 +29,26 @@ class PeriodReport(TypedDict):
     complete_days: int
     coverage_percent: float
     daily: list[DailyReport]
+
+
+def _finite_sum(values: Iterable[float]) -> float | None:
+    """Return a finite sum, or ``None`` when it cannot be represented."""
+    values = tuple(values)
+    if not all(math.isfinite(value) for value in values):
+        return None
+    try:
+        total = math.fsum(values)
+    except OverflowError, ValueError:
+        return None
+    return total if math.isfinite(total) else None
+
+
+def _finite_ratio(numerator: float, denominator: float, scale: float) -> float | None:
+    """Return a finite scaled ratio, or ``None`` when it is undefined."""
+    if denominator == 0:
+        return None
+    value = numerator / denominator * scale
+    return value if math.isfinite(value) else None
 
 
 def report_windows(period: str, now: datetime) -> tuple[datetime, datetime, datetime]:
@@ -93,7 +114,7 @@ def aggregate_report(
         while hour < next_day.timestamp():
             values = [rows.get(stat_id, {}).get(hour) for stat_id in ids]
             hourly.append(
-                sum(value for value in values if value is not None)
+                _finite_sum(value for value in values if value is not None)
                 if values and all(value is not None for value in values)
                 else None
             )
@@ -102,14 +123,16 @@ def aggregate_report(
                     rows.get(stat_id, {}).get(hour) for stat_id in denominator_ids
                 ]
                 hourly_denominator.append(
-                    sum(value for value in values_den if value is not None)
+                    _finite_sum(value for value in values_den if value is not None)
                     if values_den and all(value is not None for value in values_den)
                     else None
                 )
             hour += 3600
         complete = all(value is not None and math.isfinite(value) for value in hourly)
         numerator = (
-            sum(value for value in hourly if value is not None) if complete else None
+            _finite_sum(value for value in hourly if value is not None)
+            if complete
+            else None
         )
         if denominator_ids:
             denominator_complete = all(
@@ -117,19 +140,26 @@ def aggregate_report(
                 for value in hourly_denominator
             )
             denominator = (
-                sum(value for value in hourly_denominator if value is not None)
+                _finite_sum(value for value in hourly_denominator if value is not None)
                 if denominator_complete
                 else None
             )
+            if denominator is None:
+                denominator_complete = False
             value = (
-                numerator / denominator * scale
-                if numerator is not None and denominator not in (None, 0)
+                _finite_ratio(numerator, denominator, scale)
+                if numerator is not None and denominator is not None
                 else None
             )
             complete = complete and denominator_complete
             if complete and numerator is not None and denominator is not None:
-                period_numerator += numerator
-                period_denominator += denominator
+                next_period_numerator = _finite_sum((period_numerator, numerator))
+                next_period_denominator = _finite_sum((period_denominator, denominator))
+                if next_period_numerator is None or next_period_denominator is None:
+                    period_complete = False
+                else:
+                    period_numerator = next_period_numerator
+                    period_denominator = next_period_denominator
             else:
                 period_complete = False
         else:
@@ -142,14 +172,14 @@ def aggregate_report(
     all_complete = complete_days == len(daily)
     if denominator_ids:
         total = (
-            period_numerator / period_denominator * scale
+            _finite_ratio(period_numerator, period_denominator, scale)
             if all_complete and period_complete and period_denominator != 0
             else None
         )
     else:
         total = (
-            sum(day["value"] for day in daily if day["value"] is not None)
-            if all_complete
+            _finite_sum(day["value"] for day in daily if day["value"] is not None)
+            if all_complete and all(day["value"] is not None for day in daily)
             else None
         )
     return {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import probatio
@@ -85,14 +86,13 @@ def async_register(hass: HomeAssistant) -> None:
             denominator_ids=denominator_ids,
             scale=scale,
         )
-        change = (
-            round(
-                (current["total"] - previous["total"]) / abs(previous["total"]) * 100,
-                1,
+        change = None
+        if current["total"] is not None and previous["total"] not in (None, 0):
+            percent_change = (
+                (current["total"] - previous["total"]) / abs(previous["total"]) * 100
             )
-            if current["total"] is not None and previous["total"] not in (None, 0)
-            else None
-        )
+            if math.isfinite(percent_change):
+                change = round(percent_change, 1)
         profile = (
             await coordinator.profiles.async_get(f"{area}:{figure}")
             if figure in {"cost", "import_cost"}
@@ -104,6 +104,8 @@ def async_register(hass: HomeAssistant) -> None:
             if budget_30_day is not None
             else None
         )
+        if budget is not None and not math.isfinite(budget):
+            budget = None
         budget_exceeded = (
             current["total"] > budget
             if current["total"] is not None and budget is not None

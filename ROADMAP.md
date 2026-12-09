@@ -102,10 +102,12 @@ separate authorization.
   statistical anomaly detection. The stable report ID supports caller-side
   deduplication; persistent alert-state deduplication, statistical outliers,
   efficiency deterioration, savings opportunities and forecast-based report
-  warnings remain open. Linux CI verification is pending.
+  warnings remain open. Linux CI passes at `eac6cc0`: 373 tests,
+  `reports.py` at 100%, `services.py` at 98%, and 99% overall integration
+  coverage; `hassfest` and HACS pass too.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged; its code revision `5fd96ee` passed GitHub `Validate` and
+  unmerged at `eac6cc0`, which passed GitHub `Validate` and
   `CI/CD Pipeline`. The Linux quality gate reports 373 Python tests, 99% total
   integration coverage, 100% in `reports.py`, 98% in `services.py`, 80 card
   tests, Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.

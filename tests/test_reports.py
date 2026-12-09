@@ -506,6 +506,11 @@ def test_new_sustained_anomalies_cross_boundaries_without_repeated_alerts() -> N
         {"date": start.isoformat(), "value": 8.0, "complete": True}
     ]
     assert new_sustained_anomalies(history, current, start)[0]["days"] == 3
+    history[0]["value"] = None
+    history[0]["complete"] = False
+    assert new_sustained_anomalies(history, current, start) == []
+    history[0]["value"] = 8.0
+    history[0]["complete"] = True
     history[2]["value"] = 8.0
     assert new_sustained_anomalies(history, current, start) == []
 

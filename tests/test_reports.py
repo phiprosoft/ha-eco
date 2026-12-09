@@ -24,6 +24,7 @@ from custom_components.electricity_lens.reports import (
     DailyReport,
     aggregate_report,
     compare_daily_anomalies,
+    new_sustained_anomalies,
     report_csv,
     report_windows,
 )
@@ -167,7 +168,7 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
                     "ha_eco_report": {
                         "budget_exceeded": False,
                         "change_percent": 0,
-                        "anomalies": {"sustained_runs": runs},
+                        "anomalies": {"new_sustained_runs": runs},
                     },
                 }
             )
@@ -489,6 +490,24 @@ def test_sustained_anomalies_require_consecutive_same_direction() -> None:
     assert result["sustained_runs"] == [
         {"start": "2026-03-02", "end": "2026-03-04", "days": 3, "direction": "decrease"}
     ]
+
+
+def test_new_sustained_anomalies_cross_boundaries_without_repeated_alerts() -> None:
+    start = datetime.fromisoformat("2026-03-02").date()
+    history: list[DailyReport] = [
+        {
+            "date": (start - timedelta(days=day)).isoformat(),
+            "value": 8.0 if day <= 2 else 10.0,
+            "complete": True,
+        }
+        for day in range(1, 60)
+    ]
+    current: list[DailyReport] = [
+        {"date": start.isoformat(), "value": 8.0, "complete": True}
+    ]
+    assert new_sustained_anomalies(history, current, start)[0]["days"] == 3
+    history[2]["value"] = 8.0
+    assert new_sustained_anomalies(history, current, start) == []
 
 
 def test_daily_anomalies_roll_forward_within_report() -> None:
@@ -827,7 +846,7 @@ async def test_report_action_returns_comparison_and_coverage(
     assert response["anomalies"]["anomaly_dates"] == []
     assert (
         hourly_changes.call_args.args[2]
-        == (current_start - timedelta(days=56)).timestamp()
+        == (current_start - timedelta(days=59)).timestamp()
     )
     assert response["report_id"] == (
         f"household:energy:day:{current_start.date().isoformat()}"

@@ -61,16 +61,16 @@ blueprint:
         Choose when the optional actions run. A missing budget or comparison
         never triggers its alert mode. The anomaly mode requires enough
         complete same-weekday history. Forecast modes require the optional
-        HA Eco cost forecast sensor below. Sustained decrease requires a
-        weekly, monthly or yearly report and at least three consecutive
-        unusual decreases within that report. It is a screening signal.
+        HA Eco cost forecast sensor below. Sustained decrease requires three
+        consecutive unusual decreases, including across report boundaries.
+        Only newly reached runs trigger this screening signal.
         Wähle, wann die optionalen Aktionen ausgeführt werden. Fehlende Budgets
         oder Vergleiche lösen den jeweiligen Warnmodus nicht aus. Der
         Auffälligkeitsmodus benötigt ausreichend vollständige Vergleichstage.
         Prognosemodi benötigen den optionalen HA-Eco-Kostenprognosesensor.
-        Ein anhaltender Rückgang benötigt einen Wochen-, Monats- oder
-        Jahresbericht und mindestens drei aufeinanderfolgende ungewöhnliche
-        Rückgänge innerhalb dieses Berichts. Dies ist ein Hinweis zur Prüfung.
+        Ein anhaltender Rückgang benötigt drei aufeinanderfolgende ungewöhnliche
+        Rückgänge, auch über Berichtsgrenzen hinweg. Nur neu erreichte Folgen
+        lösen diesen Hinweis zur Prüfung aus.
       default: always
       selector:
         select:
@@ -241,7 +241,7 @@ actions:
                     or (report_notification_mode in ['anomaly', 'any_alert']
                         and ha_eco_report.get('anomalies', {}).get('anomaly_dates', []) | length > 0)
                     or (report_notification_mode == 'sustained_decrease'
-                        and ha_eco_report.get('anomalies', {}).get('sustained_runs', []) | selectattr('direction', 'eq', 'decrease') | list | length > 0)))
+                        and ha_eco_report.get('anomalies', {}).get('new_sustained_runs', []) | selectattr('direction', 'eq', 'decrease') | list | length > 0)))
                    or forecast_should_notify | default(false)
                  ) }}
         sequence:
@@ -259,7 +259,7 @@ actions:
                    or (report_notification_mode in ['anomaly', 'any_alert']
                        and ha_eco_report.get('anomalies', {}).get('anomaly_dates', []) | length > 0)
                    or (report_notification_mode == 'sustained_decrease'
-                       and ha_eco_report.get('anomalies', {}).get('sustained_runs', []) | selectattr('direction', 'eq', 'decrease') | list | length > 0) }}
+                       and ha_eco_report.get('anomalies', {}).get('new_sustained_runs', []) | selectattr('direction', 'eq', 'decrease') | list | length > 0) }}
           - sequence: !input notification_actions
           - if:
               - condition: template

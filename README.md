@@ -308,10 +308,11 @@ with a modified z-score threshold of 3.5. When MAD is zero, a difference above
 method, thresholds, comparison count, anomalous dates, baseline values and
 directions. It also lists runs of at least three consecutive anomalous days in
 the same direction within the report period. Missing or ordinary days break a
-run; runs do not cross report boundaries. This statistical rule is an initial screening signal; it has not
+run. The report lists runs within its period and separately identifies newly
+reached three-day runs using the preceding three days, including across period
+boundaries. Only newly reached runs trigger the dedicated alert. This statistical rule is an initial screening signal; it has not
 been calibrated against field data and does not establish a cause or a sustained
-efficiency trend. A daily report cannot contain a three-day run; choose a longer
-report period for the sustained-decrease notification. The automation checks daily at the chosen time
+efficiency trend. The automation checks daily at the chosen time
 and runs only at the cadence you selected. In notification action templates,
 use `ha_eco_report.current`,
 `ha_eco_report.previous`, `ha_eco_report.budget_exceeded` and

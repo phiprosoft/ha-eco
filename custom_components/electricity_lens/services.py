@@ -16,6 +16,7 @@ from .coordinator import ElectricityLensCoordinator
 from .reports import (
     aggregate_report,
     compare_daily_anomalies,
+    new_sustained_anomalies,
     report_csv,
     report_windows,
 )
@@ -70,7 +71,8 @@ def async_register(hass: HomeAssistant) -> None:
                 translation_domain=DOMAIN, translation_key="invalid_report_selection"
             )
         ids, denominator_ids, scale = selection
-        anomaly_start = current_start - timedelta(days=8 * 7)
+        context_start = current_start - timedelta(days=3)
+        anomaly_start = context_start - timedelta(days=8 * 7)
         read_start = min(previous_start, anomaly_start)
         rows = await async_hourly_changes(
             hass,
@@ -103,6 +105,9 @@ def async_register(hass: HomeAssistant) -> None:
             scale=scale,
         )
         anomalies = compare_daily_anomalies(anomaly_history["daily"], current["daily"])
+        anomalies["new_sustained_runs"] = new_sustained_anomalies(
+            anomaly_history["daily"], current["daily"], current_start.date()
+        )
         change = None
         if current["total"] is not None and previous["total"] not in (None, 0):
             percent_change = (

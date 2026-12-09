@@ -65,6 +65,7 @@ class AnomalyReport(TypedDict):
     anomaly_dates: list[str]
     anomalies: list[DailyAnomaly]
     sustained_runs: list[AnomalyRun]
+    new_sustained_runs: list[AnomalyRun]
 
 
 def _finite_sum(values: Iterable[float]) -> float | None:
@@ -352,7 +353,22 @@ def compare_daily_anomalies(
         "anomaly_dates": [anomaly["date"] for anomaly in anomalies],
         "anomalies": anomalies,
         "sustained_runs": runs,
+        "new_sustained_runs": runs,
     }
+
+
+def new_sustained_anomalies(
+    history: list[DailyReport], current: list[DailyReport], start: date
+) -> list[AnomalyRun]:
+    """Find runs reaching three days during this report, using prior context."""
+    context_start = start - timedelta(days=3)
+    context = [day for day in history if day["date"] >= context_start.isoformat()]
+    extended = compare_daily_anomalies(history, [*context, *current])
+    return [
+        run
+        for run in extended["sustained_runs"]
+        if date.fromisoformat(run["start"]) + timedelta(days=2) >= start
+    ]
 
 
 def report_csv(current: PeriodReport, previous: PeriodReport) -> str:

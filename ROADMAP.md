@@ -72,6 +72,13 @@ separate authorization.
 
 ## Current work
 
+- **Negative dynamic prices (in progress, 2026-12-09):** price levels used a
+  positive-only multiplicative threshold, so a seven-day median below zero
+  silently disabled cheap/expensive classification. The calculation now uses
+  a ten-percent span of the median's magnitude and preserves ordering for
+  negative medians; pure and Home Assistant statistic regressions cover it.
+  CI validation is pending.
+
 - **Scheduled reports (in progress, 2026-12-09):** added the initial
   response-only `electricity_lens.report` HA action for completed local day,
   week, month and year periods with prior-period comparison, daily coverage,

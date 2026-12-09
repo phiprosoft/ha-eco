@@ -538,13 +538,16 @@ def normal_price(prices: Iterable[float]) -> float | None:
 def price_level(price: float, normal: float | None) -> str | None:
     """Return the level of a price against the normal price, None for normal.
 
-    A flat tariff has no levels: every hour costs the normal price.
+    The ten-percent span uses the magnitude of the normal price, so negative
+    tariffs retain the same ordering: more-negative hours are cheap, and
+    less-negative hours are expensive. A zero or flat tariff has no levels.
     """
-    if normal is None or normal <= 0:
+    if normal is None or normal == 0:
         return None
-    if price <= normal * (1 - LEVEL_SPAN):
+    span = abs(normal) * LEVEL_SPAN
+    if price <= normal - span:
         return LEVEL_CHEAP
-    if price >= normal * (1 + LEVEL_SPAN):
+    if price >= normal + span:
         return LEVEL_EXPENSIVE
     return None
 

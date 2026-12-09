@@ -905,7 +905,9 @@ Price levels follow the grid price on their own; there is nothing to set.
 - The **normal price** is the price of most hours of the last 7 days (their
   median), such as the high rate beside a cheap night window.
 - Grid power is **cheap** at a price at least 10 % below it and **expensive**
-  at least 10 % above, judged by what a kWh cost in its hour.
+  at least 10 % above, judged by what a kWh cost in its hour. With a negative
+  normal price, the threshold is 10 % of its magnitude: a more-negative price
+  is cheap, and a less-negative price is expensive.
 - So a flat tariff has no levels, a tariff with a cheap window has cheap hours,
   a tariff with three stages or a dynamic one has both, and windows of supplier
   and grid fees that overlap are simply their price. After a change of tariff

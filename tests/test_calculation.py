@@ -286,7 +286,7 @@ def test_normal_price() -> None:
 
 
 def test_price_level() -> None:
-    """Ten percent below or above the normal price; a flat tariff has none."""
+    """Ten percent below or above the normal price, including negative rates."""
     assert price_level(0.182, 0.318) == "cheap"
     assert price_level(0.318, 0.318) is None
     assert price_level(0.378, 0.318) == "expensive"
@@ -294,6 +294,11 @@ def test_price_level() -> None:
     assert price_level(0.29, 0.30) is None
     assert price_level(0.27, 0.27) is None
     assert price_level(0.20, None) is None
+    assert price_level(-0.23, -0.20) == "cheap"
+    assert price_level(-0.20, -0.20) is None
+    assert price_level(-0.17, -0.20) == "expensive"
+    assert price_level(-0.19, -0.20) is None
+    assert price_level(0.0, 0.0) is None
 
 
 def _hour(**changes: object) -> dict[str, float]:

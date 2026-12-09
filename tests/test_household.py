@@ -168,6 +168,39 @@ async def test_price_levels(hass: HomeAssistant, data_start: datetime) -> None:
 
 
 @pytest.mark.usefixtures("energy")
+async def test_price_levels_with_negative_normal_price(
+    hass: HomeAssistant, data_start: datetime
+) -> None:
+    """Negative dynamic rates retain cheap and expensive price levels."""
+    grid = {
+        **PREFS["energy_sources"][0],
+        "entity_energy_price": "sensor.price",
+        "number_energy_price": None,
+    }
+    await set_energy_prefs(
+        hass, {**PREFS, "energy_sources": [grid, *PREFS["energy_sources"][1:]]}
+    )
+    prices = [-0.20, -0.23, -0.20, -0.17]
+    import_hourly_mean(
+        hass,
+        "sensor.price",
+        data_start,
+        [prices[index % len(prices)] for index in range(HOURS)],
+    )
+    await async_wait_recording_done(hass)
+    await setup_entry(hass, make_entry())
+
+    assert await _total(hass, "grid_hours", data_start) == HOURS
+    assert await _total(hass, "grid_cheap_hours", data_start) == HOURS // 4
+    assert await _total(hass, "grid_expensive_hours", data_start) == HOURS // 4
+    assert await _total(hass, "household_cheap", data_start) == pytest.approx(
+        HOURS // 4 * (1 - SOLAR_SHARE) * CONSUMPTION
+    )
+    assert await _total(hass, "grid_cheap_saving", data_start) == pytest.approx(0.0)
+    assert await _total(hass, "grid_import_cost", data_start) == pytest.approx(-108.0)
+
+
+@pytest.mark.usefixtures("energy")
 async def test_flat_tariff_has_no_levels(
     hass: HomeAssistant, data_start: datetime
 ) -> None:

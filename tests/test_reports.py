@@ -154,6 +154,25 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
         )
         is True
     )
+    for runs, expected in (
+        ([{"direction": "decrease"}], True),
+        ([{"direction": "increase"}], False),
+        ([], False),
+    ):
+        assert (
+            condition.async_render(
+                {
+                    **automation["variables"],
+                    "report_notification_mode": "sustained_decrease",
+                    "ha_eco_report": {
+                        "budget_exceeded": False,
+                        "change_percent": 0,
+                        "anomalies": {"sustained_runs": runs},
+                    },
+                }
+            )
+            is expected
+        )
     hass.states.async_set("input_text.last_report", "same-report")
     assert (
         condition.async_render(

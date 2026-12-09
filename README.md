@@ -294,7 +294,8 @@ Automations & scenes › Blueprints**, then choose the report period, local run
 time, area, figure and optional notification actions. The notification mode can
 run those actions for every report, only on a budget exceedance, only when the
 change from the previous period reaches a chosen percentage in the increase or
-decrease direction, only for statistically unusual daily values, only when an
+decrease direction, only for statistically unusual daily values, only for a
+run of at least three unusual decreases, only when an
 optional 30-day cost scenario exceeds budget, or on any alert. An unavailable
 budget, comparison, or anomaly history does not trigger an alert. Daily
 anomalies compare each complete report day with up to eight
@@ -309,7 +310,8 @@ directions. It also lists runs of at least three consecutive anomalous days in
 the same direction within the report period. Missing or ordinary days break a
 run; runs do not cross report boundaries. This statistical rule is an initial screening signal; it has not
 been calibrated against field data and does not establish a cause or a sustained
-efficiency trend. The automation checks daily at the chosen time
+efficiency trend. A daily report cannot contain a three-day run; choose a longer
+report period for the sustained-decrease notification. The automation checks daily at the chosen time
 and runs only at the cadence you selected. In notification action templates,
 use `ha_eco_report.current`,
 `ha_eco_report.previous`, `ha_eco_report.budget_exceeded` and

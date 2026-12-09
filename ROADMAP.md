@@ -74,11 +74,13 @@ separate authorization.
   missing-data handling and a deduplication ID. Documentation and English /
   German service labels are present. The action returns JSON data and CSV text;
   a bilingual Home Assistant blueprint schedules it once per selected cadence
-  and lets users configure their own notification actions. Linux CI currently
-  passes 367 Python tests at
-  99% total integration coverage; both report modules have 100% line coverage.
-  `hassfest` and HACS also pass. Live HA verification is still needed; v0.38
-  remains unfinished and no install package is ready.
+  and lets users configure their own notification actions. Linux CI passes 368
+  Python tests at 99% total integration coverage; `reports.py` and `services.py`
+  each have 100% line coverage. Ruff, Pyright, generated-file checks, `hassfest`
+  and HACS also pass at the latest validated head. The deployed v0.37.1 dashboard
+  was visually checked in HA after reconnect; this does not verify the new
+  report action or blueprint. v0.38 remains unfinished and no install package
+  is ready.
 - **Period budget warnings (in progress, 2026-12-09):** report actions now
   read the existing saved 30-day budget for cost figures, scale it by the
   completed period's calendar days, and return a three-state
@@ -86,9 +88,8 @@ separate authorization.
   passes the budget regression tests; coverage is 100% for `services.py`.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `fd998f2`; its report-action code at `14e2289` and documentation
-  update at `fd998f2` both have green GitHub `Validate` and `CI/CD Pipeline`
-  workflows. The Linux quality gate reports 364 Python tests, 99% total
+  unmerged at `28a8471`; GitHub `Validate` and `CI/CD Pipeline` both pass for
+  that head. The Linux quality gate reports 368 Python tests, 99% total
   integration coverage, 100% in `reports.py` and `services.py`, 80 card tests,
   Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.
   The local Windows checks cover the isolated modules and card suite, since

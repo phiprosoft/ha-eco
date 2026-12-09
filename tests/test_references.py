@@ -14,13 +14,19 @@ from custom_components.electricity_lens.references import (
 
 def test_catalogue() -> None:
     entries = reference_catalog({})["references"]
-    assert len(entries) == 30
-    assert len({entry["id"] for entry in entries}) == 30
+    assert len(entries) == 31
+    assert len({entry["id"] for entry in entries}) == 31
     assert sum(entry["category"] == "tumble_dryer" for entry in entries) == 7
     assert all(
         entry["source"].startswith("https://eprel.ec.europa.eu/") for entry in entries
     )
     assert len(reference_catalog({"query": " MIELE "})["references"]) == 2
+    siemens_2024 = reference_catalog({"query": "1942205"})["references"][0]
+    assert siemens_2024["model"] == "SN63EX04TE"
+    assert siemens_2024["capacity"] == "13 place settings"
+    assert siemens_2024["value"] == 0.635
+    assert siemens_2024["energy_class"] == "B"
+    assert siemens_2024["basis"] == "eco_cold_fill_cycle"
     assert reference_catalog({"query": "614075"})["references"][0]["value"] == 0.470
     electrolux = reference_catalog({"query": "2176163"})["references"][0]
     assert electrolux["model"] == "EW2F428BP 914912593"

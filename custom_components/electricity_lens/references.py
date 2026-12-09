@@ -1,4 +1,4 @@
-"""Small, source-checked EU energy-label reference catalogue.
+"""Curated, source-checked EU energy-label reference catalogue.
 
 Values are supplier declarations in EPREL, not independent laboratory
 measurements. The catalogue is a dated snapshot, not a market ranking.
@@ -387,6 +387,18 @@ CATALOG: tuple[Reference, ...] = (
         "energy_class": "E",
         "source": "https://eprel.ec.europa.eu/fiches/dishwashers2019/Fiche_1574047_EN.pdf",
         "checked": "2026-12-08",
+    },
+    {
+        "id": "1942205",
+        "brand": "Siemens",
+        "model": "SN63EX04TE",
+        "category": "dishwasher",
+        "capacity": "13 place settings",
+        "value": 0.635,
+        "basis": "eco_cold_fill_cycle",
+        "energy_class": "B",
+        "source": "https://eprel.ec.europa.eu/fiches/dishwashers2019/Fiche_1942205_EN.pdf",
+        "checked": "2026-12-09",
     },
 )
 

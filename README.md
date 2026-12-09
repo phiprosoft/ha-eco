@@ -390,7 +390,7 @@ for cooling, or provide calibrated confidence intervals.
 ### Source-checked energy-label references
 
 Individual device energy analysis offers an offline EPREL catalogue snapshot
-of thirty exact models (washing machines, dishwashers, tumble dryers and
+of 31 exact models (washing machines, dishwashers, tumble dryers and
 fridges).
 Each record includes the original supplier-declared value, model, capacity,
 test basis, class, source document and verification date. The backend decision

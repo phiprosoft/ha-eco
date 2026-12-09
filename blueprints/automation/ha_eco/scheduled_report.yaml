@@ -61,11 +61,16 @@ blueprint:
         Choose when the optional actions run. A missing budget or comparison
         never triggers its alert mode. The anomaly mode requires enough
         complete same-weekday history. Forecast modes require the optional
-        HA Eco cost forecast sensor below.
+        HA Eco cost forecast sensor below. Sustained decrease requires a
+        weekly, monthly or yearly report and at least three consecutive
+        unusual decreases within that report. It is a screening signal.
         Wähle, wann die optionalen Aktionen ausgeführt werden. Fehlende Budgets
         oder Vergleiche lösen den jeweiligen Warnmodus nicht aus. Der
         Auffälligkeitsmodus benötigt ausreichend vollständige Vergleichstage.
         Prognosemodi benötigen den optionalen HA-Eco-Kostenprognosesensor.
+        Ein anhaltender Rückgang benötigt einen Wochen-, Monats- oder
+        Jahresbericht und mindestens drei aufeinanderfolgende ungewöhnliche
+        Rückgänge innerhalb dieses Berichts. Dies ist ein Hinweis zur Prüfung.
       default: always
       selector:
         select:

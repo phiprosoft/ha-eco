@@ -129,11 +129,11 @@ separate authorization.
   HACS. The complete HA suite is not runnable on this Windows host because its
   pytest plugin imports `fcntl`.
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `7aab00d`, which passed GitHub `Validate` and
-  `CI/CD Pipeline`. The Linux quality gate reports 377 Python tests, 99% total
+  unmerged at `f296fbb`, which passed GitHub `Validate` and
+  `CI/CD Pipeline`. The Linux quality gate reports 380 Python tests, 99% total
   integration coverage, 100% in `reports.py` and `analytics.py`, 98% in
-  `services.py`, 80 card
-  tests, Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.
+  `services.py`, 81 card tests, Ruff, Pyright and generated-file checks;
+  `hassfest` and HACS passed too.
   The local Windows checks cover the isolated modules and card suite, since
   Home Assistant's pytest plugin cannot initialize there because it imports
   Unix-only `fcntl`. The PR branch is not installed in HA, so v0.38 is still
@@ -385,13 +385,16 @@ separate authorization.
   head. This remains a scenario calculator: it does not infer a future annual
   saving from measured HA history. The live HA review covered the installed
   version only, so this PR card has not been installed or visually checked.
-- **Early annual-saving projection (field validation pending, 2026-12-09):** add a separate
-  translated HA sensor that annualizes the tracked hourly saving after 90 days
+- **Early annual-saving projection (field validation pending, 2026-12-09):** a
+  separate translated HA sensor annualizes tracked hourly saving after 90 days
   and before a full year. It excludes separately entered aggregate history,
   reports its basis length, and marks partly estimated heat-pump data. The
-  existing historical annual average remains separate and unchanged. README,
-  pure calculation tests and an integration assertion cover the behavior.
-  Ruff, formatting and Pyright pass; the local full gate stops when HA's pytest
-  plugin imports Unix-only `fcntl` on Windows. At `c2c7879`, Linux CI passes
-  380 Python tests at 99% total integration coverage and 80 card tests, with
-  Validate also green. The installed PR code still needs visual validation.
+  economics card labels each estimate and only shows a combined estimate when
+  every area has sufficient history. The existing historical annual average
+  remains separate and unchanged. README, pure calculation tests, integration
+  assertions and card tests cover the behavior. Ruff, formatting and Pyright
+  pass locally; the full gate cannot start on Windows because HA's pytest
+  plugin imports Unix-only `fcntl`. At `f296fbb`, Linux CI passes 380 Python
+  tests at 99% total integration coverage and 81 card tests; Validate and
+  CI/CD Pipeline (including HACS, hassfest, Ruff, Pyright and generated-file
+  checks) are green. The installed PR code still needs visual validation.

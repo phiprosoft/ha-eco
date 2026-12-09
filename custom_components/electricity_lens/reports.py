@@ -290,7 +290,9 @@ def compare_daily_anomalies(
             score = None
         else:
             score = 0.6745 * difference / baseline_mad
-            unusual = math.isfinite(score) and abs(score) >= threshold
+            # An overflowing score still exceeds a finite threshold; the
+            # numerical score itself remains unavailable in the response.
+            unusual = abs(score) >= threshold
         if unusual:
             robust_z_score = (
                 score if score is not None and math.isfinite(score) else None

@@ -481,6 +481,24 @@ def test_daily_anomalies_skip_unrepresentable_baseline() -> None:
     assert result["anomalies"] == []
 
 
+def test_daily_anomalies_preserve_detection_when_score_overflows() -> None:
+    target = datetime.fromisoformat("2026-03-02").date()
+    samples = [1e-310, 2e-310, 3e-310, 4e-310, 5e-310, 6e-310, 7e-310, 8e-310]
+    history: list[DailyReport] = [
+        {
+            "date": (target - timedelta(weeks=week)).isoformat(),
+            "value": value,
+            "complete": True,
+        }
+        for week, value in enumerate(samples, 1)
+    ]
+    result = compare_daily_anomalies(
+        history, [{"date": target.isoformat(), "value": 1.0, "complete": True}]
+    )
+    assert result["anomaly_dates"] == [target.isoformat()]
+    assert result["anomalies"][0]["robust_z_score"] is None
+
+
 def test_daily_anomalies_handle_zero_mad_and_insufficient_history() -> None:
     target_date = datetime.fromisoformat("2026-03-02").date()
     stable_history: list[DailyReport] = [

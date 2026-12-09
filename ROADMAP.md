@@ -89,9 +89,10 @@ separate authorization.
 - **Finite report arithmetic (in progress, 2026-12-09):** daily and period
   sums, ratios, period changes and scaled budgets now suppress non-finite or
   unrepresentable results instead of returning `inf`/`nan`. Tests cover daily
-  and period overflow, a finite period ratio despite an overflowing daily
-  ratio, and a non-finite change. Local Ruff, formatting and Pyright pass; the
-  Windows test gate still stops while loading Home Assistant's `fcntl` import.
+  and period overflow, finite period ratios despite overflowing daily ratios,
+  ratio-period overflow, `NaN` input and a non-finite change. Local Ruff,
+  formatting and Pyright pass; the Windows test gate still stops while loading
+  Home Assistant's `fcntl` import.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
   unmerged at `28a8471`; GitHub `Validate` and `CI/CD Pipeline` both pass for

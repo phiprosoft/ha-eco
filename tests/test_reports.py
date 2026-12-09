@@ -176,6 +176,28 @@ def test_period_ratio_can_be_finite_when_daily_ratio_overflows() -> None:
     assert result["complete"] is True
 
 
+def test_period_ratio_is_unavailable_when_period_sums_overflow() -> None:
+    start = dt_util.as_local(datetime.fromisoformat("2026-01-01T00:00:00+01:00"))
+    end = dt_util.as_local(datetime.fromisoformat("2026-01-03T00:00:00+01:00"))
+    timestamps = [start.timestamp() + index * 3600 for index in range(48)]
+    numerators = dict.fromkeys(timestamps, 0.0)
+    denominators = dict.fromkeys(timestamps, 0.0)
+    numerators[timestamps[0]] = 1e308
+    numerators[timestamps[24]] = 1e308
+    denominators[timestamps[0]] = 1e308
+    denominators[timestamps[24]] = 1e308
+    result = aggregate_report(
+        {"numerator": numerators, "denominator": denominators},
+        ["numerator"],
+        start,
+        end,
+        denominator_ids=["denominator"],
+    )
+    assert [day["value"] for day in result["daily"]] == [1, 1]
+    assert result["total"] is None
+    assert result["complete"] is True
+
+
 def test_report_csv_keeps_missing_values_empty() -> None:
     start = dt_util.as_local(datetime.fromisoformat("2026-01-01T00:00:00+01:00"))
     end = dt_util.as_local(datetime.fromisoformat("2026-01-02T00:00:00+01:00"))

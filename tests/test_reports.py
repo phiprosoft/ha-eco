@@ -124,11 +124,10 @@ async def test_report_action_returns_comparison_and_coverage(
             blocking=True,
             return_response=True,
         )
-    assert response.return_values is not None
-    assert response.return_values["current"]["total"] == 24
-    assert response.return_values["previous"]["total"] == 24
-    assert response.return_values["change_percent"] == 0
-    assert response.return_values["report_id"] == "household:energy:day:2026-01-02"
+    assert response["current"]["total"] == 24
+    assert response["previous"]["total"] == 24
+    assert response["change_percent"] == 0
+    assert response["report_id"] == "household:energy:day:2026-01-02"
     rows["sensor.energy"].clear()
     incomplete_response = await hass.services.async_call(
         DOMAIN,
@@ -137,9 +136,8 @@ async def test_report_action_returns_comparison_and_coverage(
         blocking=True,
         return_response=True,
     )
-    assert incomplete_response.return_values is not None
-    assert incomplete_response.return_values["change_percent"] is None
-    assert incomplete_response.return_values["current"]["total"] is None
+    assert incomplete_response["change_percent"] is None
+    assert incomplete_response["current"]["total"] is None
 
 
 @pytest.mark.usefixtures("energy")

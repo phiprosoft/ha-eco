@@ -77,6 +77,25 @@ def _finite_ratio(numerator: float, denominator: float, scale: float) -> float |
     return value if math.isfinite(value) else None
 
 
+def _hour_starts_for_local_day(start: datetime, end: datetime) -> list[float]:
+    """Return UTC-hour statistics whose starts belong to one local day.
+
+    Home Assistant stores hourly statistics on UTC-hour boundaries. Local
+    midnight can fall between those boundaries in time zones with a fractional
+    hour UTC offset. Group the available UTC starts by their local calendar
+    date, matching HA's local-day reduction, instead of assuming midnight is
+    itself an hourly statistics boundary.
+    """
+    timestamps: list[float] = []
+    timestamp = math.ceil(start.timestamp() / 3600) * 3600
+    end_timestamp = end.timestamp()
+    while timestamp < end_timestamp:
+        if datetime.fromtimestamp(timestamp, start.tzinfo).date() == start.date():
+            timestamps.append(float(timestamp))
+        timestamp += 3600
+    return timestamps
+
+
 def report_windows(period: str, now: datetime) -> tuple[datetime, datetime, datetime]:
     """Return the previous and current completed local calendar windows.
 
@@ -136,8 +155,7 @@ def aggregate_report(
         next_day = min(cursor + timedelta(days=1), end)
         hourly: list[float | None] = []
         hourly_denominator: list[float | None] = []
-        hour = cursor.timestamp()
-        while hour < next_day.timestamp():
+        for hour in _hour_starts_for_local_day(cursor, next_day):
             values = [rows.get(stat_id, {}).get(hour) for stat_id in ids]
             hourly.append(
                 _finite_sum(value for value in values if value is not None)
@@ -153,7 +171,6 @@ def aggregate_report(
                     if values_den and all(value is not None for value in values_den)
                     else None
                 )
-            hour += 3600
         complete = all(value is not None and math.isfinite(value) for value in hourly)
         numerator = (
             _finite_sum(value for value in hourly if value is not None)

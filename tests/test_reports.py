@@ -1,8 +1,10 @@
 """Tests for local report periods and missing-data handling."""
 
+import math
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.components.blueprint.models import (  # pyright: ignore[reportPrivateImportUsage]
@@ -487,6 +489,56 @@ def test_report_marks_missing_hours_and_never_returns_partial_total() -> None:
     assert result["total"] is None
     assert result["complete_days"] == 1
     assert result["daily"][1]["value"] is None
+
+
+def test_report_groups_utc_hours_by_local_day_with_fractional_utc_offset() -> None:
+    timezone = ZoneInfo("Asia/Kathmandu")
+    start = datetime(2026, 1, 1, tzinfo=timezone)
+    end = datetime(2026, 1, 2, tzinfo=timezone)
+    timestamps = []
+    hour = math.ceil(start.timestamp() / 3600) * 3600
+    while hour < end.timestamp():
+        timestamps.append(float(hour))
+        hour += 3600
+    assert len(timestamps) == 24
+
+    rows = {"energy": dict.fromkeys(timestamps, 1.0)}
+    result = aggregate_report(rows, ["energy"], start, end)
+    assert result["complete"] is True
+    assert result["complete_days"] == 1
+    assert result["daily"][0]["value"] == 24.0
+    assert result["total"] == 24.0
+
+    rows["energy"].pop(timestamps[0])
+    incomplete = aggregate_report(rows, ["energy"], start, end)
+    assert incomplete["complete"] is False
+    assert incomplete["daily"][0]["value"] is None
+    assert incomplete["total"] is None
+
+
+@pytest.mark.parametrize(
+    ("day", "expected_hours"),
+    [("2026-03-29", 23), ("2026-10-25", 25)],
+)
+def test_report_counts_utc_hours_across_daylight_saving_changes(
+    day: str, expected_hours: int
+) -> None:
+    timezone = ZoneInfo("Europe/Berlin")
+    start = datetime.fromisoformat(day).replace(tzinfo=timezone)
+    end = (datetime.fromisoformat(day) + timedelta(days=1)).replace(tzinfo=timezone)
+    timestamps = []
+    hour = math.ceil(start.timestamp() / 3600) * 3600
+    while hour < end.timestamp():
+        timestamps.append(float(hour))
+        hour += 3600
+    assert len(timestamps) == expected_hours
+
+    result = aggregate_report(
+        {"energy": dict.fromkeys(timestamps, 1.0)}, ["energy"], start, end
+    )
+    assert result["complete"] is True
+    assert result["daily"][0]["value"] == expected_hours
+    assert result["total"] == expected_hours
 
 
 def test_report_keeps_daily_and_period_overflow_unavailable() -> None:

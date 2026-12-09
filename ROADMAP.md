@@ -75,7 +75,8 @@ separate authorization.
   missing-data handling and a deduplication ID. Documentation and English /
   German service labels are present. The action returns JSON data and CSV text;
   a bilingual Home Assistant blueprint schedules it once per selected cadence
-  and lets users configure their own notification actions. Linux CI passes 373
+  and lets users configure notification actions for report, budget, increase,
+  decrease or any-alert modes. Linux CI passes 373
   Python tests at 99% total integration coverage; `reports.py` has 100% and
   `services.py` 98% line coverage. Ruff, Pyright, generated-file checks,
   `hassfest` and HACS also pass at the latest validated code revision. The
@@ -102,11 +103,13 @@ separate authorization.
   but one two-period comparison is not a sustained efficiency diagnosis or
   statistical anomaly detector. The stable report ID supports caller-side
   deduplication; persistent alert-state deduplication, statistical outliers,
-  sustained efficiency deterioration, savings opportunities and forecast-based
-  report warnings remain open. The change is under CI review.
+  sustained efficiency trends, savings opportunities and forecast-based report
+  warnings remain open. Linux CI passes at `491ac21`: 373 tests,
+  `reports.py` at 100%, `services.py` at 98%, and 99% overall integration
+  coverage; `hassfest` and HACS pass too.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `eac6cc0`, which passed GitHub `Validate` and
+  unmerged at `491ac21`, which passed GitHub `Validate` and
   `CI/CD Pipeline`. The Linux quality gate reports 373 Python tests, 99% total
   integration coverage, 100% in `reports.py`, 98% in `services.py`, 80 card
   tests, Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.

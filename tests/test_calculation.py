@@ -295,7 +295,9 @@ def test_price_level() -> None:
     assert price_level(0.27, 0.27) is None
     assert price_level(0.20, None) is None
     assert price_level(-0.23, -0.20) == "cheap"
+    assert price_level(-0.22, -0.20) == "cheap"
     assert price_level(-0.20, -0.20) is None
+    assert price_level(-0.18, -0.20) == "expensive"
     assert price_level(-0.17, -0.20) == "expensive"
     assert price_level(-0.19, -0.20) is None
     assert price_level(0.0, 0.0) is None

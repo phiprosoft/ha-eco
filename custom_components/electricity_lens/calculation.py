@@ -10,7 +10,7 @@ from bisect import bisect_right
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, tzinfo
-from math import isfinite, log1p
+from math import isclose, isfinite, log1p
 
 from .const import (
     CATEGORY_HEAT_PUMP,
@@ -545,9 +545,11 @@ def price_level(price: float, normal: float | None) -> str | None:
     if normal is None or normal == 0:
         return None
     span = abs(normal) * LEVEL_SPAN
-    if price <= normal - span:
+    cheap_boundary = normal - span
+    expensive_boundary = normal + span
+    if price <= cheap_boundary or isclose(price, cheap_boundary, rel_tol=1e-12):
         return LEVEL_CHEAP
-    if price >= normal + span:
+    if price >= expensive_boundary or isclose(price, expensive_boundary, rel_tol=1e-12):
         return LEVEL_EXPENSIVE
     return None
 

@@ -88,6 +88,22 @@ def test_weather_model_is_unavailable_when_baseline_wins_holdout() -> None:
     assert result["total"] is None
 
 
+def test_weather_model_needs_five_complete_holdout_days() -> None:
+    data = _data()
+    temperatures: list[float | None] = [
+        temperature for temperature in [2, 4, 6, 8, 10, 12, 14] * 4 for _ in range(24)
+    ]
+    temperatures[-3 * 24 :] = [None] * (3 * 24)
+    data["past_c"] = temperatures
+    result = weather_estimate(data)
+    assert result["test_days"] == 4
+    assert result["test_mae"] is not None
+    assert result["baseline_mae"] is not None
+    assert result["model"] is None
+    assert result["daily"] == [None] * 7
+    assert result["total"] is None
+
+
 def test_insufficient_or_unrelated_training() -> None:
     for past, demand in (
         ([None] * 672, [1] * 28),

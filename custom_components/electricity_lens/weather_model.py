@@ -12,6 +12,7 @@ HISTORY_DAYS = 28
 TEST_DAYS = 7
 HOURS = 24
 MIN_TRAIN = 14
+MIN_TEST = 5
 MIN_DEGREE_SPREAD = 2.0
 
 
@@ -146,7 +147,7 @@ def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
         baseline = [abs(average - y) for _, y in testing]
     # Keep the weather projection only when its untouched week demonstrates
     # at least as much accuracy as the constant-demand baseline.
-    validated = bool(errors) and mean(errors) <= mean(baseline)
+    validated = len(errors) >= MIN_TEST and mean(errors) <= mean(baseline)
     model = _fit(_pairs(demand, past)) if held_out is not None and validated else None
     predictions = [
         _predict(model, x) if model is not None and x is not None else None

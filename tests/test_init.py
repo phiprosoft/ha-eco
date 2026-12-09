@@ -131,7 +131,18 @@ async def test_savings(hass: HomeAssistant, config_entry: MockConfigEntry) -> No
     assert annual_return.state == "unknown"
     assert annual_return.attributes["surplus"] is None
     assert _state(hass, "sensor.solar_saving_per_year").state == "unknown"
-    assert _state(hass, "sensor.solar_projected_saving_per_year").state == "unknown"
+    projected_sensor = next(
+        (
+            entity
+            for entity in er.async_entries_for_config_entry(
+                er.async_get(hass), config_entry.entry_id
+            )
+            if entity.unique_id.endswith("_projected_saving_per_year")
+        ),
+        None,
+    )
+    assert projected_sensor is not None
+    assert _state(hass, projected_sensor.entity_id).state == "unknown"
 
     total = COUNTED * (PV_PER_HOUR + HEAT_PUMP_PER_HOUR + WALLBOX_PER_HOUR)
     assert float(

@@ -74,31 +74,32 @@ separate authorization.
   missing-data handling and a deduplication ID. Documentation and English /
   German service labels are present. The action returns JSON data and CSV text;
   a bilingual Home Assistant blueprint schedules it once per selected cadence
-  and lets users configure their own notification actions. Linux CI passes 368
-  Python tests at 99% total integration coverage; `reports.py` and `services.py`
-  each have 100% line coverage. Ruff, Pyright, generated-file checks, `hassfest`
-  and HACS also pass at the latest validated head. The deployed v0.37.1 dashboard
-  was visually checked in HA after reconnect; this does not verify the new
-  report action or blueprint. v0.38 remains unfinished and no install package
-  is ready.
+  and lets users configure their own notification actions. Linux CI passes 373
+  Python tests at 99% total integration coverage; `reports.py` has 100% and
+  `services.py` 98% line coverage. Ruff, Pyright, generated-file checks,
+  `hassfest` and HACS also pass at the latest validated code revision. The
+  deployed v0.37.1 dashboard was visually checked in HA after reconnect; this
+  does not verify the new report action or blueprint. v0.38 remains unfinished
+  and no install package is ready.
 - **Period budget warnings (in progress, 2026-12-09):** report actions now
   read the existing saved 30-day budget for cost figures, scale it by the
   completed period's calendar days, and return a three-state
   `budget_exceeded` value. Missing totals or budgets remain unknown. Linux CI
-  passes the budget regression tests; coverage is 100% for `services.py`.
+  passes the budget regression tests; coverage is 98% for `services.py`.
 - **Finite report arithmetic (in progress, 2026-12-09):** daily and period
   sums, ratios, period changes and scaled budgets now suppress non-finite or
   unrepresentable results instead of returning `inf`/`nan`. Tests cover daily
   and period overflow, finite period ratios despite overflowing daily ratios,
   ratio-period overflow, `NaN` input and a non-finite change. Local Ruff,
-  formatting and Pyright pass; the Windows test gate still stops while loading
-  Home Assistant's `fcntl` import.
+  formatting and Pyright pass. Linux CI passed the full suite at code revision
+  `5fd96ee`: 373 tests, `reports.py` at 100%, `services.py` at 98%, and 99%
+  overall integration coverage.
 
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged at `28a8471`; GitHub `Validate` and `CI/CD Pipeline` both pass for
-  that head. The Linux quality gate reports 368 Python tests, 99% total
-  integration coverage, 100% in `reports.py` and `services.py`, 80 card tests,
-  Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.
+  unmerged; its code revision `5fd96ee` passed GitHub `Validate` and
+  `CI/CD Pipeline`. The Linux quality gate reports 373 Python tests, 99% total
+  integration coverage, 100% in `reports.py`, 98% in `services.py`, 80 card
+  tests, Ruff, Pyright and generated-file checks; `hassfest` and HACS passed too.
   The local Windows checks cover the isolated modules and card suite, since
   Home Assistant's pytest plugin cannot initialize there because it imports
   Unix-only `fcntl`. The PR branch is not installed in HA, so v0.38 is still

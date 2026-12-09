@@ -76,10 +76,11 @@ separate authorization.
   positive-only multiplicative threshold, so a seven-day median below zero
   silently disabled cheap/expensive classification. The calculation now uses
   a ten-percent span of the median's magnitude and preserves ordering for
-  negative medians; pure and Home Assistant statistic regressions cover it.
-  Code head `dca4aa8` passes both GitHub workflows with 384 Python tests at
-  99% integration coverage and 81 card tests. Field validation with a live
-  dynamic tariff remains open.
+  negative medians, with a floating-point tolerance at the exact boundary;
+  pure and Home Assistant statistic regressions cover negative rates and the
+  exact threshold. Code head `2a966d2` passes both GitHub workflows with 384
+  Python tests at 99% integration coverage and 81 card tests. Field validation
+  with a live dynamic tariff remains open.
 
 - **Scheduled reports (in progress, 2026-12-09):** added the initial
   response-only `electricity_lens.report` HA action for completed local day,
@@ -141,7 +142,7 @@ separate authorization.
   HACS. The complete HA suite is not runnable on this Windows host because its
   pytest plugin imports `fcntl`.
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
-  unmerged. Exact code head `dca4aa8` passes GitHub `Validate` and
+  unmerged. Exact code head `2a966d2` passes GitHub `Validate` and
   `CI/CD Pipeline`: 384 Python tests, 99% total integration coverage, 81 card
   tests, Ruff, formatting, Pyright and generated-file checks; `hassfest` and
   HACS pass too. The new EPREL declarations and negative-price behavior are

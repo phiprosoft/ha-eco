@@ -237,6 +237,19 @@ test("editing analysis inputs removes stale results and disables export", async 
     nodes = descendants(card.shadowRoot);
     assert.equal(card._catalogComparison, undefined);
     assert.ok(!nodes.some((node) => node.textContent === "Apply as weekly reference"));
+
+    card._area = "grid";
+    card._figure = "cheap_saving";
+    card._areas = [{ id: "grid", name: "Grid", figures: ["cheap_saving"] }];
+    card._result = undefined;
+    card._hass.language = "en";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.tag === "option" && node.textContent === "Tariff saving"));
+    card._hass.language = "de";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.tag === "option" && node.textContent === "Tarifersparnis"));
   } finally {
     delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
   }
@@ -330,6 +343,19 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
     card._render();
     nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent === "7 von 7 vollständig"));
+
+    card._area = "grid";
+    card._figure = "cheap_saving";
+    card._areas = [{ id: "grid", name: "Grid", figures: ["cheap_saving"] }];
+    card._result.figure = "cheap_saving";
+    card._hass.language = "en";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent?.includes("future prices and behavior changes are not forecast")));
+    card._hass.language = "de";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent?.includes("künftige Preise und Verhaltensänderungen werden nicht prognostiziert")));
   } finally {
     delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
   }
@@ -341,6 +367,7 @@ test("metric units match the backend", () => {
   assert.equal(metricUnit("cost_per_100km", "EUR"), "EUR/100 km");
   assert.equal(metricUnit("cost_per_kwh", "EUR"), "EUR/kWh");
   assert.equal(metricUnit("solar_share", "EUR"), "%");
+  assert.equal(metricUnit("cheap_saving", "EUR"), "EUR");
   assert.equal(metricUnit("cop", "EUR"), "");
 });
 

@@ -43,8 +43,10 @@ const EN = {
   adaptiveNote: "Selection uses week 3, evaluation uses week 4. The standard forecast remains unchanged. Errors are compared on the same available days. Bias is forecast minus observed: positive means overestimation.",
   date: "Date (UTC)", actual: "Observed", predicted: "Forecast", range: "Observed range",
   note: "The forecast uses the last 28 complete UTC days. The empirical band is not a guarantee, and observed weekday ranges are descriptive only. Longer scenarios assume an unchanged weekly rate.",
+  tariffSavingNote: "This is the historical tariff saving from past price levels. Its rate scenario assumes the recent weekly value continues; future prices and behavior changes are not forecast.",
   gaps: "Missing statistics are not zero. Some HA Eco statistics omit unchanged hours; incomplete data can prevent a forecast.",
   battery: "Battery", energy: "Consumption", cost: "Costs", heat: "Heat",
+  cheap_saving: "Tariff saving",
   saving: "Saving", export_energy: "Feed-in", import_cost: "Grid costs", distance: "Estimated distance",
   charge: "Battery charge", discharge: "Battery discharge", battery_saving: "Battery saving",
   cop: "COP", cost_per_kwh: "Avg. price", heat_price: "Heat price",
@@ -125,8 +127,10 @@ const DE = {
   adaptiveNote: "Die Auswahl nutzt Woche 3, der Test Woche 4. Die Standardprognose bleibt unverändert. Fehler werden an denselben verfügbaren Tagen verglichen. Bias ist Prognose minus Messwert: positiv bedeutet Überschätzung.",
   date: "Datum (UTC)", actual: "Ist", predicted: "Prognose", range: "Beobachtete Spanne",
   note: "Die Prognose nutzt die letzten 28 vollständigen UTC-Tage. Das empirische Band ist keine Garantie; beobachtete Wochentagsspannen sind nur beschreibend. Längere Szenarien setzen eine unveränderte Wochenrate voraus.",
+  tariffSavingNote: "Das ist die Tarifersparnis aus den vergangenen Preisstufen. Das Ratenszenario schreibt den zuletzt beobachteten Wochenwert fort; künftige Preise und Verhaltensänderungen werden nicht prognostiziert.",
   gaps: "Fehlende Statistikwerte sind nicht null. HA Eco speichert teilweise keine unveränderten Stunden; lückenhafte Daten können eine Prognose verhindern.",
   battery: "Batteriespeicher", energy: "Verbrauch", cost: "Kosten", heat: "Wärme",
+  cheap_saving: "Tarifersparnis",
   saving: "Ersparnis", export_energy: "Einspeisung", import_cost: "Netzkosten", distance: "Geschätzte Strecke",
   charge: "Batterieladung", discharge: "Batterieentladung", battery_saving: "Batterieersparnis",
   cop: "COP", cost_per_kwh: "Ø Strompreis", heat_price: "Wärmepreis",
@@ -171,7 +175,7 @@ const DE = {
 
 export function metricUnit(figure, currency) {
   if (["energy", "heat", "export", "charge", "discharge"].includes(figure)) return "kWh";
-  if (["cost", "saving", "import_cost", "battery_saving"].includes(figure)) return currency;
+  if (["cost", "saving", "import_cost", "battery_saving", "cheap_saving"].includes(figure)) return currency;
   if (["cost_per_kwh", "heat_price"].includes(figure)) return currency + "/kWh";
   if (figure === "cost_per_100km") return currency + "/100 km";
   if (figure === "kwh_per_100km") return "kWh/100 km";
@@ -997,6 +1001,7 @@ function register() {
         analysisOutput.append(stats);
         const dates = [...result.daily_history.map((_, i) => utcDay(result.history_start, i).slice(5)), ...result.next_week.map((_, i) => utcDay(result.forecast_start, i).slice(5))];
         analysisOutput.append(dailyChart(result.daily_history, result.next_week, dates, t, format, unit, t.chartTitle, t.actual, result.forecast_low || [], result.forecast_high || []));
+        if (result.figure === "cheap_saving") analysisOutput.append(el("p", t.tariffSavingNote));
         if (result.coverage_percent < 100 || result.next_week_total == null) analysisOutput.append(el("p", t.gaps, "status"));
         const diagnostic = detailsSection(t.diagnostics, Boolean(this._diagnosticsOpen));
         diagnostic.addEventListener("toggle", () => { if (diagnostic.isConnected) this._diagnosticsOpen = diagnostic.open; });

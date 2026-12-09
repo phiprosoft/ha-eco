@@ -372,6 +372,11 @@ empirical band in its chart and daily table; CSV exports preserve the forecast
 bounds separately from observed weekday ranges.
 For additive figures, 30- and 365-day scenarios hold the weekly forecast rate
 constant; they are not seasonally adjusted annual predictions.
+The grid also offers `cheap_saving` when tariff price levels exist. It shows
+the recorded price-level effect against the normal price: cheap hours add
+savings and expensive hours can subtract from them. Its rate scenario simply
+extends the recent weekly result; it does not forecast future prices or model
+behavior changes.
 An optional `reference` numeric string compares the last complete week
 (or weekly ratio) against an independently supplied target in the same unit.
 No external reference values are assumed.

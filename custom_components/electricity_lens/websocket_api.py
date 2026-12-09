@@ -329,6 +329,7 @@ _ANALYTICS_FIGURES = frozenset(
         "export",
         "saving",
         "import_cost",
+        "cheap_saving",
         "distance",
         "charge",
         "discharge",
@@ -436,6 +437,12 @@ async def async_read_analytics_batch(
     end: float,
 ) -> dict[str, Analytics]:
     """Calculate several figures from one read of their unique statistics."""
+    tariff_saving_id = household_statistic_id(GRID_CHEAP_SAVING)
+    grid_hours_id = household_statistic_id(GRID_HOURS)
+    needs_tariff_coverage = any(
+        ids == [tariff_saving_id] and not denominator_ids
+        for ids, denominator_ids, _scale in selections.values()
+    )
     all_ids = list(
         dict.fromkeys(
             statistic_id
@@ -443,12 +450,22 @@ async def async_read_analytics_batch(
             for statistic_id in [*ids, *denominator_ids]
         )
     )
+    if needs_tariff_coverage and grid_hours_id not in all_ids:
+        all_ids.append(grid_hours_id)
     if not all_ids:
         return {}
     rows = await async_hourly_changes(hass, all_ids, start, end)
     results: dict[str, Analytics] = {}
     for key, (ids, denominator_ids, scale) in selections.items():
-        numerator = hourly_totals(rows, ids, start)
+        if ids == [tariff_saving_id] and not denominator_ids:
+            savings = rows.get(tariff_saving_id, {})
+            calculated_hours = rows.get(grid_hours_id, {})
+            numerator = [
+                savings.get(hour, 0.0) if calculated_hours.get(hour) == 1.0 else None
+                for hour in (start + index * 3600 for index in range(HISTORY_DAYS * 24))
+            ]
+        else:
+            numerator = hourly_totals(rows, ids, start)
         results[key] = (
             analyze_ratio(
                 numerator, hourly_totals(rows, denominator_ids, start), scale=scale

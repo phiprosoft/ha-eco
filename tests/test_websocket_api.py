@@ -160,6 +160,8 @@ async def test_figures_levels(
     assert areas["grid"]["statistics"]["cheap_saving"] == [
         "electricity_lens:grid_cheap_saving"
     ]
+    analytics_areas = {area["id"]: area for area in result["analytics_areas"]}
+    assert "cheap_saving" in analytics_areas["grid"]["figures"]
     assert areas["heat_pump"]["statistics"]["cheap_cost"] == [
         "electricity_lens:device_sensor_heat_pump_cheap_cost"
     ]
@@ -445,6 +447,47 @@ async def test_analytics_ratio(
     assert response["success"]
     assert response["result"]["model"] == "weekday_ratio"
     assert response["result"]["next_week_total"] == 4
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics_tariff_saving_uses_existing_grid_statistic(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    entry = make_entry(("pv", PV_DATA))
+    await setup_entry(hass, entry)
+    entry.runtime_data.household_state.levels = {"cheap": 1_700_000_000.0}
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        assert set(ids) == {
+            "electricity_lens:grid_cheap_saving",
+            "electricity_lens:grid_hours",
+        }
+        tariff_saving = {start + hour * 3600: 0.1 for hour in range(672)}
+        calculated_hours = {
+            start + hour * 3600: 1.0 for hour in range(672) if hour != 2
+        }
+        return {
+            "electricity_lens:grid_cheap_saving": tariff_saving,
+            "electricity_lens:grid_hours": calculated_hours,
+        }
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await _analytics(hass, hass_ws_client, "grid", "cheap_saving")
+
+    assert response["success"]
+    result = response["result"]
+    assert result["figure"] == "cheap_saving"
+    assert result["valid_hours"] == 671
+    assert result["complete_days"] == 27
+    assert result["daily_history"][0] is None
+    assert result["recent_week"] == pytest.approx(16.8)
+    assert result["next_week_total"] == pytest.approx(16.8)
+    assert result["scenario_30_days"] == pytest.approx(72)
 
 
 @pytest.mark.usefixtures("energy")

@@ -436,3 +436,10 @@ separate authorization.
   and 81 frontend tests; Ruff, formatting, Pyright, generated-file checks,
   HACS and hassfest also pass. Live HA blueprint validation and field
   calibration remain open.
+- **Tariff-savings analytics (in progress, 2026-12-09):** expose the existing
+  grid tariff-saving statistic as an analytics figure when price levels are
+  present. The card labels it as tariff saving in English and German and
+  identifies the 30-day rate scenario as an extension of the recent weekly
+  value, not a future-price forecast or behavioral savings estimate. WebSocket
+  and card regression coverage uses the existing statistic; field validation
+  and further savings-opportunity analysis remain open.

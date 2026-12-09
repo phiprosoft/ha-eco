@@ -1,0 +1,141 @@
+"""Build local-calendar report windows and aggregate recorded statistics."""
+
+from __future__ import annotations
+
+import math
+from datetime import date, datetime, time, timedelta
+from typing import Any
+
+from homeassistant.util import dt as dt_util
+
+
+def report_windows(period: str, now: datetime) -> tuple[datetime, datetime, datetime]:
+    """Return the previous and current completed local calendar windows.
+
+    Raises:
+        ValueError: The period is not day, week, month or year.
+    """
+    local_now = dt_util.as_local(now)
+    today = local_now.date()
+    if period == "day":
+        end_date = today
+        start_date = end_date - timedelta(days=1)
+        previous_start = start_date - timedelta(days=1)
+    elif period == "week":
+        end_date = today - timedelta(days=today.weekday())
+        start_date = end_date - timedelta(days=7)
+        previous_start = start_date - timedelta(days=7)
+    elif period == "month":
+        end_date = today.replace(day=1)
+        start_date = (end_date - timedelta(days=1)).replace(day=1)
+        previous_start = (start_date - timedelta(days=1)).replace(day=1)
+    elif period == "year":
+        end_date = today.replace(month=1, day=1)
+        start_date = date(end_date.year - 1, 1, 1)
+        previous_start = date(start_date.year - 1, 1, 1)
+    else:
+        raise ValueError(f"Unsupported report period: {period}")
+    tz = local_now.tzinfo
+    assert tz is not None
+
+    def midnight(day: date) -> datetime:
+        return datetime.combine(day, time.min, tzinfo=tz)
+
+    return (
+        midnight(start_date),
+        midnight(end_date),
+        midnight(previous_start),
+    )
+
+
+def aggregate_report(
+    rows: dict[str, dict[float, float]],
+    ids: list[str],
+    start: datetime,
+    end: datetime,
+    *,
+    denominator_ids: list[str] | None = None,
+    scale: float = 1,
+) -> dict[str, Any]:
+    """Aggregate a period without treating missing hourly values as zero."""
+    denominator_ids = denominator_ids or []
+    cursor = start
+    daily: list[dict[str, Any]] = []
+    period_numerator = 0.0
+    period_denominator = 0.0
+    period_complete = True
+    while cursor < end:
+        next_day = min(cursor + timedelta(days=1), end)
+        hourly: list[float | None] = []
+        hourly_denominator: list[float | None] = []
+        hour = cursor.timestamp()
+        while hour < next_day.timestamp():
+            values = [rows.get(stat_id, {}).get(hour) for stat_id in ids]
+            hourly.append(
+                sum(value for value in values if value is not None)
+                if values and all(value is not None for value in values)
+                else None
+            )
+            if denominator_ids:
+                values_den = [
+                    rows.get(stat_id, {}).get(hour) for stat_id in denominator_ids
+                ]
+                hourly_denominator.append(
+                    sum(value for value in values_den if value is not None)
+                    if values_den and all(value is not None for value in values_den)
+                    else None
+                )
+            hour += 3600
+        complete = all(value is not None and math.isfinite(value) for value in hourly)
+        numerator = (
+            sum(value for value in hourly if value is not None) if complete else None
+        )
+        if denominator_ids:
+            denominator_complete = all(
+                value is not None and math.isfinite(value)
+                for value in hourly_denominator
+            )
+            denominator = (
+                sum(value for value in hourly_denominator if value is not None)
+                if denominator_complete
+                else None
+            )
+            value = (
+                numerator / denominator * scale
+                if numerator is not None and denominator not in (None, 0)
+                else None
+            )
+            complete = complete and denominator_complete
+            if complete and numerator is not None and denominator is not None:
+                period_numerator += numerator
+                period_denominator += denominator
+            else:
+                period_complete = False
+        else:
+            value = numerator
+        daily.append(
+            {"date": cursor.date().isoformat(), "value": value, "complete": complete}
+        )
+        cursor = next_day
+    complete_days = sum(day["complete"] for day in daily)
+    all_complete = complete_days == len(daily)
+    if denominator_ids:
+        total = (
+            period_numerator / period_denominator * scale
+            if all_complete and period_complete and period_denominator != 0
+            else None
+        )
+    else:
+        total = (
+            sum(day["value"] for day in daily if day["value"] is not None)
+            if all_complete
+            else None
+        )
+    return {
+        "total": total,
+        "complete": all_complete,
+        "expected_days": len(daily),
+        "complete_days": complete_days,
+        "coverage_percent": round(100 * complete_days / len(daily), 1) if daily else 0,
+        "daily": daily,
+    }

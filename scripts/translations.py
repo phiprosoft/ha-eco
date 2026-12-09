@@ -439,6 +439,21 @@ TEXTS: dict[str, dict[str, Any]] = {
         },
         "exceptions": {
             "energy_interface": "Cannot read the energy dashboard: {error}",
+            "not_loaded": "HA Eco is not loaded",
+            "invalid_report_selection": "The area or figure is unavailable",
+            "invalid_report_period": "The report period is not supported",
+        },
+        "services": {
+            "report": {
+                "name": "Create energy report",
+                "description": "Return a completed local-period report and comparison.",
+            },
+        },
+        "report_period": {
+            "day": "Day",
+            "week": "Week",
+            "month": "Month",
+            "year": "Year",
         },
         "issues": {
             "energy_interface": (
@@ -885,6 +900,21 @@ TEXTS: dict[str, dict[str, Any]] = {
         },
         "exceptions": {
             "energy_interface": "Das Energie-Dashboard kann nicht gelesen werden: {error}",
+            "not_loaded": "HA Eco ist nicht geladen",
+            "invalid_report_selection": "Der Bereich oder die Kennzahl ist nicht verfügbar",
+            "invalid_report_period": "Der Berichtszeitraum wird nicht unterstützt",
+        },
+        "services": {
+            "report": {
+                "name": "Energiebericht erstellen",
+                "description": "Gibt einen abgeschlossenen lokalen Zeitraum mit Vergleich zurück.",
+            },
+        },
+        "report_period": {
+            "day": "Tag",
+            "week": "Woche",
+            "month": "Monat",
+            "year": "Jahr",
         },
         "issues": {
             "energy_interface": (
@@ -1331,11 +1361,13 @@ def build(t: dict[str, Any]) -> dict[str, Any]:
             key: {"title": title, "description": description}
             for key, (title, description) in t["issues"].items()
         },
+        "services": t["services"],
         "selector": {
             "categories": {"options": t["categories"]},
             "heating": {"options": t["heating"]},
             "comparison": {"options": t["comparison"]},
             "statistics": {"options": t["statistics"]},
+            "report_period": {"options": t["report_period"]},
         },
     }
 

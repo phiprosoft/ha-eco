@@ -1,0 +1,20 @@
+report:
+  fields:
+    area:
+      required: true
+      selector:
+        text:
+    figure:
+      required: true
+      selector:
+        text:
+    period:
+      required: true
+      selector:
+        select:
+          translation_key: report_period
+          options:
+            - day
+            - week
+            - month
+            - year

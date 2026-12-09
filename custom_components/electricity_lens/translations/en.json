@@ -1629,6 +1629,15 @@
   "exceptions": {
     "energy_interface": {
       "message": "Cannot read the energy dashboard: {error}"
+    },
+    "not_loaded": {
+      "message": "HA Eco is not loaded"
+    },
+    "invalid_report_selection": {
+      "message": "The area or figure is unavailable"
+    },
+    "invalid_report_period": {
+      "message": "The report period is not supported"
     }
   },
   "issues": {
@@ -1651,6 +1660,12 @@
     "invalid_price_entity": {
       "title": "{category}: price sensor has an incompatible unit",
       "description": "The unit {unit} of {entity} cannot be read as {expected}. Use that unit, cents per fuel unit, or a unitless numeric helper. Until corrected, the last valid price or the entered average counts."
+    }
+  },
+  "services": {
+    "report": {
+      "name": "Create energy report",
+      "description": "Return a completed local-period report and comparison."
     }
   },
   "selector": {
@@ -1706,6 +1721,14 @@
         "solar_saving": "saving by solar power",
         "battery_saving": "battery saving",
         "saving": "saving"
+      }
+    },
+    "report_period": {
+      "options": {
+        "day": "Day",
+        "week": "Week",
+        "month": "Month",
+        "year": "Year"
       }
     }
   }

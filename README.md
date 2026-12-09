@@ -274,6 +274,15 @@ The flag is unknown if no days are comparable. This is a descriptive check, not
 a calibrated alert probability; automations can use it to notify when it is
 true and choose their own notification service.
 
+For scheduled day, week, month or year reports, create an HA automation and call
+the response-only `electricity_lens.report` action. Supply an `area` and
+`figure` from `electricity_lens/figures` and choose the period; store its result
+with `response_variable`. The response contains current and preceding complete
+local calendar periods, daily values, coverage and a stable `report_id` for
+deduplication. A period total is `null` if any required hourly statistics are
+missing. HA Eco does not schedule reports or send notifications: configure the
+schedule and notification service in your automation.
+
 
 The experimental, read-only WebSocket command `electricity_lens/analytics`
 provides a historical comparison and a local seven-day forecast for an area

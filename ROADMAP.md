@@ -68,6 +68,15 @@ separate authorization.
 
 ## Current work
 
+- **Scheduled reports (in progress, 2026-12-09):** added the initial
+  response-only `electricity_lens.report` HA action for completed local day,
+  week, month and year periods with prior-period comparison, daily coverage,
+  missing-data handling and a deduplication ID. Documentation and English /
+  German service labels are present. This is a report-data endpoint, not an
+  automatic scheduler, anomaly detector, configurable alert system or CSV
+  exporter. Linux integration tests and live HA verification are still needed;
+  v0.38 remains unfinished and no install package is ready.
+
 - **Latest validated code state (2026-12-09):** draft PR #29 is open and
   unmerged at `eedc29b`. GitHub Actions `Validate` and `CI/CD Pipeline` both
   completed successfully on this exact head. The Linux quality gate reports

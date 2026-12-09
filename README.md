@@ -693,12 +693,12 @@ since when it counts. The card can be used with keyboard and screen reader.
 Before a full year is available, `Annual saving estimate` stays unavailable
 for the first 90 tracked days. From 90 through 364 days it annualizes the
 hourly savings HA Eco computed over that period, excluding separately entered
-aggregate historical totals. Its `basis_days` attribute shows the period used;
-heat-pump estimates are identified separately. This straight-rate projection
-assumes the observed rate continues unchanged; it is not seasonally adjusted,
-a measured annual result, or a calibrated forecast. After twelve months,
-`Saving per year` reports the
-historical average instead.
+aggregate historical totals. The economics card marks it as an estimate and
+shows a total only when every area has one. Its `basis_days` attribute shows
+the period used; heat-pump estimates are identified separately. This
+straight-rate projection assumes the observed rate continues unchanged; it is
+not seasonally adjusted, a measured annual result, or a calibrated forecast.
+After twelve months, `Saving per year` reports the full-history average instead.
 
 ### Savings
 

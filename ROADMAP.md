@@ -30,8 +30,11 @@ separate authorization.
   build only; it is not a review of the PR branch. A follow-up dark-theme check
   at the available 704-pixel embedded viewport showed readable labels,
   discernible card borders and distinct history, forecast and gap colors. Dark
-  theme behavior at phone and desktop sizes, live keyboard/screen-reader use and
-  Raspberry Pi performance remain unverified.
+  theme behavior at phone and desktop sizes and Raspberry Pi performance remain
+  unverified. A keyboard-only pass on the installed v0.37.1 view traversed the
+  data-quality and settings disclosures, Home Assistant navigation and the area
+  and metric selectors; the accessibility tree reported focus at each control.
+  Focus styling and screen-reader behavior remain unchecked.
 
 ## Priorities
 

@@ -604,6 +604,13 @@ def test_daily_anomalies_handle_zero_mad_and_insufficient_history() -> None:
     assert stable_change["anomalies"][0]["baseline_mad"] == 0
     assert stable_change["anomalies"][0]["robust_z_score"] is None
 
+    # Compare against the baseline, not the larger of baseline and observed.
+    just_above = compare_daily_anomalies(
+        stable_history,
+        [{"date": target_date.isoformat(), "value": 10.1005, "complete": True}],
+    )
+    assert just_above["anomaly_dates"] == [target_date.isoformat()]
+
     unavailable = compare_daily_anomalies(
         stable_history[:5],
         [{"date": target_date.isoformat(), "value": 100.0, "complete": True}],

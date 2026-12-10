@@ -295,9 +295,7 @@ def compare_daily_anomalies(
             continue
         compared_days += 1
         if baseline_mad == 0:
-            unusual = not math.isclose(
-                value, baseline_median, rel_tol=0.01, abs_tol=1e-9
-            )
+            unusual = abs(difference) > max(abs(baseline_median) * 0.01, 1e-9)
             score = None
         else:
             score = 0.6745 * difference / baseline_mad

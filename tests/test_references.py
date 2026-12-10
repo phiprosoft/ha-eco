@@ -14,15 +14,16 @@ from custom_components.electricity_lens.references import (
 
 def test_catalogue() -> None:
     entries = reference_catalog({})["references"]
-    assert len(entries) == 49
-    assert len({entry["id"] for entry in entries}) == 49
+    assert len(entries) == 51
+    assert len({entry["id"] for entry in entries}) == 51
     assert sum(entry["category"] == "washer" for entry in entries) == 14
     assert sum(entry["category"] == "dishwasher" for entry in entries) == 10
-    assert sum(entry["category"] == "refrigerator" for entry in entries) == 14
+    assert sum(entry["category"] == "refrigerator" for entry in entries) == 16
     assert sum(entry["category"] == "tumble_dryer" for entry in entries) == 11
     assert all(
         entry["source"].startswith("https://eprel.ec.europa.eu/") for entry in entries
     )
+
     assert len(reference_catalog({"query": " MIELE "})["references"]) == 2
     siemens_2024 = reference_catalog({"query": "1942205"})["references"][0]
     assert siemens_2024["model"] == "SN63EX04TE"
@@ -56,6 +57,26 @@ def test_catalogue() -> None:
     assert reference_catalog({"query": "unknown"})["references"] == []
     with pytest.raises(InputError, match="Invalid reference query"):
         reference_catalog({"query": True})
+
+
+@pytest.mark.parametrize(
+    ("registration", "model", "capacity", "energy"),
+    [("1562959", "KIV86NSE0", "267 L", 229), ("1233163", "KIR81VFE0G", "310 L", 114)],
+)
+def test_added_bosch_refrigerators(
+    registration: str, model: str, capacity: str, energy: int
+) -> None:
+    entry = reference_catalog({"query": registration})["references"][0]
+    assert (
+        entry["model"],
+        entry["capacity"],
+        entry["value"],
+        entry["energy_class"],
+    ) == (model, capacity, energy, "E")
+    assert entry["source"].endswith(f"Fiche_{registration}_EN.pdf")
+    assert compare_reference({"id": registration})[
+        "expected_week_kwh"
+    ] == pytest.approx(energy * 7 / 365)
 
 
 def test_added_bosch_reference_sheets() -> None:

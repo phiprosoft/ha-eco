@@ -616,6 +616,30 @@ CATALOG: tuple[Reference, ...] = (
         "source": "https://eprel.ec.europa.eu/fiches/refrigeratingappliances2019/Fiche_1768848_EN.pdf",
         "checked": "2026-12-09",
     },
+    {
+        "id": "1562959",
+        "brand": "Bosch",
+        "model": "KIV86NSE0",
+        "category": "refrigerator",
+        "capacity": "267 L",
+        "value": 229,
+        "basis": "annual_kwh",
+        "energy_class": "E",
+        "source": "https://eprel.ec.europa.eu/fiches/refrigeratingappliances2019/Fiche_1562959_EN.pdf",
+        "checked": "2026-12-10",
+    },
+    {
+        "id": "1233163",
+        "brand": "Bosch",
+        "model": "KIR81VFE0G",
+        "category": "refrigerator",
+        "capacity": "310 L",
+        "value": 114,
+        "basis": "annual_kwh",
+        "energy_class": "E",
+        "source": "https://eprel.ec.europa.eu/fiches/refrigeratingappliances2019/Fiche_1233163_EN.pdf",
+        "checked": "2026-12-10",
+    },
 )
 
 

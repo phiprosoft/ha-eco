@@ -464,7 +464,8 @@ energy meter's registered device has a unique exact manufacturer/model match
 and proposes it. Confirm the model and that the meter measures that appliance;
 smart-plug metadata may describe the plug instead. External statistics and
 unlinked or ambiguous registry entries yield no proposal. Manual selection
-remains available. The comparison can populate the existing weekly reference
+remains available, with a filter for brand, model or EPREL registration number.
+The selected model remains visible while filtering. The comparison can populate the existing weekly reference
 and source fields, then be saved as a local profile. No automatic market-wide
 ranking, independent lab verification, or live EPREL synchronization.
 The `match_reference` decision mode accepts explicit `brand` and `model`

@@ -26,6 +26,8 @@ const EN = {
   operationDuration: "Average duration", operationIdle: "Average idle power", operationActive: "Active hours",
   operationIdleHours: "Observed idle hours",
   operationIdleEnergy: "Observed idle energy",
+  catalogSearch: "Filter by brand, model or EPREL number",
+  catalogSearchNote: "The selected model remains visible while filtering.",
   labelAnnual: "Annual label value", labelWasher: "Eco 40–60 programme, weighted loads", labelDishwasher: "Eco programme, cold water", labelDryer: "Weighted drying cycle", labelCycleUnit: "kWh/cycle",
   operationIdleNote: "Idle means below the selected threshold; it can include device activity and is not necessarily avoidable standby use.",
   operationNote: "Hourly estimates only: periods must be surrounded by measured idle hours. Gaps and boundary runs are excluded. Multiple short cycles within an hour cannot be resolved.",
@@ -115,6 +117,8 @@ const DE = {
   operationDuration: "Mittlere Dauer", operationIdle: "Mittlere Leistung in Ruhephasen", operationActive: "Aktive Stunden",
   operationIdleHours: "Erfasste Ruhestunden",
   operationIdleEnergy: "Erfasster Ruheverbrauch",
+  catalogSearch: "Nach Hersteller, Modell oder EPREL-Nummer filtern",
+  catalogSearchNote: "Das ausgewählte Modell bleibt beim Filtern sichtbar.",
   labelAnnual: "Jahreswert laut Energielabel", labelWasher: "Eco-40–60-Programm, gewichtete Beladungen", labelDishwasher: "Eco-Programm, Kaltwasseranschluss", labelDryer: "Gewichteter Trocknungszyklus", labelCycleUnit: "kWh/Zyklus",
   operationIdleNote: "Ruhe bedeutet unterhalb der gewählten Schwelle; darin kann Gerätebetrieb enthalten sein. Der Verbrauch ist nicht zwangsläufig vermeidbarer Standby-Verbrauch.",
   operationNote: "Stündliche Schätzung: Phasen müssen von gemessenen Ruhe-Stunden begrenzt sein. Lücken und Randphasen werden ausgeschlossen. Mehrere kurze Zyklen in einer Stunde sind nicht unterscheidbar.",
@@ -460,6 +464,7 @@ function register() {
       this._weatherSensor = ""; this._weatherEntity = ""; this._weatherBase = "18";
       this._batteryInputs = {};
       this._catalog = []; this._catalogId = ""; this._catalogCycles = ""; this._catalogMatchMessage = "";
+      this._catalogSearch = "";
       this._generation = 0;
       this._status = "loading";
     }
@@ -897,13 +902,24 @@ function register() {
         load.addEventListener("click", () => void this._referenceCatalog()); settings.append(load);
         if (this._catalogMatchMessage) settings.append(el("p", t[this._catalogMatchMessage]));
         if (this._catalog.length) {
+          const searchLabel = el("label", t.catalogSearch);
+          const search = el("input"); search.type = "search"; search.value = this._catalogSearch; search.disabled = this._busy;
+          searchLabel.append(search); settings.append(searchLabel, el("p", t.catalogSearchNote));
           const label = el("label", t.catalogSelect);
           const select = el("select");
           const empty = el("option", "—"); empty.value = ""; select.append(empty);
+          const filterable = [];
           for (const reference of this._catalog) {
             const option = el("option", reference.brand + " " + reference.model + " · " + reference.capacity);
             option.value = reference.id; select.append(option);
+            filterable.push({ option, text: (reference.brand + " " + reference.model + " " + reference.id).toLocaleLowerCase() });
           }
+          const filterOptions = () => {
+            const query = this._catalogSearch.trim().toLocaleLowerCase();
+            for (const item of filterable) item.option.hidden = item.option.value !== this._catalogId && !item.text.includes(query);
+          };
+          search.addEventListener("input", () => { this._catalogSearch = search.value; filterOptions(); });
+          filterOptions();
           select.value = this._catalogId; select.disabled = this._busy;
           select.addEventListener("change", () => { this._catalogId = select.value; this._catalogCycles = ""; this._catalogComparison = undefined; this._catalogMatchMessage = ""; this._render(); });
           label.append(select); settings.append(label);

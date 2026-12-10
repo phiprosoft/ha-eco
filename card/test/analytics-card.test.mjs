@@ -234,6 +234,18 @@ test("editing analysis inputs removes stale results and disables export", async 
     nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent === "Apply as weekly reference"));
     assert.ok(nodes.some((node) => node.textContent?.includes("Eco 40–60 programme, weighted loads")));
+    card._catalog.push({ id: "2", brand: "Other", model: "B", capacity: "7 kg", basis: "eco_40_60_cycle", value: 1, energy_class: "A", source: "https://example.com", checked: "2026-01-01" });
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    const filter = nodes.find((node) => node.tag === "label" && node.textContent === "Filter by brand, model or EPREL number").childNodes[0];
+    const options = nodes.find((node) => node.tag === "label" && node.textContent === "Select exact model").childNodes[0].childNodes;
+    filter.value = "2"; filter.listeners.input();
+    assert.equal(options[1].hidden, false); // The selected model remains visible.
+    assert.equal(options[2].hidden, false);
+    filter.value = "nomatch"; filter.listeners.input();
+    assert.equal(options[1].hidden, false);
+    assert.equal(options[2].hidden, true);
+    filter.value = ""; filter.listeners.input();
     assert.ok(nodes.some((node) => node.textContent?.includes("Power sensor, last 7 days")));
     const idleStat = nodes.find((node) => node.childNodes?.[0]?.textContent === "Observed idle hours");
     assert.equal(idleStat.childNodes[1].textContent, "1 h");

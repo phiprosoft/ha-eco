@@ -44,6 +44,11 @@ separate authorization.
   browser console returned no warnings or errors. The embedded browser does not
   expose viewport resizing in this session, so this pass adds no new responsive
   sizes; it does not exercise PR code, the report workflow or dark theme.
+- **Live device baseline (2026-12-09):** after reconnecting, the installed
+  analytics dashboard loaded a device with all 28 history days and seven
+  comparable test days, and its data-quality details opened successfully.
+  The household selection was restored afterward. This checks the published
+  v0.37.1 build only; it does not validate the new device analysis or catalogue.
 
 ## Priorities
 

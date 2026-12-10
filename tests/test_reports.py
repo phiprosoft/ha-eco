@@ -437,6 +437,7 @@ def test_daily_anomalies_use_same_weekday_median_and_mad() -> None:
     )
     assert ordinary["available"] is True
     assert ordinary["compared_days"] == 1
+    assert ordinary["uncompared_days"] == 0
     assert ordinary["anomaly_dates"] == []
 
     unusual_day: DailyReport = {
@@ -617,7 +618,10 @@ def test_daily_anomalies_handle_zero_mad_and_insufficient_history() -> None:
         (0.0, 1e-10, False),
         (0.0, 2e-9, True),
     ):
-        history = [{**day, "value": baseline} for day in stable_history]
+        history: list[DailyReport] = [
+            {"date": day["date"], "value": baseline, "complete": day["complete"]}
+            for day in stable_history
+        ]
         result = compare_daily_anomalies(
             history,
             [{"date": target_date.isoformat(), "value": observed, "complete": True}],
@@ -630,6 +634,7 @@ def test_daily_anomalies_handle_zero_mad_and_insufficient_history() -> None:
     )
     assert unavailable["available"] is False
     assert unavailable["compared_days"] == 0
+    assert unavailable["uncompared_days"] == 1
     assert unavailable["anomaly_dates"] == []
 
     incomplete = compare_daily_anomalies(

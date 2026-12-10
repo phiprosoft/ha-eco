@@ -59,6 +59,7 @@ class AnomalyReport(TypedDict):
     method: str
     available: bool
     compared_days: int
+    uncompared_days: int
     minimum_baseline_days: int
     lookback_weeks: int
     threshold: float
@@ -345,6 +346,7 @@ def compare_daily_anomalies(
         "method": "same_weekday_median_mad",
         "available": compared_days > 0,
         "compared_days": compared_days,
+        "uncompared_days": len(current) - compared_days,
         "minimum_baseline_days": minimum_baseline_days,
         "lookback_weeks": lookback_weeks,
         "threshold": threshold,

@@ -305,7 +305,7 @@ reference for later days; future days never enter that reference. The detector
 uses the median and median absolute deviation (MAD),
 with a modified z-score threshold of 3.5. When MAD is zero, a difference above
 1% marks an unusual value to avoid division by zero. The response includes the
-method, thresholds, comparison count, anomalous dates, baseline values and
+method, thresholds, counts of compared and uncomparable days, anomalous dates, baseline values and
 directions. It also lists runs of at least three consecutive anomalous days in
 the same direction within the report period. Missing or ordinary days break a
 run. The report lists runs within its period and separately identifies newly

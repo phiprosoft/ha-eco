@@ -256,8 +256,8 @@ def compare_daily_anomalies(
     """Find unusual daily values against previous occurrences of that weekday.
 
     The modified z-score uses the median and median absolute deviation (MAD).
-    With a zero MAD, deviations of at least one percent are considered unusual;
-    smaller differences are treated as measurement precision noise. Incomplete
+    With a zero MAD, deviations above one percent of the baseline are unusual,
+    with an absolute tolerance of 1e-9. Incomplete
     days and days with too few comparable observations are unavailable.
     """
     # Current-period observations can serve as history for later days, but

@@ -611,6 +611,19 @@ def test_daily_anomalies_handle_zero_mad_and_insufficient_history() -> None:
     )
     assert just_above["anomaly_dates"] == [target_date.isoformat()]
 
+    for baseline, observed, expected in (
+        (-10.0, -9.8995, True),
+        (-10.0, -9.95, False),
+        (0.0, 1e-10, False),
+        (0.0, 2e-9, True),
+    ):
+        history = [{**day, "value": baseline} for day in stable_history]
+        result = compare_daily_anomalies(
+            history,
+            [{"date": target_date.isoformat(), "value": observed, "complete": True}],
+        )
+        assert bool(result["anomaly_dates"]) is expected
+
     unavailable = compare_daily_anomalies(
         stable_history[:5],
         [{"date": target_date.isoformat(), "value": 100.0, "complete": True}],

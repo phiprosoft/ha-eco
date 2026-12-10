@@ -28,6 +28,7 @@ const EN = {
   operationIdleEnergy: "Observed idle energy",
   catalogSearch: "Filter by brand, model or EPREL number",
   catalogSearchNote: "The selected model remains visible while filtering.",
+  catalogSearchNone: "No models match the filter.",
   labelAnnual: "Annual label value", labelWasher: "Eco 40–60 programme, weighted loads", labelDishwasher: "Eco programme, cold water", labelDryer: "Weighted drying cycle", labelCycleUnit: "kWh/cycle",
   operationIdleNote: "Idle means below the selected threshold; it can include device activity and is not necessarily avoidable standby use.",
   operationNote: "Hourly estimates only: periods must be surrounded by measured idle hours. Gaps and boundary runs are excluded. Multiple short cycles within an hour cannot be resolved.",
@@ -119,6 +120,7 @@ const DE = {
   operationIdleEnergy: "Erfasster Ruheverbrauch",
   catalogSearch: "Nach Hersteller, Modell oder EPREL-Nummer filtern",
   catalogSearchNote: "Das ausgewählte Modell bleibt beim Filtern sichtbar.",
+  catalogSearchNone: "Kein Modell entspricht dem Filter.",
   labelAnnual: "Jahreswert laut Energielabel", labelWasher: "Eco-40–60-Programm, gewichtete Beladungen", labelDishwasher: "Eco-Programm, Kaltwasseranschluss", labelDryer: "Gewichteter Trocknungszyklus", labelCycleUnit: "kWh/Zyklus",
   operationIdleNote: "Ruhe bedeutet unterhalb der gewählten Schwelle; darin kann Gerätebetrieb enthalten sein. Der Verbrauch ist nicht zwangsläufig vermeidbarer Standby-Verbrauch.",
   operationNote: "Stündliche Schätzung: Phasen müssen von gemessenen Ruhe-Stunden begrenzt sein. Lücken und Randphasen werden ausgeschlossen. Mehrere kurze Zyklen in einer Stunde sind nicht unterscheidbar.",
@@ -906,7 +908,8 @@ function register() {
         if (this._catalog.length) {
           const searchLabel = el("label", t.catalogSearch);
           const search = el("input"); search.type = "search"; search.value = this._catalogSearch; search.disabled = this._busy;
-          searchLabel.append(search); settings.append(searchLabel, el("p", t.catalogSearchNote));
+          const noMatch = announce(el("p", ""), "status");
+          searchLabel.append(search); settings.append(searchLabel, el("p", t.catalogSearchNote), noMatch);
           const label = el("label", t.catalogSelect);
           const select = el("select");
           const empty = el("option", "—"); empty.value = ""; select.append(empty);
@@ -919,6 +922,7 @@ function register() {
           const filterOptions = () => {
             const query = this._catalogSearch.trim().toLocaleLowerCase();
             for (const item of filterable) item.option.hidden = item.option.value !== this._catalogId && !item.text.includes(query);
+            noMatch.textContent = query && !filterable.some((item) => item.text.includes(query)) ? t.catalogSearchNone : "";
           };
           search.addEventListener("input", () => { this._catalogSearch = search.value; filterOptions(); });
           filterOptions();

@@ -245,6 +245,7 @@ test("editing analysis inputs removes stale results and disables export", async 
     filter.value = "nomatch"; filter.listeners.input();
     assert.equal(options[1].hidden, false);
     assert.equal(options[2].hidden, true);
+    assert.ok(nodes.some((node) => node.textContent === "No models match the filter." && node.attributes.role === "status"));
     filter.value = ""; filter.listeners.input();
     assert.ok(nodes.some((node) => node.textContent?.includes("Power sensor, last 7 days")));
     const idleStat = nodes.find((node) => node.childNodes?.[0]?.textContent === "Observed idle hours");

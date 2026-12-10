@@ -14,11 +14,11 @@ from custom_components.electricity_lens.references import (
 
 def test_catalogue() -> None:
     entries = reference_catalog({})["references"]
-    assert len(entries) == 51
-    assert len({entry["id"] for entry in entries}) == 51
+    assert len(entries) == 54
+    assert len({entry["id"] for entry in entries}) == 54
     assert sum(entry["category"] == "washer" for entry in entries) == 14
     assert sum(entry["category"] == "dishwasher" for entry in entries) == 10
-    assert sum(entry["category"] == "refrigerator" for entry in entries) == 16
+    assert sum(entry["category"] == "refrigerator" for entry in entries) == 19
     assert sum(entry["category"] == "tumble_dryer" for entry in entries) == 11
     assert all(
         entry["source"].startswith("https://eprel.ec.europa.eu/") for entry in entries
@@ -73,6 +73,36 @@ def test_added_bosch_refrigerators(
         entry["value"],
         entry["energy_class"],
     ) == (model, capacity, energy, "E")
+    assert entry["source"].endswith(f"Fiche_{registration}_EN.pdf")
+    assert compare_reference({"id": registration})[
+        "expected_week_kwh"
+    ] == pytest.approx(energy * 7 / 365)
+
+
+@pytest.mark.parametrize(
+    ("registration", "brand", "model", "capacity", "declaration"),
+    [
+        ("1562308", "Bosch", "KIN86NFE0G", "260 L", (234, "E")),
+        ("2492872", "AEG", "ORC6M301DV 925993849", "304 L", (194, "D")),
+        ("270737", "Liebherr", "ICBN 3324_993053751", "247 L", (224.84, "E")),
+    ],
+)
+def test_additional_refrigerator_sources(
+    registration: str,
+    brand: str,
+    model: str,
+    capacity: str,
+    declaration: tuple[float, str],
+) -> None:
+    energy, energy_class = declaration
+    entry = reference_catalog({"query": registration})["references"][0]
+    assert (
+        entry["brand"],
+        entry["model"],
+        entry["capacity"],
+        entry["value"],
+        entry["energy_class"],
+    ) == (brand, model, capacity, energy, energy_class)
     assert entry["source"].endswith(f"Fiche_{registration}_EN.pdf")
     assert compare_reference({"id": registration})[
         "expected_week_kwh"

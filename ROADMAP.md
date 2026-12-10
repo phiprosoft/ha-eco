@@ -414,9 +414,11 @@ separate authorization.
   interaction test covers reference and weather inputs; HA visual checks remain.
 - Editing the confirmed cycle count removes the previous energy-label
   comparison and its apply action until the comparison is calculated again.
-- The dated EPREL snapshot now contains 51 manually selectable models
-  across washers, dishwashers, tumble dryers and refrigerators. Forty-six
+- The dated EPREL snapshot now contains 54 manually selectable models
+  across washers, dishwashers, tumble dryers and refrigerators. Forty-nine
   entries have been added to the original five-model starter catalogue.
+  Bosch KIN86NFE0G, AEG ORC6M301DV 925993849 and Liebherr
+  ICBN 3324_993053751 were checked against EPREL sheets on 2026-12-10.
   Bosch KIV86NSE0 (267 L, 229 kWh/year, E) and KIR81VFE0G (310 L,
   114 kWh/year, E) were checked against their EPREL sheets on 2026-12-10.
   The five added Samsung washer and Siemens dishwasher records were checked

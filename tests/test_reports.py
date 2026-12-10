@@ -644,6 +644,36 @@ def test_daily_anomalies_handle_zero_mad_and_insufficient_history() -> None:
     assert incomplete["available"] is False
 
 
+def test_anomaly_comparison_reports_partial_coverage() -> None:
+    start = datetime.fromisoformat("2026-03-02").date()
+    history: list[DailyReport] = [
+        {
+            "date": (start - timedelta(weeks=week)).isoformat(),
+            "value": 10.0,
+            "complete": True,
+        }
+        for week in range(1, 9)
+    ]
+    current: list[DailyReport] = [
+        {"date": start.isoformat(), "value": 10.0, "complete": True},
+        {
+            "date": (start + timedelta(days=1)).isoformat(),
+            "value": 10.0,
+            "complete": True,
+        },
+        {
+            "date": (start + timedelta(days=2)).isoformat(),
+            "value": None,
+            "complete": False,
+        },
+    ]
+    result = compare_daily_anomalies(history, current)
+    assert result["available"] is True
+    assert result["compared_days"] == 1
+    assert result["uncompared_days"] == 2
+    assert result["anomaly_dates"] == []
+
+
 def test_report_marks_missing_hours_and_never_returns_partial_total() -> None:
     start = dt_util.as_local(datetime.fromisoformat("2026-01-01T00:00:00+01:00"))
     end = dt_util.as_local(datetime.fromisoformat("2026-01-03T00:00:00+01:00"))

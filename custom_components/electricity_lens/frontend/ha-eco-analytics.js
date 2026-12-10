@@ -474,6 +474,7 @@ function register() {
     setConfig(config) {
       this._config = { ...config };
       this._catalogId = ""; this._catalogCycles = ""; this._catalogComparison = undefined; this._catalogMatchMessage = "";
+      this._catalogSearch = "";
       this._area = config.area || "household";
       this._figure = config.figure || "energy";
       this._reference = config.reference == null ? "" : String(config.reference);
@@ -787,6 +788,7 @@ function register() {
       select(t.area, this._areas.map((a) => [a.id, a.id === "battery" ? t.battery : a.name]), this._area, (id) => {
         this._area = id;
         this._catalogId = ""; this._catalogCycles = ""; this._catalogComparison = undefined; this._catalogMatchMessage = "";
+        this._catalogSearch = "";
         this._reference = "";
         this._budget = "";
         this._quantity = "";

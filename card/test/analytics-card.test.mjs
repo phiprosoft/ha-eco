@@ -282,6 +282,9 @@ test("editing analysis inputs removes stale results and disables export", async 
     card._render();
     nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.tag === "option" && node.textContent === "Tarifersparnis"));
+    card._catalogSearch = "old device";
+    card.setConfig({ area: "household", figure: "energy" });
+    assert.equal(card._catalogSearch, "");
   } finally {
     delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
   }

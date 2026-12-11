@@ -70,6 +70,7 @@ const EN = {
   portfolioDevice: "Device", portfolioTable: "Suggested and reference start times",
   portfolioStrategy: "Battery strategy", batteryImmediate: "Immediate use", batteryDeferred: "Hold for higher prices",
   portfolioDischargeTable: "Planned battery discharge", portfolioInterval: "Interval start",
+  portfolioPowerLimit: "Limit for planned devices (kW, optional)", portfolioPeak: "Peak planned device power", portfolioNoFeasible: "No plan within the device power limit was found. Adjust the limit or device windows.", portfolioReferenceOver: "The reference exceeds the device power limit; a cost difference is unavailable.", portfolioPowerNote: "The limit applies to average power of the planned devices per interval. It excludes other household loads and is not an instantaneous safety limit.",
   generationEntity: "Solar generation forecast sensor", demandEntity: "Base demand forecast sensor", generationAttribute: "Generation attribute", demandAttribute: "Demand attribute", generationUnit: "Generation unit: kWh or Wh", demandUnit: "Demand unit: kWh or Wh", derivedSurplusNote: "Alternatively select both generation and base demand forecasts. They must be energy per interval; base demand excludes planned devices. Missing values remain unavailable.",
   portfolioAdd: "Add device", portfolioRemove: "Remove device", portfolioName: "Device name", portfolioProfile: "Energy per interval (kWh)", portfolioUseStorage: "Include battery", portfolioCapacity: "Usable capacity (kWh)", portfolioInitial: "Initial stored energy (kWh)", portfolioReserve: "Reserve (kWh)", portfolioChargePower: "Maximum charge power (kW)", portfolioDischargePower: "Maximum discharge power (kW)", portfolioEfficiency: "Round-trip efficiency (0.5–1)",
   loadForecast: "Load sensor forecasts", priceEntity: "Price sensor", priceAttribute: "Price attribute", priceUnit: "Price unit: currency or cent",
@@ -177,6 +178,7 @@ const DE = {
   portfolioDevice: "Gerät", portfolioTable: "Empfohlener und verglichener Start",
   portfolioStrategy: "Speicherstrategie", batteryImmediate: "Sofort nutzen", batteryDeferred: "Für höhere Preise aufheben",
   portfolioDischargeTable: "Geplante Batterieentladung", portfolioInterval: "Intervallbeginn",
+  portfolioPowerLimit: "Grenze für geplante Geräte (kW, optional)", portfolioPeak: "Höchste Leistung geplanter Geräte", portfolioNoFeasible: "Kein Plan innerhalb der Geräteleistungsgrenze gefunden. Grenze oder Gerätezeitfenster anpassen.", portfolioReferenceOver: "Der Vergleichsplan überschreitet die Geräteleistungsgrenze; ein Kostenunterschied ist nicht verfügbar.", portfolioPowerNote: "Die Grenze gilt für die mittlere Leistung der geplanten Geräte je Intervall. Andere Hauslasten sind nicht enthalten; sie ist keine momentane Sicherheitsgrenze.",
   generationEntity: "Sensor für PV-Erzeugungsprognose", demandEntity: "Sensor für Grundbedarfsprognose", generationAttribute: "Erzeugungsattribut", demandAttribute: "Bedarfsattribut", generationUnit: "Erzeugungseinheit: kWh oder Wh", demandUnit: "Bedarfseinheit: kWh oder Wh", derivedSurplusNote: "Alternativ beide Prognosen für Erzeugung und Grundbedarf auswählen. Die Werte müssen Energie je Intervall sein; der Grundbedarf enthält die geplanten Geräte nicht. Fehlende Werte bleiben unbekannt.",
   portfolioAdd: "Gerät hinzufügen", portfolioRemove: "Gerät entfernen", portfolioName: "Gerätename", portfolioProfile: "Energie je Intervall (kWh)", portfolioUseStorage: "Batteriespeicher einbeziehen", portfolioCapacity: "Nutzbare Kapazität (kWh)", portfolioInitial: "Gespeicherte Energie zu Beginn (kWh)", portfolioReserve: "Reserve (kWh)", portfolioChargePower: "Maximale Ladeleistung (kW)", portfolioDischargePower: "Maximale Entladeleistung (kW)", portfolioEfficiency: "Gesamtwirkungsgrad (0.5–1)",
   portfolioDevices: "Gerätezeitpläne (JSON)", portfolioStorage: "Speichergrenzen (JSON, optional)", portfolioNote: "Jedes Gerät läuft einmal innerhalb seines erlaubten Startfensters. Der begrenzte Suchlauf garantiert kein globales Optimum. Höchstens 192 15-Minuten-Intervalle (48 Stunden). Der Speicher lädt mit verbleibendem PV-Überschuss. Zwei Entladestrategien werden verglichen; der Vergleichsplan entlädt sofort. Geräte werden nicht gesteuert.", portfolioStorageNote: "Felder: capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw und round_trip_efficiency (0.5–1). Energie in kWh, Leistung in kW.", portfolioBatteryCharge: "Batterieladung", portfolioBatteryDischarge: "Batterieentladung", portfolioLoss: "Speicherverluste", portfolioReference: "Vergleichsplan", portfolioSuggested: "Empfohlener Start", portfolioFinalSoc: "Speicher am Ende",
@@ -1350,7 +1352,7 @@ function register() {
       this._mode = "schedule";
       this._values = {
         prices: "", surplus: "", energy: "1", duration: "1", feed_in: "0",
-        interval_prices: "", interval_surplus: "", interval_start: "", interval_duration: "1", interval_reference: "0", interval_slots: "96", interval_earliest: "", interval_latest: "", interval_profile: "", portfolio_devices: "[]", portfolio_storage: "",
+        interval_prices: "", interval_surplus: "", interval_start: "", interval_duration: "1", interval_reference: "0", interval_slots: "96", interval_earliest: "", interval_latest: "", interval_profile: "", portfolio_devices: "[]", portfolio_storage: "", portfolio_power_limit: "",
         price_time_field: "start", price_value_field: "value", surplus_time_field: "start", surplus_value_field: "value",
         reference_start: "0", start: "", investment: "", grants: "0",
         annual_saving: "", annual_cost: "0", growth_pct: "0", degradation_pct: "0",
@@ -1493,6 +1495,7 @@ function register() {
             }) };
           if (v.interval_surplus.trim()) payload.surplus = parseSeries(v.interval_surplus);
           if (this._gridOnly) payload.grid_only = true;
+          if (v.portfolio_power_limit.trim()) payload.max_device_power_kw = num("portfolio_power_limit");
           if (v.portfolio_storage.trim()) {
             const storage = JSON.parse(v.portfolio_storage);
             payload.storage = Object.fromEntries(Object.entries(storage).map(([key, value]) => [key, String(value).trim() ? Number(value) : null]));
@@ -1592,6 +1595,7 @@ function register() {
           field("interval_latest", "latestSlot"); field("interval_profile", "intervalProfile", "textarea");
         }
         else {
+          field("portfolio_power_limit", "portfolioPowerLimit");
           let devices;
           try { devices = JSON.parse(this._values.portfolio_devices); } catch { devices = []; }
           if (!Array.isArray(devices)) devices = [];
@@ -1660,6 +1664,7 @@ function register() {
       form.append(fields, el("p", this._mode === "portfolio" ? t.portfolioNote : this._mode === "schedule_intervals" ? t.intervalNote : t.planNote));
       if (this._mode === "economics") form.append(el("p", t.economicScenarioNote));
       if (this._mode === "schedule_intervals") form.append(el("p", t.profileNote));
+      if (this._mode === "portfolio") form.append(el("p", t.portfolioPowerNote));
       if (this._mode === "schedule" || this._mode === "schedule_intervals" || this._mode === "portfolio") {
         const sources = detailsSection(t.sources, Boolean(this._sourcesOpen));
         sources.addEventListener("toggle", () => { if (sources.isConnected) this._sourcesOpen = sources.open; });
@@ -1692,10 +1697,14 @@ function register() {
         if (this._mode === "portfolio") {
           const intervalStart = this._values.interval_start.trim();
           const time = (offset) => intervalStart ? new Date(Date.parse(intervalStart) + offset * 900000).toLocaleString(language(this._hass), {timeZone: "UTC", timeZoneName: "short"}) : "+" + offset * 15 + " min";
+          if (data.reference.limit_excess_kwh > 1e-9) results.append(el("p", t.portfolioReferenceOver));
+          if (!data.best) results.append(el("p", t.portfolioNoFeasible));
+          else {
           row("plannedCost", format(data.best.cost, currency));
           row("referenceCost", format(data.reference.cost, currency));
           row("plannedSaving", format(data.saving, currency));
           row("grid", format(data.best.grid_kwh, "kWh")); row("solar", format(data.best.solar_kwh, "kWh"));
+          row("portfolioPeak", format(data.best.peak_device_power_kw, "kW"));
           row("portfolioBatteryCharge", format(data.best.battery_charge_kwh, "kWh"));
           row("portfolioBatteryDischarge", format(data.best.battery_discharge_kwh, "kWh"));
           if (data.best.battery_strategy) row("portfolioStrategy", data.best.battery_strategy === "price_threshold" ? t.batteryDeferred : t.batteryImmediate);
@@ -1728,6 +1737,7 @@ function register() {
               line.append(interval, el("td", format(value))); dischargeRows.append(line);
             });
             dischargeTable.append(dischargeRows); wrapper.append(dischargeTable);
+          }
           }
         } else if (this._mode === "schedule" || this._mode === "schedule_intervals") {
           if (data.best) {

@@ -572,6 +572,11 @@ a JSON-encoded `payload` string. Supported scenarios:
   and latest schedules. It honors each device's start window but does not
   guarantee a global optimum. Its `saving` compares the selected plan
   with the supplied reference. Inputs are limited to 192 slots.
+  An optional `max_device_power_kw` limits the combined average power of the
+  planned devices within each slot. It excludes other household demand and
+  does not establish a safe instantaneous power limit. If the bounded search
+  finds no compliant plan, `best` is null; if the reference exceeds the limit,
+  the cost difference is null and the excess is reported separately.
 
   Optional `storage` fields are `capacity_kwh`, `initial_soc_kwh`,
   `reserve_kwh`, `charge_power_kw`, `discharge_power_kw`, and

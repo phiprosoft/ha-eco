@@ -111,6 +111,7 @@ def test_portfolio_optimizes_combined_devices_inside_comfort_windows() -> None:
         }
     )
 
+    assert result["best"] is not None
     assert result["best"]["starts"] == {"washer": 1, "dishwasher": 1}
     assert result["best"]["grid_kwh"] == pytest.approx(2)
     assert result["best"]["cost"] == pytest.approx(0.3)
@@ -118,6 +119,31 @@ def test_portfolio_optimizes_combined_devices_inside_comfort_windows() -> None:
     assert result["saving"] == pytest.approx(0.25)
     assert result["evaluated_schedules"] <= 9
     assert result["search"] == "coordinate_descent"
+
+
+def test_portfolio_limits_combined_device_power_and_exposes_invalid_reference() -> None:
+    data = {
+        "slot_minutes": 60,
+        "prices": [0.1, 0.4],
+        "grid_only": True,
+        "max_device_power_kw": 1,
+        "devices": [
+            {"id": "washer", "profile": [1], "reference_start_slot": 0},
+            {"id": "dryer", "profile": [1], "reference_start_slot": 0},
+        ],
+    }
+    result = simulate_portfolio(data)
+
+    assert result["best"] is not None
+    assert set(result["best"]["starts"].values()) == {0, 1}
+    assert result["best"]["peak_device_power_kw"] == pytest.approx(1)
+    assert result["best"]["cost"] == pytest.approx(0.5)
+    assert result["reference"]["limit_excess_kwh"] == pytest.approx(1)
+    assert result["saving"] is None
+
+    impossible = simulate_portfolio({**data, "max_device_power_kw": 0.5})
+    assert impossible["best"] is None
+    assert impossible["saving"] is None
 
 
 def test_portfolio_storage_obeys_power_capacity_losses_and_cost() -> None:
@@ -146,6 +172,7 @@ def test_portfolio_storage_obeys_power_capacity_losses_and_cost() -> None:
         }
     )
 
+    assert result["best"] is not None
     assert result["best"]["battery_charge_kwh"] == pytest.approx(1)
     assert result["best"]["battery_discharge_kwh"] == pytest.approx(0.81)
     assert result["best"]["battery_loss_kwh"] == pytest.approx(0.19)
@@ -174,6 +201,7 @@ def test_portfolio_can_save_stored_energy_for_expensive_intervals() -> None:
 
     assert result["reference"]["battery_strategy"] == "self_consumption"
     assert result["reference"]["cost"] == pytest.approx(0.55)
+    assert result["best"] is not None
     assert result["best"]["battery_strategy"] == "price_threshold"
     assert result["best"]["battery_discharge_slots"] == pytest.approx([0, 1])
     assert result["best"]["cost"] == pytest.approx(0.15)
@@ -199,6 +227,7 @@ def test_portfolio_threshold_handles_negative_prices_and_reserve() -> None:
         }
     )
 
+    assert result["best"] is not None
     assert result["best"]["battery_strategy"] == "price_threshold"
     assert result["best"]["battery_discharge_slots"] == pytest.approx([0, 0.5])
     assert result["best"]["final_soc_kwh"] == pytest.approx(0.5)
@@ -220,6 +249,7 @@ def test_portfolio_alternative_starting_plans_escape_local_minimum() -> None:
         }
     )
 
+    assert result["best"] is not None
     assert result["best"]["cost"] == pytest.approx(0.7)
     assert result["best"]["cost"] < result["reference"]["cost"]
 
@@ -262,6 +292,8 @@ def test_portfolio_storage_respects_capacity_and_reserve() -> None:
         }
     )
 
+    assert capacity_limited["best"] is not None
+    assert reserve_limited["best"] is not None
     assert capacity_limited["best"]["battery_charge_kwh"] == pytest.approx(0.5)
     assert capacity_limited["best"]["battery_discharge_kwh"] == pytest.approx(0.5)
     assert capacity_limited["best"]["grid_kwh"] == pytest.approx(0.5)
@@ -295,6 +327,7 @@ def test_portfolio_values_energy_left_in_storage_consistently() -> None:
 
     assert result["reference"]["final_soc_kwh"] == pytest.approx(1)
     assert result["reference"]["cost"] == pytest.approx(0.2)
+    assert result["best"] is not None
     assert result["best"]["cost"] == pytest.approx(0.1)
     assert result["saving"] == pytest.approx(0.1)
 

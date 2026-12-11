@@ -32,15 +32,17 @@ class PortfolioRun(TypedDict):
     starts: dict[str, int]
     battery_strategy: str | None
     battery_discharge_slots: list[float] | None
+    peak_device_power_kw: float
+    limit_excess_kwh: float
 
 
 class PortfolioSimulation(TypedDict):
     """A bounded portfolio recommendation and the user-supplied reference."""
 
     slot_minutes: int
-    best: PortfolioRun
+    best: PortfolioRun | None
     reference: PortfolioRun
-    saving: float
+    saving: float | None
     evaluated_schedules: int
     search: str
 
@@ -56,6 +58,7 @@ class _RunContext(NamedTuple):
     feed_in: float
     slot_hours: float
     storage: _Storage | None
+    max_device_power_kw: float | None
 
 
 def _devices(raw: object, slot_count: int) -> list[_Device]:
@@ -131,6 +134,19 @@ def _storage(raw: object) -> _Storage | None:
     return capacity, initial, reserve, charge_power, discharge_power, efficiency
 
 
+def _power_metrics(context: _RunContext, loads: list[float]) -> tuple[float, float]:
+    peak = max(loads) / context.slot_hours
+    excess = (
+        sum(
+            max(0.0, load - context.max_device_power_kw * context.slot_hours)
+            for load in loads
+        )
+        if context.max_device_power_kw is not None
+        else 0.0
+    )
+    return peak, excess
+
+
 def _run(
     context: _RunContext,
     starts: tuple[int, ...],
@@ -147,6 +163,7 @@ def _run(
     for (_, profile, _, _, _), start in zip(devices, starts, strict=True):
         for offset, energy in enumerate(profile):
             loads[start + offset] += energy
+    peak_device_power, limit_excess = _power_metrics(context, loads)
 
     grid = solar = charge = discharge = losses = cost = 0.0
     final_soc: float | None = None
@@ -220,6 +237,8 @@ def _run(
             else "self_consumption"
         ),
         "battery_discharge_slots": discharge_slots,
+        "peak_device_power_kw": peak_device_power,
+        "limit_excess_kwh": limit_excess,
         "starts": {
             device[0]: start for device, start in zip(devices, starts, strict=True)
         },
@@ -236,6 +255,11 @@ def _best_dispatch(context: _RunContext, starts: tuple[int, ...]) -> PortfolioRu
         minimum_discharge_price=statistics.median(context.prices),
     )
     return deferred if deferred["cost"] < immediate["cost"] else immediate
+
+
+def _score(run: PortfolioRun) -> tuple[float, float]:
+    """First reduce excess load, then reduce cost within the same excess."""
+    return (round(run["limit_excess_kwh"], 10), run["cost"])
 
 
 def simulate_portfolio(data: Mapping[str, object]) -> PortfolioSimulation:
@@ -283,7 +307,14 @@ def simulate_portfolio(data: Mapping[str, object]) -> PortfolioSimulation:
     feed_in = validated_number(data.get("feed_in", 0))
     devices = _devices(data.get("devices"), slot_count)
     storage = _storage(data.get("storage"))
-    context = _RunContext(devices, prices, surplus, feed_in, slot_hours, storage)
+    max_device_power = (
+        validated_number(data["max_device_power_kw"], minimum=0.001)
+        if "max_device_power_kw" in data
+        else None
+    )
+    context = _RunContext(
+        devices, prices, surplus, feed_in, slot_hours, storage, max_device_power
+    )
 
     reference_starts = tuple(device[4] for device in devices)
     evaluated: dict[tuple[int, ...], PortfolioRun] = {}
@@ -316,22 +347,25 @@ def simulate_portfolio(data: Mapping[str, object]) -> PortfolioSimulation:
                         *current_starts[index + 1 :],
                     )
                     trial_run = evaluate(trial)
-                    if trial_run["cost"] < selected_run["cost"] - 1e-12:
+                    if _score(trial_run) < _score(selected_run):
                         selected, selected_run = trial, trial_run
                 if selected != current_starts:
                     current_starts, current_run = selected, selected_run
                     changed = True
             if not changed:
                 break
-        if current_run["cost"] < best_run["cost"] - 1e-12:
+        if _score(current_run) < _score(best_run):
             best_run = current_run
 
     reference = _run(context, reference_starts)
+    feasible = best_run["limit_excess_kwh"] <= 1e-9
     return {
         "slot_minutes": minutes,
-        "best": best_run,
+        "best": best_run if feasible else None,
         "reference": reference,
-        "saving": reference["cost"] - best_run["cost"],
+        "saving": reference["cost"] - best_run["cost"]
+        if feasible and reference["limit_excess_kwh"] <= 1e-9
+        else None,
         "evaluated_schedules": len(evaluated),
         "search": "coordinate_descent",
     }

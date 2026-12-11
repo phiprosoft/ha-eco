@@ -75,12 +75,14 @@ test("planning sends an unknown single-hour surplus to the backend", async () =>
     assert.equal(submitted.earliest_slot, undefined);
     assert.equal(submitted.latest_slot, undefined);
     card.setConfig({ mode: "portfolio", interval_prices: [0.3, 0.1], interval_surplus: [0, 0],
+      portfolio_power_limit: 4,
       portfolio_devices: [{ id: "washer", profile: [1], earliest_slot: 0, latest_slot: 2, reference_start_slot: 0 }],
       portfolio_storage: { capacity_kwh: 2, initial_soc_kwh: 1, reserve_kwh: 0, charge_power_kw: 2,
         discharge_power_kw: 2, round_trip_efficiency: 0.9 } });
     await card._calculate();
     assert.equal(submittedMode, "simulate_portfolio");
     assert.equal(submitted.slot_minutes, 15);
+    assert.equal(submitted.max_device_power_kw, 4);
     assert.deepEqual(submitted.prices, [0.3, 0.1]);
     assert.deepEqual(submitted.surplus, [0, 0]);
     assert.deepEqual(submitted.devices, [{ id: "washer", profile: [1], earliest_slot: 0, latest_slot: 2, reference_start_slot: 0 }]);
@@ -221,6 +223,10 @@ test("editing a planning input removes stale results and no-window messages", as
     updatedNodes.find((node) => node.textContent === "Remove device").listeners.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(restoredFocus, "control");
+    card._result = { currency: "EUR", result: { best: null, reference: { cost: 0.5, limit_excess_kwh: 1 }, saving: null } };
+    card._render();
+    assert.ok(descendants(card.shadowRoot).some((node) => node.textContent?.includes("No plan within the device power limit")));
+    assert.ok(descendants(card.shadowRoot).some((node) => node.textContent?.includes("reference exceeds the device power limit")));
   } finally {
     delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
   }

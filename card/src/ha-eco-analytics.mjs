@@ -77,7 +77,7 @@ const EN = {
   energyList: "Hourly grid import (kWh)", intensityList: "Hourly CO₂ factors (kg/kWh)",
   duration: "Duration (hours)", energyInput: "Energy (kWh)", feedIn: "Feed-in price",
   intervals: "15-minute window", intervalDuration: "Duration (15-minute slots)", intervalReference: "Reference start (slot offset)", intervalStart: "First interval (ISO date/time)", intervalPrices: "Prices per 15 minutes (currency/kWh)", intervalSurplus: "PV surplus per 15 minutes (kWh)", gridOnly: "Assume no PV surplus",
-  portfolioDevices: "Device schedules (JSON)", portfolioStorage: "Storage limits (JSON, optional)", portfolioNote: "Each device runs once within its allowed start window. The bounded search may not find the global optimum. At most 192 15-minute slots (48 hours). Storage charges only from remaining PV surplus. No devices are controlled.", portfolioStorageNote: "Use capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw and round_trip_efficiency (0.5–1). Energy and power values are kWh and kW.", portfolioBatteryCharge: "Battery charge", portfolioBatteryDischarge: "Battery discharge", portfolioLoss: "Storage losses", portfolioReference: "Reference plan", portfolioSuggested: "Suggested start", portfolioFinalSoc: "Storage at end",
+  portfolioDevices: "Device schedules (JSON)", portfolioStorage: "Storage limits (JSON, optional)", portfolioNote: "Each device runs once within its allowed start window. The bounded search may not find the global optimum. At most 192 15-minute slots (48 hours). The battery charges from remaining solar surplus and discharges to cover demand. No devices are controlled.", portfolioStorageNote: "Use capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw and round_trip_efficiency (0.5–1). Energy and power values are kWh and kW.", portfolioBatteryCharge: "Battery charge", portfolioBatteryDischarge: "Battery discharge", portfolioLoss: "Storage losses", portfolioReference: "Reference plan", portfolioSuggested: "Suggested start", portfolioFinalSoc: "Storage at end",
   intervalNote: "Enter consecutive 15-minute values separated by commas or newlines. Blank slots are unknown. Supply PV surplus or explicitly assume none. At most 672 slots (7 days). This is a simulation; no devices are controlled.",
   intervalSlots: "Forecast intervals (15 minutes)", intervalForecastNote: "Select sensor attributes mapping ISO timestamps to 15-minute prices and optional surplus energy per interval. Loading replaces the interval inputs. No values are interpolated.",
   priceTimeField: "Price timestamp field", priceValueField: "Price value field", surplusTimeField: "Surplus timestamp field", surplusValueField: "Surplus value field", listFieldsNote: "For list attributes, enter the field names for timestamps and values. Values must describe full 15-minute intervals.",
@@ -173,7 +173,7 @@ const DE = {
   intervals: "15-Minuten-Zeitfenster", intervalDuration: "Dauer (15-Minuten-Intervalle)", intervalReference: "Vergleichsstart (Intervalloffset)", intervalStart: "Erstes Intervall (ISO-Datum/Uhrzeit)", intervalPrices: "Preise je 15 Minuten (Währung/kWh)", intervalSurplus: "PV-Überschuss je 15 Minuten (kWh)", gridOnly: "Keinen PV-Überschuss annehmen",
   portfolioDevice: "Gerät", portfolioTable: "Empfohlener und verglichener Start",
   portfolioAdd: "Gerät hinzufügen", portfolioRemove: "Gerät entfernen", portfolioName: "Gerätename", portfolioProfile: "Energie je Intervall (kWh)", portfolioUseStorage: "Batteriespeicher einbeziehen", portfolioCapacity: "Nutzbare Kapazität (kWh)", portfolioInitial: "Gespeicherte Energie zu Beginn (kWh)", portfolioReserve: "Reserve (kWh)", portfolioChargePower: "Maximale Ladeleistung (kW)", portfolioDischargePower: "Maximale Entladeleistung (kW)", portfolioEfficiency: "Gesamtwirkungsgrad (0.5–1)",
-  portfolioDevices: "Gerätezeitpläne (JSON)", portfolioStorage: "Speichergrenzen (JSON, optional)", portfolioNote: "Jedes Gerät läuft einmal innerhalb seines erlaubten Startfensters. Der begrenzte Suchlauf garantiert kein globales Optimum. Höchstens 192 15-Minuten-Intervalle (48 Stunden). Der Speicher lädt nur mit verbleibendem PV-Überschuss. Geräte werden nicht gesteuert.", portfolioStorageNote: "Felder: capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw und round_trip_efficiency (0.5–1). Energie in kWh, Leistung in kW.", portfolioBatteryCharge: "Batterieladung", portfolioBatteryDischarge: "Batterieentladung", portfolioLoss: "Speicherverluste", portfolioReference: "Vergleichsplan", portfolioSuggested: "Empfohlener Start", portfolioFinalSoc: "Speicher am Ende",
+  portfolioDevices: "Gerätezeitpläne (JSON)", portfolioStorage: "Speichergrenzen (JSON, optional)", portfolioNote: "Jedes Gerät läuft einmal innerhalb seines erlaubten Startfensters. Der begrenzte Suchlauf garantiert kein globales Optimum. Höchstens 192 15-Minuten-Intervalle (48 Stunden). Der Speicher lädt mit verbleibendem PV-Überschuss und deckt danach Bedarf. Geräte werden nicht gesteuert.", portfolioStorageNote: "Felder: capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw und round_trip_efficiency (0.5–1). Energie in kWh, Leistung in kW.", portfolioBatteryCharge: "Batterieladung", portfolioBatteryDischarge: "Batterieentladung", portfolioLoss: "Speicherverluste", portfolioReference: "Vergleichsplan", portfolioSuggested: "Empfohlener Start", portfolioFinalSoc: "Speicher am Ende",
   intervalNote: "Aufeinanderfolgende 15-Minuten-Werte mit Komma oder Zeilenumbruch trennen. Leere Werte sind unbekannt. PV-Überschuss angeben oder ausdrücklich keinen annehmen. Höchstens 672 Intervalle (7 Tage). Die Simulation steuert keine Geräte.",
   intervalSlots: "Prognoseintervalle (15 Minuten)", intervalForecastNote: "Sensorattribute mit ISO-Zeitstempeln für 15-Minuten-Preise und optional Überschussenergie je Intervall auswählen. Das Laden ersetzt die Intervalleingaben. Werte werden nicht interpoliert.",
   priceTimeField: "Zeitfeld für Preise", priceValueField: "Wertefeld für Preise", surplusTimeField: "Zeitfeld für Überschuss", surplusValueField: "Wertefeld für Überschuss", listFieldsNote: "Bei Listenattributen die Feldnamen für Zeitstempel und Werte angeben. Werte müssen vollständige 15-Minuten-Intervalle beschreiben.",
@@ -1581,17 +1581,28 @@ function register() {
               label.append(input); groupFields.append(label);
             }
             const remove = el("button", t.portfolioRemove); remove.disabled = this._busy;
-            remove.addEventListener("click", () => { devices.splice(index, 1); saveDevices(); this._render(); });
+            remove.setAttribute("aria-label", t.portfolioRemove + ": " + (device.id || (index + 1)));
+            remove.addEventListener("click", () => {
+              devices.splice(index, 1); saveDevices(); this._render();
+              this.shadowRoot.querySelector?.('[data-portfolio-add]')?.focus();
+            });
             group.append(groupFields, remove); fields.append(group);
           }
           const add = el("button", t.portfolioAdd); add.disabled = this._busy || devices.length >= 8;
-          add.addEventListener("click", () => { devices.push({ id: "", profile: "", earliest_slot: "0", latest_slot: "", reference_start_slot: "0" }); saveDevices(); this._render(); });
+          add.setAttribute("data-portfolio-add", "");
+          add.addEventListener("click", () => {
+            devices.push({ id: "", profile: "", earliest_slot: "0", latest_slot: "", reference_start_slot: "0" });
+            saveDevices(); this._render();
+            this.shadowRoot.querySelectorAll?.('fieldset').item(devices.length - 1)?.querySelector('input')?.focus();
+          });
           fields.append(add);
           const storageLabel = el("label", t.portfolioUseStorage); const storageCheck = el("input");
           storageCheck.type = "checkbox"; storageCheck.checked = Boolean(this._values.portfolio_storage.trim()); storageCheck.disabled = this._busy;
+          storageCheck.setAttribute("data-portfolio-storage", "");
           storageCheck.addEventListener("change", () => {
             this._values.portfolio_storage = storageCheck.checked ? JSON.stringify({ capacity_kwh: "", initial_soc_kwh: "", reserve_kwh: "0", charge_power_kw: "", discharge_power_kw: "", round_trip_efficiency: "0.9" }) : "";
             invalidateResult(); this._render();
+            this.shadowRoot.querySelector?.('[data-portfolio-storage]')?.focus();
           });
           storageLabel.append(storageCheck); fields.append(storageLabel);
           if (storageCheck.checked) {

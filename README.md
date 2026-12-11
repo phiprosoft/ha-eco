@@ -575,7 +575,9 @@ a JSON-encoded `payload` string. Supported scenarios:
   Optional `storage` fields are `capacity_kwh`, `initial_soc_kwh`,
   `reserve_kwh`, `charge_power_kw`, `discharge_power_kw`, and
   `round_trip_efficiency` from 0.5 to 1. Storage charges only from PV surplus
-  remaining after the scheduled devices; grid charging is not simulated.
+  remaining after the scheduled devices and discharges to cover their demand,
+  within its limits. This fixed self-consumption strategy does not optimize
+  battery dispatch against future prices, and grid charging is not simulated.
   Capacity, power, reserve, round-trip losses, and feed-in opportunity cost are
   included. A change in the battery's final stored energy is valued at the
   assumed PV replacement cost, based on the feed-in price and charging

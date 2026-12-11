@@ -199,6 +199,11 @@ test("editing analysis inputs removes stale results and disables export", async 
       total: null, extrapolated_days: [], daily: [] };
     card._render();
     nodes = descendants(card.shadowRoot);
+    const nav = nodes.find((node) => node.tag === "nav");
+    assert.equal(nav.childNodes[0].attributes["aria-pressed"], "true");
+    const coverageMeter = nodes.find((node) => node.attributes.role === "meter");
+    assert.equal(coverageMeter.attributes["aria-valuenow"], "100");
+    assert.ok(nodes.some((node) => node.className === "outlook-row"));
     const weatherStats = nodes.find((node) => node.tag === "h3" && node.textContent === "Weather-dependent heating forecast").parent.childNodes;
     const weatherSummary = weatherStats.find((node) => node.className === "stats");
     assert.ok(weatherSummary.childNodes.some((node) => node.childNodes[0].textContent === "RMSE per day" && node.childNodes[1].textContent === "1.5 kWh"));

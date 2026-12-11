@@ -465,7 +465,7 @@ async def async_read_analytics_batch(
         return {}
     query_ids, evidence = computed_hourly_query(all_ids, coordinator)
     rows = await async_hourly_changes(hass, query_ids, start, end)
-    restore_computed_zeros(rows, evidence)
+    restore_computed_zeros(rows, evidence, tariff_saving=needs_tariff_coverage)
     results: dict[str, Analytics] = {}
     for key, (ids, denominator_ids, scale) in selections.items():
         if ids == [tariff_saving_id] and not denominator_ids:

@@ -981,6 +981,62 @@ async def test_report_recovers_verified_zeros_but_preserves_missing_meter_rows(
 
 
 @pytest.mark.usefixtures("energy")
+async def test_tariff_saving_report_recovers_only_covered_zero_hours(
+    hass, config_entry: MockConfigEntry
+) -> None:
+    await setup_entry(hass, config_entry)
+    start = datetime(2026, 1, 2, tzinfo=ZoneInfo("UTC"))
+    end = start + timedelta(days=1)
+    hours = [start.timestamp() + index * 3600 for index in range(24)]
+    coverage = dict.fromkeys(hours, 1.0)
+    savings = {hours[0]: 0.4}
+
+    async def hourly(_hass, ids, *_):
+        assert "electricity_lens:grid_hours" in ids
+        return {
+            "electricity_lens:grid_hours": coverage.copy(),
+            "electricity_lens:grid_cheap_saving": savings.copy(),
+        }
+
+    with (
+        patch.object(
+            service_module, "report_windows", return_value=(start, end, start)
+        ),
+        patch.object(service_module, "async_figures", return_value={}),
+        patch.object(
+            service_module,
+            "analytics_selection",
+            return_value=(
+                ["electricity_lens:grid_cheap_saving"],
+                [],
+                1.0,
+            ),
+        ),
+        patch.object(service_module, "async_hourly_changes", side_effect=hourly),
+    ):
+        complete = await hass.services.async_call(
+            DOMAIN,
+            "report",
+            {"area": "grid", "figure": "cheap_saving", "period": "day"},
+            blocking=True,
+            return_response=True,
+        )
+        del coverage[hours[1]]
+        incomplete = await hass.services.async_call(
+            DOMAIN,
+            "report",
+            {"area": "grid", "figure": "cheap_saving", "period": "day"},
+            blocking=True,
+            return_response=True,
+        )
+
+    assert complete["current"]["total"] == pytest.approx(0.4)
+    assert complete["current"]["coverage_percent"] == 100
+    assert incomplete["current"]["total"] is None
+    assert incomplete["current"]["coverage_percent"] < 100
+
+
+@pytest.mark.usefixtures("energy")
 async def test_report_action_suppresses_overflowed_change_percent(
     hass, config_entry: MockConfigEntry
 ) -> None:

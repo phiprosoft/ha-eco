@@ -84,7 +84,9 @@ def async_register(hass: HomeAssistant) -> None:
         rows = await async_hourly_changes(
             hass, query_ids, read_start.timestamp(), current_end.timestamp()
         )
-        restore_computed_zeros(rows, evidence)
+        restore_computed_zeros(
+            rows, evidence, tariff_saving=area == "grid" and figure == "cheap_saving"
+        )
         current = aggregate_report(
             rows,
             ids,

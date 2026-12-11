@@ -1628,7 +1628,7 @@ def _zero_evidence(
     if any(
         (
             grid.import_stat
-            and (grid.price is None or grid.cost_stat or grid.price_entity)
+            and ((grid.price is None and grid.price_entity is None) or grid.cost_stat)
         )
         or (grid.export_stat and (grid.compensation_stat or grid.export_price_entity))
         for grid in setup.grids
@@ -1658,16 +1658,27 @@ def computed_hourly_query(
         for statistic_id in ids
         if (meters := _zero_evidence(coordinator, statistic_id))
     }
-    if not evidence:
+    tariff_saving_id = household_statistic_id(GRID_CHEAP_SAVING)
+    needs_tariff_coverage = tariff_saving_id in ids
+    if not evidence and not needs_tariff_coverage:
         return ids, {}
     meters = {meter for sources in evidence.values() for meter in sources}
     return list(
-        dict.fromkeys([*ids, household_statistic_id(GRID_HOURS), *sorted(meters)])
+        dict.fromkeys(
+            [
+                *ids,
+                household_statistic_id(GRID_HOURS),
+                *sorted(meters),
+            ]
+        )
     ), evidence
 
 
 def restore_computed_zeros(
-    rows: dict[str, dict[float, float]], evidence: dict[str, set[str]]
+    rows: dict[str, dict[float, float]],
+    evidence: dict[str, set[str]],
+    *,
+    tariff_saving: bool = False,
 ) -> None:
     """Restore a zero only when all raw meters and the computed hour prove it."""
     coverage_hours = rows.get(household_statistic_id(GRID_HOURS), {})
@@ -1679,4 +1690,10 @@ def restore_computed_zeros(
                 and coverage == 1.0
                 and all(rows.get(meter, {}).get(hour) == 0.0 for meter in meters)
             ):
+                series[hour] = 0.0
+    if tariff_saving:
+        statistic_id = household_statistic_id(GRID_CHEAP_SAVING)
+        series = rows.setdefault(statistic_id, {})
+        for hour, coverage in coverage_hours.items():
+            if hour not in series and coverage == 1.0:
                 series[hour] = 0.0

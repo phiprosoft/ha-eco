@@ -400,11 +400,11 @@ const DASHBOARD_STYLE = `
     border-radius:10px; background:var(--card-background-color); color:var(--primary-text-color); }
   input,select,textarea { width:100%; } textarea { min-height:84px; resize:vertical; }
   input[type="checkbox"] { width:auto; justify-self:start; }
-  button { cursor:pointer; font-weight:500; color:var(--primary-color); }
+  button { cursor:pointer; font-weight:500; color:var(--primary-text-color); }
   button:disabled { opacity:.5; cursor:default; } button:hover:not(:disabled) { background:var(--secondary-background-color); }
   button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
-  button.primary { color:var(--text-primary-color,#fff); background:var(--primary-color); border-color:var(--primary-color); }
-  button.primary:hover:not(:disabled) { filter:brightness(.92); background:var(--primary-color); }
+  button.primary { color:var(--primary-text-color); background:var(--secondary-background-color); border-color:var(--primary-text-color); }
+  button.primary:hover:not(:disabled) { background:var(--secondary-background-color); filter:brightness(.92); }
   .stat { border:1px solid var(--divider-color); border-radius:14px; padding:16px; display:grid; gap:7px; min-width:0; background:var(--card-background-color); }
   .stat span { color:var(--secondary-text-color); font-size:13px; line-height:1.4; }
   .stat strong { font-size:clamp(19px,2.4vw,27px); font-weight:650; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; letter-spacing:-.035em; }

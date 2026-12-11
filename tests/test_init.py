@@ -1896,9 +1896,15 @@ async def test_unsupported_analytics_figure_does_not_break_setup(
     assert config_entry.state is ConfigEntryState.LOADED
     assert _state(hass, "sensor.electric_car_saving").state != "unavailable"
     registry = er.async_get(hass)
-    assert registry.async_get_entity_id(
-        "sensor", DOMAIN, f"{config_entry.entry_id}_analytics_grid_unknown_figure"
-    ) is None
-    assert registry.async_get_entity_id(
-        "sensor", DOMAIN, f"{config_entry.entry_id}_analytics_grid_energy"
-    ) is not None
+    assert (
+        registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{config_entry.entry_id}_analytics_grid_unknown_figure"
+        )
+        is None
+    )
+    assert (
+        registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{config_entry.entry_id}_analytics_grid_energy"
+        )
+        is not None
+    )

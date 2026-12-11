@@ -34,6 +34,7 @@ _REPORT_UNITS = {
     "export": "kWh",
     "saving": "{currency}",
     "import_cost": "{currency}",
+    "cheap_saving": "{currency}",
     "distance": "km",
     "charge": "kWh",
     "discharge": "kWh",

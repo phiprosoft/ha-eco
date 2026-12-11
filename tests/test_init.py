@@ -28,7 +28,7 @@ from pytest_homeassistant_custom_component.components.recorder.common import (
 )
 
 from custom_components.electricity_lens import coordinator as coordinator_module
-from custom_components.electricity_lens.calculation import HOUR
+from custom_components.electricity_lens.calculation import HOUR, LEVEL_CHEAP
 from custom_components.electricity_lens.const import (
     DOMAIN,
     SIGNAL_ENERGY_PREFS_UPDATED,
@@ -1836,3 +1836,75 @@ async def test_cost_analytics_sensor_exposes_saved_budget_status(
     attributes = forecast.extra_state_attributes
     assert attributes is not None
     assert attributes["budget_exceeded"] is None
+
+
+@pytest.mark.usefixtures("energy")
+async def test_tariff_saving_sensor_survives_reload(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Existing tariff levels must not prevent any category sensor from loading."""
+    # Arrange: persist a price level as an existing dynamic-tariff installation.
+    await setup_entry(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    stored = await coordinator._store.async_load()
+    assert stored is not None
+    stored["household"]["levels"] = {LEVEL_CHEAP: 1796871600.0}
+    await coordinator._store.async_save(stored)
+    before = _state(hass, "sensor.electric_car_saving").state
+
+    # Act: reload the integration with the saved price-level history.
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    # Assert: economics sensors and the new optional forecast coexist.
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert _state(hass, "sensor.electric_car_saving").state == before
+    assert _state(hass, "sensor.solar_saving").state != "unavailable"
+    assert _state(hass, "sensor.heat_pump_saving").state != "unavailable"
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{config_entry.entry_id}_analytics_grid_cheap_saving"
+    )
+    assert entity_id is not None
+    registered = registry.async_get(entity_id)
+    assert registered is not None
+    assert registered.disabled_by is not None
+    forecast = AnalyticsSensor(
+        config_entry.runtime_data,
+        config_entry.entry_id,
+        area_id="grid",
+        area_name="Grid",
+        figure="cheap_saving",
+    )
+    assert forecast.native_unit_of_measurement == "EUR"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_unsupported_analytics_figure_does_not_break_setup(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """A missing optional sensor description must not break core sensors."""
+    with patch(
+        "custom_components.electricity_lens.sensor.async_figures",
+        return_value={
+            "analytics_areas": [
+                {"id": "grid", "name": "Grid", "figures": ["unknown_figure", "energy"]}
+            ]
+        },
+    ):
+        await setup_entry(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert _state(hass, "sensor.electric_car_saving").state != "unavailable"
+    registry = er.async_get(hass)
+    assert (
+        registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{config_entry.entry_id}_analytics_grid_unknown_figure"
+        )
+        is None
+    )
+    assert (
+        registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{config_entry.entry_id}_analytics_grid_energy"
+        )
+        is not None
+    )

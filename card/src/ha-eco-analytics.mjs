@@ -6,6 +6,7 @@ const STRATEGY = "ha-eco-analytics";
 const URL = "https://github.com/phiprosoft/ha-eco";
 const EN = {
   overview: "Overview", chartTitle: "History and forecast", chartNote: "Daily values · UTC", settings: "Reference and analysis settings", diagnostics: "Data quality and details", dailyTable: "Daily values table", dataType: "Data type", valueColumn: "Value", notApplicable: "Not applicable", missingDay: "Missing data", sources: "Forecast sources", results: "Results", cashflow: "Discounted balance over time", year: "Year", planningNote: "Choose a scenario and enter its assumptions.",
+  analysisSubtitle: "Compare consumption, costs and efficiency", areaNavigation: "Quick access", selectedMetric: "Selected figure", weekAhead: "Daily outlook", qualityTitle: "Data quality", fullDays: "Complete days", periodLabel: "Analysis period (UTC)", moreTools: "Specialist analyses", referenceSettings: "References and profiles", downloads: "Export data", chartScroll: "Daily history and forecast chart", forecastMissing: "No complete forecast", coverageMissing: "Coverage unavailable",
   title: "HA Eco Analytics", area: "Area", figure: "Figure", reference: "Weekly reference",
   refresh: "Update", export: "Export CSV", loading: "Loading…", missing: "Not available",
   exportJson: "Export JSON", exportError: "Export unavailable: the analysis contains invalid data.",
@@ -100,6 +101,7 @@ const EN = {
 };
 const DE = {
   overview: "Übersicht", chartTitle: "Verlauf und Prognose", chartNote: "Tageswerte · UTC", settings: "Referenzen und Analyseeinstellungen", diagnostics: "Datenqualität und Details", dailyTable: "Tageswerte als Tabelle", dataType: "Datenart", valueColumn: "Wert", notApplicable: "Nicht zutreffend", missingDay: "Fehlende Daten", sources: "Prognosequellen", results: "Ergebnisse", cashflow: "Abgezinste Bilanz im Verlauf", year: "Jahr", planningNote: "Szenario wählen und Annahmen eingeben.",
+  analysisSubtitle: "Verbrauch, Kosten und Effizienz im Vergleich", areaNavigation: "Direktauswahl", selectedMetric: "Gewählte Kennzahl", weekAhead: "Tagesprognose", qualityTitle: "Datenqualität", fullDays: "Vollständige Tage", periodLabel: "Analysezeitraum (UTC)", moreTools: "Spezialanalysen", referenceSettings: "Referenzen und Profile", downloads: "Daten exportieren", chartScroll: "Tagesverlauf und Prognose", forecastMissing: "Keine vollständige Prognose", coverageMissing: "Datenabdeckung unbekannt",
   title: "HA Eco Analyse", area: "Bereich", figure: "Kennzahl", reference: "Wochenreferenz",
   refresh: "Aktualisieren", export: "CSV exportieren", loading: "Lädt…", missing: "Nicht verfügbar",
   exportJson: "JSON exportieren", exportError: "Export nicht verfügbar: Die Analyse enthält ungültige Daten.",
@@ -307,7 +309,7 @@ export function chartGeometry(history, forecast = [], intervalLow = [], interval
   const low = Math.min(0, ...known);
   const high = Math.max(0, ...known);
   const span = high - low || 1;
-  const top = 12, bottom = 132;
+  const top = 16, bottom = 202;
   const y = (value) => bottom - (value - low) / span * (bottom - top);
   const zero = y(0);
   const step = 620 / Math.max(1, series.length);
@@ -336,7 +338,10 @@ function detailsSection(title, open = false) {
 
 function dailyChart(history, forecast, labels, t, format, unit, title = t.chartTitle, observedLabel = t.actual, intervalLow = [], intervalHigh = []) {
   const section = el("section", undefined, "chart-panel");
-  section.append(el("h3", title));
+  const chartHeader = el("div", undefined, "chart-heading");
+  chartHeader.append(el("h3", title));
+  if (unit) chartHeader.append(el("span", unit, "chart-unit"));
+  section.append(chartHeader);
   const legend = el("div", undefined, "legend");
   const hasInterval = intervalLow.some((low, i) => typeof low === "number" && Number.isFinite(low) && typeof intervalHigh[i] === "number" && Number.isFinite(intervalHigh[i]));
   for (const [label, kind] of [[observedLabel, "observed"], [t.predicted, "predicted"], ...(hasInterval ? [[t.forecastInterval, "interval"]] : []), [t.missingDay, "missing"]]) {
@@ -346,7 +351,7 @@ function dailyChart(history, forecast, labels, t, format, unit, title = t.chartT
   section.append(legend);
   const g = chartGeometry(history, forecast, intervalLow, intervalHigh);
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 690 160");
+  svg.setAttribute("viewBox", "0 0 690 232");
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", title + " (" + unit + ")");
   const node = (tag, attrs, value) => {
@@ -356,8 +361,19 @@ function dailyChart(history, forecast, labels, t, format, unit, title = t.chartT
     return n;
   };
   if (forecast.length) {
-    svg.append(node("rect", { x: g.boundary, y: 8, width: Math.max(0, 672 - g.boundary), height: 128, rx: 5, class: "forecast-zone" }));
-    svg.append(node("line", { x1: g.boundary, y1: 8, x2: g.boundary, y2: 136, class: "chart-divider" }));
+    svg.append(node("rect", { x: g.boundary, y: 10, width: Math.max(0, 672 - g.boundary), height: 196, rx: 5, class: "forecast-zone" }));
+    svg.append(node("line", { x1: g.boundary, y1: 10, x2: g.boundary, y2: 206, class: "chart-divider" }));
+  }
+  const span = g.high - g.low;
+  const ticks = span > 0
+    ? [...new Set([g.low, g.low + span / 4, g.low + span / 2, g.low + 3 * span / 4, g.high, 0])]
+    : [0];
+  for (const value of ticks) {
+    const y = span > 0 ? 202 - (value - g.low) / span * 186 : g.zero;
+    svg.append(node("line", { x1: 52, y1: y, x2: 672, y2: y, class: value === 0 ? "axis" : "gridline" }));
+    // Avoid overlapping tick labels when zero lies near another tick.
+    if (value !== 0 && Math.abs(y - g.zero) < 11) continue;
+    svg.append(node("text", { x: 47, y: y + 3, "text-anchor": "end", class: "axis-label" }, format(value)));
   }
   g.bands.forEach((band) => {
     if (!band) return;
@@ -365,26 +381,24 @@ function dailyChart(history, forecast, labels, t, format, unit, title = t.chartT
     shape.append(node("title", {}, t.forecastInterval + ": " + format(band.lower, unit) + "–" + format(band.upper, unit)));
     svg.append(shape);
   });
-  svg.append(node("line", { x1: 52, y1: g.zero, x2: 672, y2: g.zero, class: "axis" }));
-  const ticks = [...new Set([g.high, 0, g.low])];
-  for (const value of ticks) {
-    const y = value === 0 ? g.zero : value === g.high ? 12 : 132;
-    svg.append(node("text", { x: 47, y: y + 3, "text-anchor": "end", class: "axis-label" }, format(value)));
-  }
   g.bars.forEach((bar, i) => {
     const missing = bar.value === null;
     const shape = node("rect", {
-      x: bar.x, y: missing ? Math.max(12, Math.min(129, g.zero - 2)) : Math.min(131, bar.y),
+      x: bar.x, y: missing ? Math.max(16, Math.min(199, g.zero - 2)) : Math.min(201, bar.y),
       width: bar.width, height: missing ? 3 : Math.max(1, bar.height),
       rx: Math.min(3, bar.width / 2), class: missing ? "missing" : bar.forecast ? "predicted" : "observed",
     });
     shape.append(node("title", {}, labels[i] + ": " + (missing ? t.missingDay : format(bar.value, unit))));
     svg.append(shape);
     if (i === 0 || i === g.bars.length - 1 || i === history.length || (i % 7 === 0 && i < history.length - 3)) {
-      svg.append(node("text", { x: bar.x + bar.width / 2, y: 151, "text-anchor": i === 0 ? "start" : i === g.bars.length - 1 ? "end" : "middle", class: "axis-label" }, labels[i]));
+      svg.append(node("text", { x: bar.x + bar.width / 2, y: 222, "text-anchor": i === 0 ? "start" : i === g.bars.length - 1 ? "end" : "middle", class: "axis-label" }, labels[i]));
     }
   });
-  section.append(svg);
+  const plot = el("div", undefined, "chart-scroll");
+  plot.setAttribute("tabindex", "0");
+  plot.setAttribute("role", "region");
+  plot.setAttribute("aria-label", title);
+  plot.append(svg); section.append(plot);
   return section;
 }
 
@@ -445,6 +459,95 @@ const DASHBOARD_STYLE = `
   @container(max-width:680px) { .hero,.scenario-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); } .body { gap:16px; } .stat { padding:12px; } }
   @container(max-width:350px) { .filters { grid-template-columns:1fr; } }
 `;
+
+const ANALYTICS_STYLE = `
+  ha-card { background:var(--primary-background-color,var(--card-background-color)); }
+  .body.dashboard { max-width:1420px; padding:clamp(12px,2.1vw,28px); gap:18px; }
+  .dashboard > .body { max-width:none; }
+  .dashboard .heading { padding:4px 0; gap:14px; }
+  .dashboard .heading ha-icon { background:var(--secondary-background-color); border:1px solid var(--divider-color); border-radius:14px; padding:12px; color:var(--primary-text-color); }
+  .dashboard .heading h2 { font-size:clamp(24px,3vw,34px); font-weight:700; letter-spacing:-.035em; }
+  .area-nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr)); gap:8px; }
+  .area-nav button { display:flex; align-items:center; gap:8px; text-align:start; min-height:49px; font-size:13px; overflow-wrap:anywhere; }
+  .area-nav ha-icon { flex:none; --mdc-icon-size:20px; color:var(--secondary-text-color); }
+  .area-nav button[aria-pressed="true"] { border-color:var(--primary-color); background:var(--secondary-background-color); box-shadow:inset 0 -3px 0 var(--primary-color); }
+  .area-nav button[aria-pressed="true"] ha-icon { color:var(--primary-text-color); }
+  .filter-panel { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:12px; padding:14px; border:1px solid var(--divider-color); border-radius:14px; background:var(--card-background-color); }
+  .filter-panel .actions { justify-content:flex-end; }
+  .dashboard .stat { box-shadow:0 2px 6px rgba(0,0,0,.035); }
+  .dashboard .hero { gap:12px; align-items:stretch; }
+  .dashboard .hero .stat { min-height:100px; align-content:start; }
+  .dashboard .hero .stat strong { font-size:clamp(21px,3vw,32px); line-height:1.15; }
+  .dashboard .hero .stat:first-child { border-top:3px solid var(--eco-teal); }
+  .dashboard .hero .stat:nth-child(3) { border-top:3px solid var(--eco-forecast); }
+  .dashboard .hero .stat small { line-height:1.4; }
+  .analysis-label { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:8px; }
+  .analysis-label h3 { margin:0; font-size:20px; letter-spacing:-.02em; }
+  .analysis-label p { font-variant-numeric:tabular-nums; }
+  .analysis-grid { display:grid; grid-template-columns:minmax(0,2.5fr) minmax(0,1fr); gap:14px; align-items:stretch; }
+  .analysis-aside { display:grid; gap:14px; align-content:start; min-width:0; }
+  .dashboard .chart-panel,.quality-panel,.outlook-panel,.dashboard .disclosure { background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:14px; padding:18px; min-width:0; }
+  .chart-heading { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .chart-unit { font-size:12px; color:var(--secondary-text-color); }
+  .chart-scroll { overflow-x:auto; min-width:0; }
+  .dashboard .chart-panel svg { display:block; min-width:460px; width:100%; overflow:visible; min-height:0; }
+  .gridline { stroke:var(--divider-color); stroke-dasharray:2 4; opacity:.65; }
+  .quality-value { font-size:27px; font-weight:650; letter-spacing:-.035em; margin:4px 0 8px; }
+  .quality-track { height:7px; background:var(--secondary-background-color); border-radius:8px; overflow:hidden; }
+  .quality-fill { height:100%; background:var(--eco-teal); border-radius:8px; }
+  .quality-panel p { margin-top:8px; }
+  .outlook-row { display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:8px 0; border-top:1px solid var(--divider-color); font-size:13px; }
+  .outlook-row strong { text-align:end; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .outlook-row span { color:var(--secondary-text-color); }
+  .dashboard .disclosure { padding:16px 18px; }
+  .dashboard .disclosure summary { font-size:15px; }
+  .dashboard .disclosure[open] > summary { padding-bottom:12px; border-bottom:1px solid var(--divider-color); }
+  .dashboard .status { background:var(--card-background-color); }
+  .dashboard .legend { gap:12px; }
+  @container(max-width:940px) { .analysis-grid { grid-template-columns:minmax(0,1fr); } .analysis-aside { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @container(max-width:680px) { .filter-panel { grid-template-columns:1fr; } .filter-panel .actions { justify-content:flex-start; } .analysis-aside { grid-template-columns:1fr; } .dashboard .hero .stat { min-height:86px; } .area-nav { grid-template-columns:repeat(2,minmax(0,1fr)); } .dashboard .chart-panel,.quality-panel,.outlook-panel { padding:14px; } }
+  @container(max-width:350px) { .dashboard .hero { grid-template-columns:1fr; } }
+`;
+
+function areaIcon(id) {
+  return ({ household: "mdi:home-lightning-bolt-outline", grid: "mdi:transmission-tower", solar: "mdi:solar-power", battery: "mdi:battery-high", heat_pump: "mdi:heat-pump-outline", wallbox: "mdi:car-electric-outline" })[id] || "mdi:power-plug-outline";
+}
+
+function qualityPanel(result, t, format) {
+  const panel = el("section", undefined, "quality-panel");
+  panel.append(el("h3", t.qualityTitle));
+  const coverage = result.coverage_percent;
+  panel.append(el("div", format(coverage, "%"), "quality-value"));
+  if (typeof coverage === "number" && Number.isFinite(coverage)) {
+    const track = el("div", undefined, "quality-track");
+    track.setAttribute("role", "meter");
+    track.setAttribute("aria-label", t.coverage);
+    track.setAttribute("aria-valuemin", "0");
+    track.setAttribute("aria-valuemax", "100");
+    const bounded = Math.max(0, Math.min(100, coverage));
+    track.setAttribute("aria-valuenow", String(bounded));
+    const fill = el("div", undefined, "quality-fill"); fill.style.width = bounded + "%";
+    track.append(fill); panel.append(track);
+  } else panel.append(el("p", t.coverageMissing));
+  panel.append(el("p", t.fullDays + ": " + format(result.complete_days, "/ 28")));
+  if (result.coverage_percent < 100 || result.next_week_total == null) panel.append(el("p", t.gaps));
+  return panel;
+}
+
+function outlookPanel(result, t, format, unit, locale) {
+  const panel = el("section", undefined, "outlook-panel");
+  panel.append(el("h3", t.weekAhead));
+  if (result.next_week_total == null) panel.append(el("p", t.forecastMissing));
+  const dateFormat = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
+  result.next_week.forEach((value, i) => {
+    const day = utcDay(result.forecast_start, i);
+    const row = el("div", undefined, "outlook-row");
+    const date = new Date(day + "T00:00:00Z");
+    row.append(el("span", Number.isFinite(date.getTime()) ? dateFormat.format(date) : day), el("strong", Number.isFinite(value) ? format(value, unit) : t.missingDay));
+    panel.append(row);
+  });
+  return panel;
+}
 
 function heading(title, subtitle, icon) {
   const row = el("div", undefined, "heading");
@@ -755,9 +858,9 @@ function register() {
         ? format(low) + " – " + format(high)
         : t.missing;
       const style = el("style");
-      style.textContent = DASHBOARD_STYLE;
+      style.textContent = DASHBOARD_STYLE + ANALYTICS_STYLE;
       const card = el("ha-card");
-      const body = el("div", undefined, "body");
+      const body = el("div", undefined, "body dashboard");
       const analysisOutput = el("div", undefined, "body"); analysisOutput.style.padding = "0";
       const additional = el("div", undefined, "body"); additional.style.padding = "0";
       const dependentButtons = [];
@@ -774,7 +877,7 @@ function register() {
         for (const button of dependentButtons) button.disabled = true;
         invalidateSupplements();
       };
-      body.append(heading(this._config.title || t.title, t.chartNote, "mdi:chart-box-outline"));
+      body.append(heading(this._config.title || t.title, t.analysisSubtitle, "mdi:chart-box-outline"));
       const filters = el("div", undefined, "filters");
       const controls = el("div", undefined, "controls");
       const select = (name, options, selected, onChange) => {
@@ -791,7 +894,8 @@ function register() {
         label.append(input);
         filters.append(label);
       };
-      select(t.area, this._areas.map((a) => [a.id, a.id === "battery" ? t.battery : a.name]), this._area, (id) => {
+      const changeArea = (id) => {
+        if (id === this._area) return;
         this._area = id;
         this._catalogId = ""; this._catalogCycles = ""; this._catalogComparison = undefined; this._catalogMatchMessage = "";
         this._catalogSearch = "";
@@ -802,7 +906,22 @@ function register() {
         this._profileSource = "";
         this._profileMessage = "";
         void this._load();
-      });
+      };
+      const navigation = el("nav", undefined, "area-nav");
+      navigation.setAttribute("aria-label", t.areaNavigation);
+      for (const id of ["household", "grid", "solar", "battery", "heat_pump", "wallbox"]) {
+        const item = this._areas.find((a) => a.id === id);
+        if (!item) continue;
+        const button = el("button");
+        button.disabled = this._busy;
+        button.setAttribute("aria-pressed", String(this._area === id));
+        const icon = el("ha-icon"); icon.setAttribute("icon", areaIcon(id));
+        button.append(icon, el("span", id === "battery" ? t.battery : item.name));
+        button.addEventListener("click", () => changeArea(id));
+        navigation.append(button);
+      }
+      if (navigation.childNodes.length) body.append(navigation);
+      select(t.area, this._areas.map((a) => [a.id, a.id === "battery" ? t.battery : a.name]), this._area, changeArea);
       const area = this._areas.find((a) => a.id === this._area);
       select(t.figure, (area?.figures || []).map((f) => [f, labelFor(f, this._area, t)]), this._figure, (figure) => {
         this._figure = figure;
@@ -814,8 +933,10 @@ function register() {
         this._profileMessage = "";
         void this._load();
       });
-      body.append(filters);
-      const settings = detailsSection(t.settings, Boolean(this._settingsOpen));
+      const filterPanel = el("div", undefined, "filter-panel");
+      filterPanel.append(filters);
+      body.append(filterPanel);
+      const settings = detailsSection(t.referenceSettings, Boolean(this._settingsOpen));
       settings.addEventListener("toggle", () => { if (settings.isConnected) this._settingsOpen = settings.open; });
       const refLabel = el("label", t.reference);
       const ref = el("input");
@@ -865,7 +986,7 @@ function register() {
       refresh.disabled = this._busy;
       refresh.addEventListener("click", () => void this._load(true));
       const toolbar = el("div", undefined, "actions"); toolbar.append(refresh);
-      body.append(toolbar);
+      filterPanel.append(toolbar);
       if (this._area === "battery") {
         const button = el("button", t.batteryRun); button.disabled = this._busy;
         button.addEventListener("click", () => void this._analyzeBattery()); actions.append(button);
@@ -894,11 +1015,13 @@ function register() {
       if (this._result) {
         const download = el("button", t.export);
         download.addEventListener("click", () => this._download());
-        toolbar.append(download);
         dependentButtons.push(download);
         const downloadJson = el("button", t.exportJson);
         downloadJson.addEventListener("click", () => this._download("json"));
-        toolbar.append(downloadJson);
+        const exportPanel = detailsSection(t.downloads);
+        const exportActions = el("div", undefined, "actions");
+        exportActions.append(download, downloadJson); exportPanel.append(exportActions);
+        settings.append(exportPanel);
         dependentButtons.push(downloadJson);
       }
       if (this._exportError) { const message = el("p", t.exportError); message.setAttribute("role", "alert"); toolbar.append(message); }
@@ -1041,11 +1164,16 @@ function register() {
         stat(t.previous, result.previous_week);
         stat(t.future, result.next_week_total);
         stat(t.change, result.change_percent, "%");
-        analysisOutput.append(stats);
+        const analysisLabel = el("div", undefined, "analysis-label");
+        analysisLabel.append(el("h3", (area?.name || result.area) + " · " + labelFor(result.figure, result.area, t)), el("p", t.periodLabel + ": " + utcDay(result.history_start, 0) + " – " + utcDay(result.forecast_start, -1)));
+        analysisOutput.append(analysisLabel, stats);
         const dates = [...result.daily_history.map((_, i) => utcDay(result.history_start, i).slice(5)), ...result.next_week.map((_, i) => utcDay(result.forecast_start, i).slice(5))];
-        analysisOutput.append(dailyChart(result.daily_history, result.next_week, dates, t, format, unit, t.chartTitle, t.actual, result.forecast_low || [], result.forecast_high || []));
+        const analysisGrid = el("div", undefined, "analysis-grid");
+        const chart = dailyChart(result.daily_history, result.next_week, dates, t, format, unit, t.chartTitle, t.actual, result.forecast_low || [], result.forecast_high || []);
+        const aside = el("div", undefined, "analysis-aside");
+        aside.append(qualityPanel(result, t, format), outlookPanel(result, t, format, unit, language(this._hass)));
+        analysisGrid.append(chart, aside); analysisOutput.append(analysisGrid);
         if (result.figure === "cheap_saving") analysisOutput.append(el("p", t.tariffSavingNote));
-        if (result.coverage_percent < 100 || result.next_week_total == null) analysisOutput.append(el("p", t.gaps, "status"));
         const diagnostic = detailsSection(t.diagnostics, Boolean(this._diagnosticsOpen));
         diagnostic.addEventListener("toggle", () => { if (diagnostic.isConnected) this._diagnosticsOpen = diagnostic.open; });
         stats = el("div", undefined, "stats");

@@ -1561,6 +1561,9 @@
       "analytics_import_cost": {
         "name": "{area}: Netzkosten nächste 7 Tage"
       },
+      "analytics_cheap_saving": {
+        "name": "{area}: Tarifersparnis nächste 7 Tage"
+      },
       "analytics_distance": {
         "name": "{area}: Geschätzte Strecke nächste 7 Tage"
       },

@@ -20,6 +20,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.electricity_lens import services as service_module
 from custom_components.electricity_lens.const import DOMAIN
+from custom_components.electricity_lens.coordinator import computed_hourly_query
 from custom_components.electricity_lens.reports import (
     DailyReport,
     aggregate_report,
@@ -1034,6 +1035,22 @@ async def test_tariff_saving_report_recovers_only_covered_zero_hours(
     assert complete["current"]["coverage_percent"] == 100
     assert incomplete["current"]["total"] is None
     assert incomplete["current"]["coverage_percent"] < 100
+
+
+@pytest.mark.usefixtures("energy")
+async def test_report_does_not_restore_household_cost_zero_with_standing_charge(
+    hass, config_entry: MockConfigEntry
+) -> None:
+    await setup_entry(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    coordinator.household_state.standing_charge.points = [(0.0, 0.25)]
+
+    query_ids, evidence = computed_hourly_query(
+        ["electricity_lens:household_cost"], coordinator
+    )
+
+    assert query_ids == ["electricity_lens:household_cost"]
+    assert evidence == {}
 
 
 @pytest.mark.usefixtures("energy")

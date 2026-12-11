@@ -1635,13 +1635,16 @@ def _zero_evidence(
     ):
         return set()
     standing_charges = coordinator.household_state.standing_charge.points
+    has_standing_charge = any(value for _, value in standing_charges)
     cost_inputs: dict[str, set[str]] = {
         household_statistic_id(GRID_COST): (
-            set() if any(value for _, value in standing_charges) else imports | exports
+            set() if has_standing_charge else imports | exports
         ),
         household_statistic_id(GRID_IMPORT_COST): imports,
         household_statistic_id(f"{AREA_HOUSEHOLD}_cost"): (
-            household_inputs | {device.stat for device in setup.devices}
+            set()
+            if has_standing_charge
+            else household_inputs | {device.stat for device in setup.devices}
         ),
     }
     return cost_inputs.get(statistic_id, set())

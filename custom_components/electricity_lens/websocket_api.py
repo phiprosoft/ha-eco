@@ -44,6 +44,8 @@ from .coordinator import (
     CATEGORY_FIGURES,
     UNCOMPARED_FIGURES,
     ElectricityLensCoordinator,
+    computed_hourly_query,
+    restore_computed_zeros,
 )
 from .forecast_inputs import forecast_inputs, forecast_interval_inputs, solar_estimate
 from .operation import analyze_operation, analyze_power_operation
@@ -422,10 +424,15 @@ async def async_read_analytics(
     end: float,
     *,
     scale: float,
+    coordinator: ElectricityLensCoordinator,
 ) -> Analytics:
     """Read each unique statistic once and calculate a read-only forecast."""
     results = await async_read_analytics_batch(
-        hass, {"result": (ids, denominator_ids, scale)}, start, end
+        hass,
+        {"result": (ids, denominator_ids, scale)},
+        start,
+        end,
+        coordinator=coordinator,
     )
     return results["result"]
 
@@ -435,6 +442,8 @@ async def async_read_analytics_batch(
     selections: dict[str, tuple[list[str], list[str], float]],
     start: float,
     end: float,
+    *,
+    coordinator: ElectricityLensCoordinator | None = None,
 ) -> dict[str, Analytics]:
     """Calculate several figures from one read of their unique statistics."""
     tariff_saving_id = household_statistic_id(GRID_CHEAP_SAVING)
@@ -454,7 +463,9 @@ async def async_read_analytics_batch(
         all_ids.append(grid_hours_id)
     if not all_ids:
         return {}
-    rows = await async_hourly_changes(hass, all_ids, start, end)
+    query_ids, evidence = computed_hourly_query(all_ids, coordinator)
+    rows = await async_hourly_changes(hass, query_ids, start, end)
+    restore_computed_zeros(rows, evidence)
     results: dict[str, Analytics] = {}
     for key, (ids, denominator_ids, scale) in selections.items():
         if ids == [tariff_saving_id] and not denominator_ids:
@@ -542,7 +553,13 @@ async def ws_analytics(
     end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     start = end - timedelta(days=HISTORY_DAYS)
     result = await async_read_analytics(
-        hass, ids, denominator_ids, start.timestamp(), end.timestamp(), scale=scale
+        hass,
+        ids,
+        denominator_ids,
+        start.timestamp(),
+        end.timestamp(),
+        scale=scale,
+        coordinator=coordinator,
     )
     recent = result["recent_week"]
     projected = result["scenario_30_days"]

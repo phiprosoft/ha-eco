@@ -375,8 +375,22 @@ async def test_analytics(
     async def hourly(
         _hass: HomeAssistant, ids: list[str], start: float, _end: float
     ) -> dict[str, dict[float, float]]:
-        assert ids == ["electricity_lens:household_energy"]
-        return {ids[0]: {start + hour * 3600: 1.0 for hour in range(672)}}
+        assert set(ids) == {
+            "electricity_lens:household_energy",
+            "electricity_lens:grid_hours",
+            "sensor.grid_import",
+            "sensor.grid_export",
+            "sensor.solar",
+        }
+        hours = [start + hour * 3600 for hour in range(672)]
+        changed = {hour: 1.0 for hour in hours if (hour - start) % 43200 == 0}
+        return {
+            "electricity_lens:household_energy": changed,
+            "electricity_lens:grid_hours": dict.fromkeys(hours, 1.0),
+            "sensor.grid_import": dict.fromkeys(hours, 0.0) | changed,
+            "sensor.grid_export": dict.fromkeys(hours, 0.0),
+            "sensor.solar": dict.fromkeys(hours, 0.0),
+        }
 
     with patch(
         "custom_components.electricity_lens.websocket_api.async_hourly_changes",
@@ -386,10 +400,10 @@ async def test_analytics(
     assert response["success"]
     result = response["result"]
     assert result["reference"] == 100
-    assert result["reference_difference"] == 68
+    assert result["reference_difference"] == -86
     assert result["valid_hours"] == 672
-    assert result["next_week"] == [24] * 7
-    assert result["next_week_total"] == 168
+    assert result["next_week"] == [2] * 7
+    assert result["next_week_total"] == 14
     assert result["mae"] == 0
     assert result["model"] == "weekday_mean"
 

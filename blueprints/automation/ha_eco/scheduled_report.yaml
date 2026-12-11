@@ -164,7 +164,6 @@ variables:
   report_period: !input period
   report_notification_mode: !input notification_mode
   report_change_threshold: !input increase_threshold_percent
-  report_notification_actions: !input notification_actions
   report_dedupe_entity: !input notification_dedupe_entity
   report_forecast_sensor: !input forecast_cost_sensor
   report_forecast_dedupe_entity: !input forecast_dedupe_entity
@@ -225,8 +224,7 @@ actions:
       - conditions:
           - condition: template
             value_template: >-
-              {{ report_notification_actions | length > 0
-                 and (
+              {{ (
                    ((not report_dedupe_entity
                      or states(report_dedupe_entity) != ha_eco_report.get('report_id'))
                     and (report_notification_mode == 'always'

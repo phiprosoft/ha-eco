@@ -544,6 +544,7 @@ class AnalyticsSensor(SensorEntity):
                     selections,
                     start.timestamp(),
                     end.timestamp(),
+                    coordinator=coordinator,
                 )
                 cache.updated_at = now
             result = cache.results.get(key)

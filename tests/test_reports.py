@@ -65,7 +65,7 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
                     "notification_actions": [
                         {
                             "action": "persistent_notification.create",
-                            "data": {"message": "test report"},
+                            "data": {"message": "{{ ha_eco_report.report_id }}"},
                         }
                     ],
                     "notification_mode": "increase",
@@ -83,6 +83,7 @@ async def test_scheduled_report_blueprint_validates_and_substitutes_inputs(
     assert automation["actions"][0]["data"]["period"] == "week"
     assert automation["actions"][0]["response_variable"] == "ha_eco_report"
     assert automation["variables"]["report_notification_mode"] == "increase"
+    assert "report_notification_actions" not in automation["variables"]
     assert automation["variables"]["report_change_threshold"] == 25
     assert automation["variables"]["report_dedupe_entity"] == "input_text.last_report"
     assert automation["variables"]["report_forecast_sensor"] == "sensor.cost_forecast"
@@ -934,6 +935,49 @@ async def test_report_action_returns_comparison_and_coverage(
     assert response["csv"].count("\n") == 3
     assert incomplete_response["change_percent"] is None
     assert incomplete_response["current"]["total"] is None
+
+
+@pytest.mark.usefixtures("energy")
+async def test_report_recovers_verified_zeros_but_preserves_missing_meter_rows(
+    hass, config_entry: MockConfigEntry
+) -> None:
+    # Arrange: the household wrote one changed hour and 24 calculated hours.
+    await setup_entry(hass, config_entry)
+    start = datetime(2026, 1, 2, tzinfo=ZoneInfo("UTC"))
+    end = start + timedelta(days=1)
+    hours = [start.timestamp() + index * 3600 for index in range(24)]
+    rows = {
+        "electricity_lens:household_energy": {hours[0]: 2.0},
+        "electricity_lens:grid_hours": dict.fromkeys(hours, 1.0),
+        "sensor.grid_import": dict.fromkeys(hours, 0.0),
+        "sensor.grid_export": dict.fromkeys(hours, 0.0),
+        "sensor.solar": dict.fromkeys(hours, 0.0),
+    }
+    rows["sensor.grid_import"][hours[0]] = 2.0
+    with (
+        patch.object(
+            service_module, "report_windows", return_value=(start, end, start)
+        ),
+        patch.object(
+            service_module,
+            "async_hourly_changes",
+            side_effect=lambda *_: {key: values.copy() for key, values in rows.items()},
+        ),
+    ):
+        # Act: remove a raw row between the two otherwise identical reports.
+        data = {"area": "household", "figure": "energy", "period": "day"}
+        complete = await hass.services.async_call(
+            DOMAIN, "report", data, blocking=True, return_response=True
+        )
+        del rows["sensor.grid_import"][hours[1]]
+        incomplete = await hass.services.async_call(
+            DOMAIN, "report", data, blocking=True, return_response=True
+        )
+    # Assert: calculated coverage alone cannot turn missing input into a zero.
+    assert complete["current"]["total"] == 2.0
+    assert complete["current"]["coverage_percent"] == 100
+    assert incomplete["current"]["total"] is None
+    assert incomplete["current"]["coverage_percent"] == 0
 
 
 @pytest.mark.usefixtures("energy")

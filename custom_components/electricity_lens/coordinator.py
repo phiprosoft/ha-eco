@@ -1606,3 +1606,77 @@ def _export_prices(
         fixed=grid.export_price,
         last_known=None,
     )
+
+
+def _zero_evidence(
+    coordinator: ElectricityLensCoordinator, statistic_id: str
+) -> set[str]:
+    """Return the raw meters whose zero changes prove an omitted computed value."""
+    setup = coordinator.setup
+    if setup is None:
+        return set()
+    imports = {grid.import_stat for grid in setup.grids if grid.import_stat}
+    if not imports:
+        return set()
+    exports = {grid.export_stat for grid in setup.grids if grid.export_stat}
+    household_inputs = imports | exports | set(setup.solar)
+    for battery in setup.batteries:
+        household_inputs.update((battery.charge_stat, battery.discharge_stat))
+
+    if statistic_id == household_statistic_id(f"{AREA_HOUSEHOLD}_energy"):
+        return household_inputs
+    if any(
+        (
+            grid.import_stat
+            and (grid.price is None or grid.cost_stat or grid.price_entity)
+        )
+        or (grid.export_stat and (grid.compensation_stat or grid.export_price_entity))
+        for grid in setup.grids
+    ):
+        return set()
+    standing_charges = coordinator.household_state.standing_charge.points
+    cost_inputs: dict[str, set[str]] = {
+        household_statistic_id(GRID_COST): (
+            set() if any(value for _, value in standing_charges) else imports | exports
+        ),
+        household_statistic_id(GRID_IMPORT_COST): imports,
+        household_statistic_id(f"{AREA_HOUSEHOLD}_cost"): (
+            household_inputs | {device.stat for device in setup.devices}
+        ),
+    }
+    return cost_inputs.get(statistic_id, set())
+
+
+def computed_hourly_query(
+    ids: list[str], coordinator: ElectricityLensCoordinator | None
+) -> tuple[list[str], dict[str, set[str]]]:
+    """Include the input statistics needed to verify omitted computed zeros."""
+    if coordinator is None:
+        return ids, {}
+    evidence = {
+        statistic_id: meters
+        for statistic_id in ids
+        if (meters := _zero_evidence(coordinator, statistic_id))
+    }
+    if not evidence:
+        return ids, {}
+    meters = {meter for sources in evidence.values() for meter in sources}
+    return list(
+        dict.fromkeys([*ids, household_statistic_id(GRID_HOURS), *sorted(meters)])
+    ), evidence
+
+
+def restore_computed_zeros(
+    rows: dict[str, dict[float, float]], evidence: dict[str, set[str]]
+) -> None:
+    """Restore a zero only when all raw meters and the computed hour prove it."""
+    coverage_hours = rows.get(household_statistic_id(GRID_HOURS), {})
+    for statistic_id, meters in evidence.items():
+        series = rows.setdefault(statistic_id, {})
+        for hour, coverage in coverage_hours.items():
+            if (
+                hour not in series
+                and coverage == 1.0
+                and all(rows.get(meter, {}).get(hour) == 0.0 for meter in meters)
+            ):
+                series[hour] = 0.0

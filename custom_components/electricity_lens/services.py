@@ -12,7 +12,11 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .coordinator import ElectricityLensCoordinator
+from .coordinator import (
+    ElectricityLensCoordinator,
+    computed_hourly_query,
+    restore_computed_zeros,
+)
 from .reports import (
     aggregate_report,
     compare_daily_anomalies,
@@ -74,12 +78,13 @@ def async_register(hass: HomeAssistant) -> None:
         context_start = current_start - timedelta(days=3)
         anomaly_start = context_start - timedelta(days=8 * 7)
         read_start = min(previous_start, anomaly_start)
-        rows = await async_hourly_changes(
-            hass,
-            [*ids, *denominator_ids],
-            read_start.timestamp(),
-            current_end.timestamp(),
+        query_ids, evidence = computed_hourly_query(
+            [*ids, *denominator_ids], coordinator
         )
+        rows = await async_hourly_changes(
+            hass, query_ids, read_start.timestamp(), current_end.timestamp()
+        )
+        restore_computed_zeros(rows, evidence)
         current = aggregate_report(
             rows,
             ids,

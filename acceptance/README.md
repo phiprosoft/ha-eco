@@ -246,8 +246,9 @@ The explicit tariff comparison was called through HA with hourly energy
 and period fees of EUR 0.10 dynamic and EUR 0.20 fixed. It returned
 EUR 0.20 dynamic cost, EUR 1.40 fixed cost and EUR 1.20 saving, matching
 the hand calculation. Replacing the negative price with a missing value
-was rejected. Historical dynamic-price recorder calculations remain a
-separate test.
+was rejected. At that stage, the dynamic-price Recorder path still needed a
+separate check; that check later passed on candidate `8b02228` as recorded in
+the dynamic and negative tariff section above.
 
 Further exact-commit probes on the upgraded instance produced these results:
 
@@ -259,10 +260,9 @@ Further exact-commit probes on the upgraded instance produced these results:
 - The report budget scaled a EUR 30 monthly limit to EUR 1.00 for a EUR 0.60
   day without notifying; a EUR 15 monthly limit scaled to EUR 0.50 and sent one
   notification. The scheduled blueprint suppressed repeat delivery.
-- The actual weather-entity retrieval path, historical dynamic-price Recorder
-  calculations, clock-change report behavior and anomaly alerts remain open;
-  synthetic weather-model and explicit tariff endpoint checks do not establish
-  those live-source behaviors.
+- The live weather-entity retrieval path, clock-change report behavior and
+  anomaly alerts remain open. The dynamic-price Recorder check was subsequently
+  completed on candidate `8b02228`; see the exact inputs and results above.
 - The card-level accessibility scan found no analytics or planning color
   contrast violations at 390 px in light or dark theme. Full-page HA findings,
   all-view keyboard behavior and screen-reader behavior remain unverified.

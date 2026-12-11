@@ -3,26 +3,26 @@
 ## v0.38.0 feature freeze
 
 Priority is acceptance of draft [PR #29](https://github.com/phiprosoft/ha-eco/pull/29).
-The frozen implementation is `376361082d22e91f41966957f44efce1e35c4fbb`.
+The feature-freeze base is `376361082d22e91f41966957f44efce1e35c4fbb`;
+the current corrected candidate is `8b0222825a955209efdb8e4551f5d48e8163eb12`.
 Limit changes to defects, usability needed for acceptance, verification,
 documentation and release preparation.
 
 | Goal | Priority | Status | Implementation and evidence | Next acceptance check |
 | --- | --- | --- | --- | --- |
-| Correct energy and cost calculations | Release | Automated | Frozen commit; Linux quality gate | Reconcile measured energy and costs over recent and older periods, including negative tariffs and proven zero versus recorder gaps. |
+| Correct energy and cost calculations | Release | Partly practically validated | Candidate 8b02228; dynamic and negative Recorder prices returned EUR 0.30 daily cost and EUR 0.10 tariff saving, both with 100% report coverage; fixed-price restoration returned EUR 0.60. See [acceptance evidence](acceptance/evidence/8b02228-dynamic-tariff.json). | Reconcile measured energy and costs over additional older periods, including standing charges and proven zero versus recorder gaps. |
 | Device benchmarks and identification | Release | Automated | Frozen commit; catalogue and matching regressions | Confirm known registered model, ambiguous model, manual selection and comparable measured cycles. |
 | Adaptive and weather forecasts | Release | Automated | Frozen commit; forecast and holdout regressions | Check forecasts and absent-data states for actual configured sources on the candidate. |
 | 15-minute planning | Release | Partly practically validated | Commit 3763610; isolated HA verified negative-price/PV/missing-slot planning at 15-minute intervals and bounded uneven load profiles at both 15-minute and 60-minute intervals. | Validate timestamped provider inputs and compare more realistic load profiles in HA. |
-| Reports, budgets and anomalies | Release | Partly practically validated | Commit 3763610; daily report, budget notification and deduplication passed in isolated HA | Validate anomalies and a clock change in HA. |
+| Reports, budgets and anomalies | Release | Partly practically validated | Commit 3763610 and candidate 8b02228; daily report, budget notification, deduplication, dynamic tariff cost and tariff saving passed in isolated HA | Validate anomalies and a clock change in HA. |
 | Annual savings and forecast entities | Release | Automated | Frozen commit; sensor and batch regressions | Verify entity identity, units, projection labels and recorder query counts in HA. |
 | Dashboard and exports | Release | Partly practically validated | Commit 3763610; CSV and JSON matched displayed 28-day data and forecast; 18 captures across themes and widths | Check all views, contrast, clipping, loading, keyboard and accessibility. |
 | Upgrade and release | Release | In development | Commit 3763610; clean install and upgrade from v0.37.1 passed in isolated HA; HACS and hassfest green | Complete remaining practical checks, review changelog and obtain release approvals. |
 
-[Linux quality gate](https://github.com/phiprosoft/ha-eco/actions/runs/48776453022)
-and [HACS and hassfest](https://github.com/phiprosoft/ha-eco/actions/runs/48776453172)
-passed for PR head `65f7ee3`. The frozen code commit also passed its
-quality gate; its log contains one SQLite resource warning from the test run.
-Practical validation and release readiness are open.
+[Linux quality gate](https://github.com/phiprosoft/ha-eco/actions/runs/48781243382)
+and [HACS and hassfest](https://github.com/phiprosoft/ha-eco/actions/runs/48781243399)
+passed for PR head `8b02228`. Practical validation and release readiness remain
+open.
 
 ### Candidate acceptance record
 

@@ -9,6 +9,22 @@ recorder database, and compare the config entries, entities and historical
 statistics against the baseline. Use a fresh config directory for the separate
 clean-install run and complete the normal integration setup.
 
+## Dynamic and negative tariffs
+
+The exact package at commit `8b0222825a955209efdb8e4551f5d48e8163eb12`
+(SHA-256 `5f6ba0dc92fe41224cf9cc4e72327671935dea28dd8b455d3ea64d70fdd92ac8`)
+was installed in isolated HA OS 18.4 / Core 2026.12.2 with its existing
+synthetic Recorder fixture. The fixture records 1 kWh at 03:00 and 15:00 UTC
+each day. A 35-day dynamic price series used EUR 0.20 normally, EUR -0.10 at
+03:00 and EUR 0.40 at 15:00. The expected daily grid cost is EUR 0.30 and the
+tariff saving is EUR 0.10.
+
+For 2026-12-09, HA Eco returned EUR 0.30 grid cost and EUR 0.10 tariff saving;
+both reports were complete with 100% coverage. Restoring the original fixed
+EUR 0.30 price returned the expected EUR 0.60 cost report, also complete at
+100% coverage. The inputs, exact totals and restoration result are in
+[`8b02228-dynamic-tariff.json`](evidence/8b02228-dynamic-tariff.json).
+
 ## Quarter-hour planning
 
 Expose the test instance on loopback. With Node.js 22, set HA_TEST_URL to its

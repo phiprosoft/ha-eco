@@ -135,7 +135,16 @@ test("editing a planning input removes stale results and no-window messages", as
     const PlanningCard = definitions.get("ha-eco-planning-card");
     const card = new PlanningCard();
     card.setConfig({ mode: "schedule_intervals" });
-    card.hass = { language: "en" };
+    card.hass = { language: "en", states: {
+      "sensor.forecast": { attributes: { forecast: { "2026-01-01T00:00:00Z": 0.2 } } },
+      "sensor.simple": { attributes: { unit_of_measurement: "kWh" } },
+      "switch.forecast": { attributes: { forecast: [1, 2] } },
+    } };
+    card._render();
+    const priceLabel = descendants(card.shadowRoot).find((node) => node.tag === "label" && node.textContent === "Price sensor");
+    const suggested = priceLabel.childNodes.find((node) => node.tag === "datalist");
+    assert.deepEqual(suggested.childNodes.map((option) => option.value), ["sensor.forecast"]);
+    assert.equal(priceLabel.childNodes[0].attributes.list, suggested.id);
     const showResult = () => {
       card._result = { currency: "EUR", result: { best: null, valid_windows: 0 } };
       card._render();

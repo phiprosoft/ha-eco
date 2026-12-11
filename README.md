@@ -613,7 +613,9 @@ are simulations and never send commands to devices.
 The planning card can load future prices and optional PV surplus from existing
 Home Assistant sensor attributes. Set the entity ID, attribute name and units,
 then select **Load sensor forecasts**. The card reads only states already
-available to the logged-in user. YAML defaults `price_entity`,
+available to the logged-in user. Entity fields suggest sensors with structured
+attributes; confirm the correct attribute, interval and units before loading.
+YAML defaults `price_entity`,
 `price_attribute`, `price_unit` (`currency` or `cent`), `surplus_entity`,
 `surplus_attribute`, `surplus_unit` (`kWh` or `Wh`) and `forecast_hours`
 (default 48) are supported. Attributes must be objects mapping offset-aware

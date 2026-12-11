@@ -1377,9 +1377,10 @@ function register() {
       this._render();
     }
     set hass(value) {
+      const firstUpdate = !this._hass;
       const changed = language(this._hass) !== language(value);
       this._hass = value;
-      if (changed || !this.shadowRoot.firstChild) this._render();
+      if (firstUpdate || changed || !this.shadowRoot.firstChild) this._render();
     }
     connectedCallback() { this._render(); }
     disconnectedCallback() { this._generation++; this._busy = false; }
@@ -1535,14 +1536,23 @@ function register() {
       const form = el("div", undefined, "result-panel");
       const fields = el("div", undefined, "fields");
       const sourceFields = el("div", undefined, "fields");
+      const forecastEntities = Object.entries(this._hass?.states ?? {})
+        .filter(([id, state]) => id.startsWith("sensor.") && Object.values(state.attributes ?? {}).some((value) => value !== null && typeof value === "object"))
+        .map(([id]) => id).sort().slice(0, 500);
       let target = fields;
       const field = (key, title, type = "number") => {
         const label = el("label", t[title], type === "textarea" ? "wide" : undefined);
         const input = el(type === "textarea" ? "textarea" : "input");
         if (type !== "textarea") { input.type = type; if (type === "number") input.step = "any"; }
+        label.append(input);
+        if (["price_entity", "surplus_entity", "generation_entity", "demand_entity"].includes(key)) {
+          const suggestions = el("datalist"); suggestions.id = "forecast-" + key;
+          for (const id of forecastEntities) { const option = el("option"); option.value = id; suggestions.append(option); }
+          input.setAttribute("list", suggestions.id); label.append(suggestions);
+        }
         input.value = this._values[key]; input.disabled = this._busy;
         input.addEventListener("input", () => { this._values[key] = input.value; invalidateResult(); });
-        label.append(input); target.append(label);
+        target.append(label);
       };
       if (this._mode === "schedule") {
         target = sourceFields;

@@ -18,9 +18,9 @@ documentation and release preparation.
 | Dashboard and exports | Release | Partly practically validated | Commit 3763610; CSV and JSON matched displayed 28-day data and forecast; 18 captures across themes and widths | Check all views, contrast, clipping, loading, keyboard and accessibility. |
 | Upgrade and release | Release | In development | Commit 3763610; clean install and upgrade from v0.37.1 passed in isolated HA; HACS and hassfest green | Complete remaining practical checks, review changelog and obtain release approvals. |
 
-[Linux quality gate](https://github.com/phiprosoft/ha-eco/actions/runs/48775843972)
-and [HACS and hassfest](https://github.com/phiprosoft/ha-eco/actions/runs/48775843966)
-passed for the latest PR head `6eecc80`. The frozen code commit also passed its
+[Linux quality gate](https://github.com/phiprosoft/ha-eco/actions/runs/48776453022)
+and [HACS and hassfest](https://github.com/phiprosoft/ha-eco/actions/runs/48776453172)
+passed for PR head `65f7ee3`. The frozen code commit also passed its
 quality gate; its log contains one SQLite resource warning from the test run.
 Practical validation and release readiness are open.
 

@@ -154,6 +154,57 @@ def test_portfolio_storage_obeys_power_capacity_losses_and_cost() -> None:
     assert result["best"]["cost"] == pytest.approx(0.145)
 
 
+def test_portfolio_can_save_stored_energy_for_expensive_intervals() -> None:
+    result = simulate_portfolio(
+        {
+            "slot_minutes": 60,
+            "prices": [0.1, 0.5],
+            "grid_only": True,
+            "feed_in": 0.05,
+            "devices": [{"id": "load", "profile": [1, 1]}],
+            "storage": {
+                "capacity_kwh": 1,
+                "initial_soc_kwh": 1,
+                "charge_power_kw": 1,
+                "discharge_power_kw": 1,
+                "round_trip_efficiency": 1,
+            },
+        }
+    )
+
+    assert result["reference"]["battery_strategy"] == "self_consumption"
+    assert result["reference"]["cost"] == pytest.approx(0.55)
+    assert result["best"]["battery_strategy"] == "price_threshold"
+    assert result["best"]["battery_discharge_slots"] == pytest.approx([0, 1])
+    assert result["best"]["cost"] == pytest.approx(0.15)
+    assert result["saving"] == pytest.approx(0.4)
+
+
+def test_portfolio_threshold_handles_negative_prices_and_reserve() -> None:
+    result = simulate_portfolio(
+        {
+            "slot_minutes": 60,
+            "prices": [-0.1, 0.5],
+            "grid_only": True,
+            "feed_in": 0.05,
+            "devices": [{"id": "load", "profile": [1, 1]}],
+            "storage": {
+                "capacity_kwh": 1,
+                "initial_soc_kwh": 1,
+                "reserve_kwh": 0.5,
+                "charge_power_kw": 1,
+                "discharge_power_kw": 1,
+                "round_trip_efficiency": 1,
+            },
+        }
+    )
+
+    assert result["best"]["battery_strategy"] == "price_threshold"
+    assert result["best"]["battery_discharge_slots"] == pytest.approx([0, 0.5])
+    assert result["best"]["final_soc_kwh"] == pytest.approx(0.5)
+    assert result["best"]["cost"] == pytest.approx(0.175)
+
+
 def test_portfolio_alternative_starting_plans_escape_local_minimum() -> None:
     result = simulate_portfolio(
         {

@@ -68,6 +68,8 @@ const EN = {
   planTitle: "Energy planning", mode: "Scenario", schedule: "Operating window",
   economics: "Investment scenario", tariffs: "Tariff comparison", emissions: "CO₂ calculation", portfolio: "Combined devices",
   portfolioDevice: "Device", portfolioTable: "Suggested and reference start times",
+  portfolioStrategy: "Battery strategy", batteryImmediate: "Immediate use", batteryDeferred: "Hold for higher prices",
+  portfolioDischargeTable: "Planned battery discharge", portfolioInterval: "Interval start",
   generationEntity: "Solar generation forecast sensor", demandEntity: "Base demand forecast sensor", generationAttribute: "Generation attribute", demandAttribute: "Demand attribute", generationUnit: "Generation unit: kWh or Wh", demandUnit: "Demand unit: kWh or Wh", derivedSurplusNote: "Alternatively select both generation and base demand forecasts. They must be energy per interval; base demand excludes planned devices. Missing values remain unavailable.",
   portfolioAdd: "Add device", portfolioRemove: "Remove device", portfolioName: "Device name", portfolioProfile: "Energy per interval (kWh)", portfolioUseStorage: "Include battery", portfolioCapacity: "Usable capacity (kWh)", portfolioInitial: "Initial stored energy (kWh)", portfolioReserve: "Reserve (kWh)", portfolioChargePower: "Maximum charge power (kW)", portfolioDischargePower: "Maximum discharge power (kW)", portfolioEfficiency: "Round-trip efficiency (0.5–1)",
   loadForecast: "Load sensor forecasts", priceEntity: "Price sensor", priceAttribute: "Price attribute", priceUnit: "Price unit: currency or cent",
@@ -78,7 +80,7 @@ const EN = {
   energyList: "Hourly grid import (kWh)", intensityList: "Hourly CO₂ factors (kg/kWh)",
   duration: "Duration (hours)", energyInput: "Energy (kWh)", feedIn: "Feed-in price",
   intervals: "15-minute window", intervalDuration: "Duration (15-minute slots)", intervalReference: "Reference start (slot offset)", intervalStart: "First interval (ISO date/time)", intervalPrices: "Prices per 15 minutes (currency/kWh)", intervalSurplus: "PV surplus per 15 minutes (kWh)", gridOnly: "Assume no PV surplus",
-  portfolioDevices: "Device schedules (JSON)", portfolioStorage: "Storage limits (JSON, optional)", portfolioNote: "Each device runs once within its allowed start window. The bounded search may not find the global optimum. At most 192 15-minute slots (48 hours). The battery charges from remaining solar surplus and discharges to cover demand. No devices are controlled.", portfolioStorageNote: "Use capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw and round_trip_efficiency (0.5–1). Energy and power values are kWh and kW.", portfolioBatteryCharge: "Battery charge", portfolioBatteryDischarge: "Battery discharge", portfolioLoss: "Storage losses", portfolioReference: "Reference plan", portfolioSuggested: "Suggested start", portfolioFinalSoc: "Storage at end",
+  portfolioDevices: "Device schedules (JSON)", portfolioStorage: "Storage limits (JSON, optional)", portfolioNote: "Each device runs once within its allowed start window. The bounded search may not find the global optimum. At most 192 15-minute slots (48 hours). The battery charges from remaining solar surplus. Two discharge strategies are compared; the reference uses immediate discharge. No devices are controlled.", portfolioStorageNote: "Use capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw and round_trip_efficiency (0.5–1). Energy and power values are kWh and kW.", portfolioBatteryCharge: "Battery charge", portfolioBatteryDischarge: "Battery discharge", portfolioLoss: "Storage losses", portfolioReference: "Reference plan", portfolioSuggested: "Suggested start", portfolioFinalSoc: "Storage at end",
   intervalNote: "Enter consecutive 15-minute values separated by commas or newlines. Blank slots are unknown. Supply PV surplus or explicitly assume none. At most 672 slots (7 days). This is a simulation; no devices are controlled.",
   intervalSlots: "Forecast intervals (15 minutes)", intervalForecastNote: "Select sensor attributes mapping ISO timestamps to 15-minute prices and optional surplus energy per interval. Loading replaces the interval inputs. No values are interpolated.",
   priceTimeField: "Price timestamp field", priceValueField: "Price value field", surplusTimeField: "Surplus timestamp field", surplusValueField: "Surplus value field", listFieldsNote: "For list attributes, enter the field names for timestamps and values. Values must describe full 15-minute intervals.",
@@ -173,9 +175,11 @@ const DE = {
   duration: "Dauer (Stunden)", energyInput: "Energie (kWh)", feedIn: "Einspeisevergütung je kWh",
   intervals: "15-Minuten-Zeitfenster", intervalDuration: "Dauer (15-Minuten-Intervalle)", intervalReference: "Vergleichsstart (Intervalloffset)", intervalStart: "Erstes Intervall (ISO-Datum/Uhrzeit)", intervalPrices: "Preise je 15 Minuten (Währung/kWh)", intervalSurplus: "PV-Überschuss je 15 Minuten (kWh)", gridOnly: "Keinen PV-Überschuss annehmen",
   portfolioDevice: "Gerät", portfolioTable: "Empfohlener und verglichener Start",
+  portfolioStrategy: "Speicherstrategie", batteryImmediate: "Sofort nutzen", batteryDeferred: "Für höhere Preise aufheben",
+  portfolioDischargeTable: "Geplante Batterieentladung", portfolioInterval: "Intervallbeginn",
   generationEntity: "Sensor für PV-Erzeugungsprognose", demandEntity: "Sensor für Grundbedarfsprognose", generationAttribute: "Erzeugungsattribut", demandAttribute: "Bedarfsattribut", generationUnit: "Erzeugungseinheit: kWh oder Wh", demandUnit: "Bedarfseinheit: kWh oder Wh", derivedSurplusNote: "Alternativ beide Prognosen für Erzeugung und Grundbedarf auswählen. Die Werte müssen Energie je Intervall sein; der Grundbedarf enthält die geplanten Geräte nicht. Fehlende Werte bleiben unbekannt.",
   portfolioAdd: "Gerät hinzufügen", portfolioRemove: "Gerät entfernen", portfolioName: "Gerätename", portfolioProfile: "Energie je Intervall (kWh)", portfolioUseStorage: "Batteriespeicher einbeziehen", portfolioCapacity: "Nutzbare Kapazität (kWh)", portfolioInitial: "Gespeicherte Energie zu Beginn (kWh)", portfolioReserve: "Reserve (kWh)", portfolioChargePower: "Maximale Ladeleistung (kW)", portfolioDischargePower: "Maximale Entladeleistung (kW)", portfolioEfficiency: "Gesamtwirkungsgrad (0.5–1)",
-  portfolioDevices: "Gerätezeitpläne (JSON)", portfolioStorage: "Speichergrenzen (JSON, optional)", portfolioNote: "Jedes Gerät läuft einmal innerhalb seines erlaubten Startfensters. Der begrenzte Suchlauf garantiert kein globales Optimum. Höchstens 192 15-Minuten-Intervalle (48 Stunden). Der Speicher lädt mit verbleibendem PV-Überschuss und deckt danach Bedarf. Geräte werden nicht gesteuert.", portfolioStorageNote: "Felder: capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw und round_trip_efficiency (0.5–1). Energie in kWh, Leistung in kW.", portfolioBatteryCharge: "Batterieladung", portfolioBatteryDischarge: "Batterieentladung", portfolioLoss: "Speicherverluste", portfolioReference: "Vergleichsplan", portfolioSuggested: "Empfohlener Start", portfolioFinalSoc: "Speicher am Ende",
+  portfolioDevices: "Gerätezeitpläne (JSON)", portfolioStorage: "Speichergrenzen (JSON, optional)", portfolioNote: "Jedes Gerät läuft einmal innerhalb seines erlaubten Startfensters. Der begrenzte Suchlauf garantiert kein globales Optimum. Höchstens 192 15-Minuten-Intervalle (48 Stunden). Der Speicher lädt mit verbleibendem PV-Überschuss. Zwei Entladestrategien werden verglichen; der Vergleichsplan entlädt sofort. Geräte werden nicht gesteuert.", portfolioStorageNote: "Felder: capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw und round_trip_efficiency (0.5–1). Energie in kWh, Leistung in kW.", portfolioBatteryCharge: "Batterieladung", portfolioBatteryDischarge: "Batterieentladung", portfolioLoss: "Speicherverluste", portfolioReference: "Vergleichsplan", portfolioSuggested: "Empfohlener Start", portfolioFinalSoc: "Speicher am Ende",
   intervalNote: "Aufeinanderfolgende 15-Minuten-Werte mit Komma oder Zeilenumbruch trennen. Leere Werte sind unbekannt. PV-Überschuss angeben oder ausdrücklich keinen annehmen. Höchstens 672 Intervalle (7 Tage). Die Simulation steuert keine Geräte.",
   intervalSlots: "Prognoseintervalle (15 Minuten)", intervalForecastNote: "Sensorattribute mit ISO-Zeitstempeln für 15-Minuten-Preise und optional Überschussenergie je Intervall auswählen. Das Laden ersetzt die Intervalleingaben. Werte werden nicht interpoliert.",
   priceTimeField: "Zeitfeld für Preise", priceValueField: "Wertefeld für Preise", surplusTimeField: "Zeitfeld für Überschuss", surplusValueField: "Wertefeld für Überschuss", listFieldsNote: "Bei Listenattributen die Feldnamen für Zeitstempel und Werte angeben. Werte müssen vollständige 15-Minuten-Intervalle beschreiben.",
@@ -1694,6 +1698,7 @@ function register() {
           row("grid", format(data.best.grid_kwh, "kWh")); row("solar", format(data.best.solar_kwh, "kWh"));
           row("portfolioBatteryCharge", format(data.best.battery_charge_kwh, "kWh"));
           row("portfolioBatteryDischarge", format(data.best.battery_discharge_kwh, "kWh"));
+          if (data.best.battery_strategy) row("portfolioStrategy", data.best.battery_strategy === "price_threshold" ? t.batteryDeferred : t.batteryImmediate);
           row("portfolioLoss", format(data.best.battery_loss_kwh, "kWh"));
           row("portfolioFinalSoc", format(data.best.final_soc_kwh, "kWh"));
           const table = el("table");
@@ -1711,6 +1716,19 @@ function register() {
           table.append(rows);
           const wrapper = el("div", undefined, "table"); wrapper.append(table);
           supplemental = wrapper;
+          if (Array.isArray(data.best.battery_discharge_slots) && data.best.battery_discharge_slots.some((value) => value > 0)) {
+            const dischargeTable = el("table"); dischargeTable.append(el("caption", t.portfolioDischargeTable));
+            const dischargeHead = el("thead"); const dischargeHeadRow = el("tr");
+            for (const title of [t.portfolioInterval, t.portfolioBatteryDischarge + " (kWh)"]) dischargeHeadRow.append(el("th", title));
+            dischargeHead.append(dischargeHeadRow); dischargeTable.append(dischargeHead);
+            const dischargeRows = el("tbody");
+            data.best.battery_discharge_slots.forEach((value, index) => {
+              if (!(value > 0)) return;
+              const line = el("tr"); const interval = el("th", time(index)); interval.setAttribute("scope", "row");
+              line.append(interval, el("td", format(value))); dischargeRows.append(line);
+            });
+            dischargeTable.append(dischargeRows); wrapper.append(dischargeTable);
+          }
         } else if (this._mode === "schedule" || this._mode === "schedule_intervals") {
           if (data.best) {
             const intervalMode = this._mode === "schedule_intervals";

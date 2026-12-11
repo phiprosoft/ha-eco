@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import statistics
 from collections.abc import Mapping
 from typing import NamedTuple, TypedDict, cast
 
@@ -29,6 +30,8 @@ class PortfolioRun(TypedDict):
     battery_loss_kwh: float
     final_soc_kwh: float | None
     starts: dict[str, int]
+    battery_strategy: str | None
+    battery_discharge_slots: list[float] | None
 
 
 class PortfolioSimulation(TypedDict):
@@ -131,6 +134,8 @@ def _storage(raw: object) -> _Storage | None:
 def _run(
     context: _RunContext,
     starts: tuple[int, ...],
+    *,
+    minimum_discharge_price: float | None = None,
 ) -> PortfolioRun:
     devices = context.devices
     prices = context.prices
@@ -145,6 +150,7 @@ def _run(
 
     grid = solar = charge = discharge = losses = cost = 0.0
     final_soc: float | None = None
+    discharge_slots: list[float] | None = None
     if storage is None:
         for demand, available_solar, price in zip(loads, surplus, prices, strict=True):
             pv_used = min(demand, available_solar)
@@ -157,6 +163,7 @@ def _run(
         charge_efficiency = math.sqrt(efficiency)
         discharge_efficiency = math.sqrt(efficiency)
         state = initial
+        discharge_slots = []
         for demand, available_solar, price in zip(loads, surplus, prices, strict=True):
             pv_used = min(demand, available_solar)
             remaining = demand - pv_used
@@ -182,6 +189,9 @@ def _run(
                 discharge_power * slot_hours,
                 available_from_storage * discharge_efficiency,
             )
+            if minimum_discharge_price is not None and price < minimum_discharge_price:
+                delivered = 0.0
+            discharge_slots.append(delivered)
             removed = delivered / discharge_efficiency
             state -= removed
             discharge += delivered
@@ -202,10 +212,30 @@ def _run(
         "battery_discharge_kwh": discharge,
         "battery_loss_kwh": losses,
         "final_soc_kwh": final_soc,
+        "battery_strategy": (
+            None
+            if storage is None
+            else "price_threshold"
+            if minimum_discharge_price is not None
+            else "self_consumption"
+        ),
+        "battery_discharge_slots": discharge_slots,
         "starts": {
             device[0]: start for device, start in zip(devices, starts, strict=True)
         },
     }
+
+
+def _best_dispatch(context: _RunContext, starts: tuple[int, ...]) -> PortfolioRun:
+    immediate = _run(context, starts)
+    if context.storage is None:
+        return immediate
+    deferred = _run(
+        context,
+        starts,
+        minimum_discharge_price=statistics.median(context.prices),
+    )
+    return deferred if deferred["cost"] < immediate["cost"] else immediate
 
 
 def simulate_portfolio(data: Mapping[str, object]) -> PortfolioSimulation:
@@ -216,10 +246,13 @@ def simulate_portfolio(data: Mapping[str, object]) -> PortfolioSimulation:
     start window. The optimizer uses deterministic coordinate descent, so the
     result is a recommendation rather than a global-optimum guarantee.
 
-    Optional storage charges only from remaining PV surplus. Round-trip losses,
-    power limits, capacity, and reserve are simulated. No device or battery is
-    controlled. Missing price or surplus values make the complete scenario
-    unavailable rather than being treated as zero.
+    Optional storage charges only from remaining PV surplus. For each device
+    schedule, compare immediate self-consumption with a strategy that holds
+    energy when the price is below the median forecast price. The cheaper
+    scenario is selected. Round-trip losses, power limits, capacity and
+    reserve are simulated. This heuristic does not guarantee optimal battery
+    dispatch. No device or battery is controlled. Missing prices or surplus
+    make the complete scenario unavailable rather than being treated as zero.
 
     Raises:
         InputError: The scenario is malformed, incomplete, or exceeds bounds.
@@ -257,7 +290,7 @@ def simulate_portfolio(data: Mapping[str, object]) -> PortfolioSimulation:
 
     def evaluate(starts: tuple[int, ...]) -> PortfolioRun:
         if starts not in evaluated:
-            evaluated[starts] = _run(context, starts)
+            evaluated[starts] = _best_dispatch(context, starts)
         return evaluated[starts]
 
     best_run = evaluate(reference_starts)
@@ -293,7 +326,7 @@ def simulate_portfolio(data: Mapping[str, object]) -> PortfolioSimulation:
         if current_run["cost"] < best_run["cost"] - 1e-12:
             best_run = current_run
 
-    reference = evaluate(reference_starts)
+    reference = _run(context, reference_starts)
     return {
         "slot_minutes": minutes,
         "best": best_run,

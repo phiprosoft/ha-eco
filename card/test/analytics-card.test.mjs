@@ -189,7 +189,8 @@ test("editing a planning input removes stale results and no-window messages", as
       currency: "EUR",
       result: {
         best: { cost: 0.3, grid_kwh: 2, solar_kwh: 1, battery_charge_kwh: 1,
-          battery_discharge_kwh: 0.5, battery_loss_kwh: 0.1, final_soc_kwh: 0.4, starts: { washer: 1 } },
+          battery_discharge_kwh: 0.5, battery_loss_kwh: 0.1, final_soc_kwh: 0.4, starts: { washer: 1 },
+          battery_strategy: "price_threshold", battery_discharge_slots: [0, 0.5] },
         reference: { cost: 0.5, starts: { washer: 0 } }, saving: 0.2,
       },
     };
@@ -197,6 +198,8 @@ test("editing a planning input removes stale results and no-window messages", as
     const portfolioNodes = descendants(card.shadowRoot);
     assert.ok(portfolioNodes.some((node) => node.textContent === "Suggested and reference start times"));
     assert.ok(portfolioNodes.some((node) => node.textContent === "Storage losses"));
+    assert.ok(portfolioNodes.some((node) => node.textContent === "Hold for higher prices"));
+    assert.ok(portfolioNodes.some((node) => node.textContent === "Planned battery discharge"));
     const deviceHeader = portfolioNodes.find((node) => node.tag === "th" && node.textContent === "washer");
     assert.equal(deviceHeader.attributes.scope, "row");
     let restoredFocus;

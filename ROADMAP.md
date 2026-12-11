@@ -4,7 +4,7 @@
 
 **Status: released 2026-12-11.** PR #29 merged at `590e90e`; the
 [v0.38.0 GitHub release](https://github.com/phiprosoft/ha-eco/releases/tag/v0.38.0)
-is published. Manifest, Python package and card are aligned at 0.38.0.
+is published. Subsequent releases v0.38.1 and v0.38.2 are on main.
 
 **Release gates passed:** Linux quality gate, HACS, hassfest, exact-package
 install in isolated Home Assistant, and grouped smoke checks for loaded

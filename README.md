@@ -566,6 +566,8 @@ a JSON-encoded `payload` string. Supported scenarios:
   and optional `reference_start_slot`. Supply complete `prices` and PV
   `surplus`, or explicitly select `grid_only: true`. The 15-minute planning
   card accepts the same timestamped forecast formats as `schedule_intervals`.
+  Add devices and optional battery limits directly in the card; enter one
+  energy value for each operating interval, separated by commas or newlines.
   The bounded coordinate-descent search honors each device's start window but
   does not guarantee a global optimum. Its `saving` compares the selected plan
   with the supplied reference. Inputs are limited to 192 slots.

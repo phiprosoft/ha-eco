@@ -181,6 +181,17 @@ test("editing a planning input removes stale results and no-window messages", as
     assert.ok(portfolioNodes.some((node) => node.textContent === "Storage losses"));
     const deviceHeader = portfolioNodes.find((node) => node.tag === "th" && node.textContent === "washer");
     assert.equal(deviceHeader.attributes.scope, "row");
+    portfolioNodes.find((node) => node.textContent === "Add device").listeners.click();
+    const updatedNodes = descendants(card.shadowRoot);
+    const deviceName = updatedNodes.find((node) => node.tag === "label" && node.textContent === "Device name");
+    deviceName.childNodes[0].value = "Washer";
+    deviceName.childNodes[0].listeners.input();
+    const profile = updatedNodes.find((node) => node.tag === "label" && node.textContent === "Energy per interval (kWh)");
+    profile.childNodes[0].value = "0.4,0.6";
+    profile.childNodes[0].listeners.input();
+    assert.equal(JSON.parse(card._values.portfolio_devices)[0].id, "Washer");
+    assert.equal(JSON.parse(card._values.portfolio_devices)[0].profile, "0.4,0.6");
+    assert.equal(card._result, undefined);
   } finally {
     delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
   }

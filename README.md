@@ -631,6 +631,12 @@ list entries can also be supplied with explicit `price_timestamp_field` and
 `surplus_value_field` for surplus. The values must describe 15-minute slots;
 the integration does not infer a provider's interval length or convert power
 to energy. Nested fields and provider-specific adapters are not supported.
+Instead of a surplus forecast, the 15-minute card can use separate solar
+generation and household base-demand forecasts. Both must give kWh or Wh for
+each interval; base demand must exclude the planned devices. The backend
+subtracts base demand from generation, floors negative results at zero, and
+leaves a slot unknown if either input is missing. For list attributes, the
+selected surplus timestamp and value field names apply to both sources.
 The load is on demand. Alternatively, leave the surplus sensor blank and
 enter `base_load` (W) to query the solar forecast providers already configured
 in the energy dashboard via `electricity_lens/pv_forecast`. Gross production

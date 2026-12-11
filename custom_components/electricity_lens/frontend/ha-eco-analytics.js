@@ -68,6 +68,7 @@ const EN = {
   planTitle: "Energy planning", mode: "Scenario", schedule: "Operating window",
   economics: "Investment scenario", tariffs: "Tariff comparison", emissions: "CO₂ calculation", portfolio: "Combined devices",
   portfolioDevice: "Device", portfolioTable: "Suggested and reference start times",
+  generationEntity: "Solar generation forecast sensor", demandEntity: "Base demand forecast sensor", generationAttribute: "Generation attribute", demandAttribute: "Demand attribute", generationUnit: "Generation unit: kWh or Wh", demandUnit: "Demand unit: kWh or Wh", derivedSurplusNote: "Alternatively select both generation and base demand forecasts. They must be energy per interval; base demand excludes planned devices. Missing values remain unavailable.",
   portfolioAdd: "Add device", portfolioRemove: "Remove device", portfolioName: "Device name", portfolioProfile: "Energy per interval (kWh)", portfolioUseStorage: "Include battery", portfolioCapacity: "Usable capacity (kWh)", portfolioInitial: "Initial stored energy (kWh)", portfolioReserve: "Reserve (kWh)", portfolioChargePower: "Maximum charge power (kW)", portfolioDischargePower: "Maximum discharge power (kW)", portfolioEfficiency: "Round-trip efficiency (0.5–1)",
   loadForecast: "Load sensor forecasts", priceEntity: "Price sensor", priceAttribute: "Price attribute", priceUnit: "Price unit: currency or cent",
   surplusEntity: "PV surplus sensor (optional)", surplusAttribute: "Surplus attribute", surplusUnit: "Surplus unit: kWh or Wh", forecastHours: "Forecast hours",
@@ -172,6 +173,7 @@ const DE = {
   duration: "Dauer (Stunden)", energyInput: "Energie (kWh)", feedIn: "Einspeisevergütung je kWh",
   intervals: "15-Minuten-Zeitfenster", intervalDuration: "Dauer (15-Minuten-Intervalle)", intervalReference: "Vergleichsstart (Intervalloffset)", intervalStart: "Erstes Intervall (ISO-Datum/Uhrzeit)", intervalPrices: "Preise je 15 Minuten (Währung/kWh)", intervalSurplus: "PV-Überschuss je 15 Minuten (kWh)", gridOnly: "Keinen PV-Überschuss annehmen",
   portfolioDevice: "Gerät", portfolioTable: "Empfohlener und verglichener Start",
+  generationEntity: "Sensor für PV-Erzeugungsprognose", demandEntity: "Sensor für Grundbedarfsprognose", generationAttribute: "Erzeugungsattribut", demandAttribute: "Bedarfsattribut", generationUnit: "Erzeugungseinheit: kWh oder Wh", demandUnit: "Bedarfseinheit: kWh oder Wh", derivedSurplusNote: "Alternativ beide Prognosen für Erzeugung und Grundbedarf auswählen. Die Werte müssen Energie je Intervall sein; der Grundbedarf enthält die geplanten Geräte nicht. Fehlende Werte bleiben unbekannt.",
   portfolioAdd: "Gerät hinzufügen", portfolioRemove: "Gerät entfernen", portfolioName: "Gerätename", portfolioProfile: "Energie je Intervall (kWh)", portfolioUseStorage: "Batteriespeicher einbeziehen", portfolioCapacity: "Nutzbare Kapazität (kWh)", portfolioInitial: "Gespeicherte Energie zu Beginn (kWh)", portfolioReserve: "Reserve (kWh)", portfolioChargePower: "Maximale Ladeleistung (kW)", portfolioDischargePower: "Maximale Entladeleistung (kW)", portfolioEfficiency: "Gesamtwirkungsgrad (0.5–1)",
   portfolioDevices: "Gerätezeitpläne (JSON)", portfolioStorage: "Speichergrenzen (JSON, optional)", portfolioNote: "Jedes Gerät läuft einmal innerhalb seines erlaubten Startfensters. Der begrenzte Suchlauf garantiert kein globales Optimum. Höchstens 192 15-Minuten-Intervalle (48 Stunden). Der Speicher lädt mit verbleibendem PV-Überschuss und deckt danach Bedarf. Geräte werden nicht gesteuert.", portfolioStorageNote: "Felder: capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw und round_trip_efficiency (0.5–1). Energie in kWh, Leistung in kW.", portfolioBatteryCharge: "Batterieladung", portfolioBatteryDischarge: "Batterieentladung", portfolioLoss: "Speicherverluste", portfolioReference: "Vergleichsplan", portfolioSuggested: "Empfohlener Start", portfolioFinalSoc: "Speicher am Ende",
   intervalNote: "Aufeinanderfolgende 15-Minuten-Werte mit Komma oder Zeilenumbruch trennen. Leere Werte sind unbekannt. PV-Überschuss angeben oder ausdrücklich keinen annehmen. Höchstens 672 Intervalle (7 Tage). Die Simulation steuert keine Geräte.",
@@ -1353,6 +1355,7 @@ function register() {
         energy_list: "", fixed_price: "", fixed_fee: "0", dynamic_fee: "0", intensity: "",
         price_entity: "", price_attribute: "forecast", price_unit: "currency",
         surplus_entity: "", surplus_attribute: "forecast", surplus_unit: "kWh", forecast_hours: "48", base_load: "",
+        generation_entity: "", generation_attribute: "forecast", generation_unit: "kWh", demand_entity: "", demand_attribute: "forecast", demand_unit: "kWh",
       };
       this._generation = 0;
       this._gridOnly = false;
@@ -1408,7 +1411,15 @@ function register() {
           payload.surplus_timestamp_field = v.surplus_time_field.trim(); payload.surplus_value_field = v.surplus_value_field.trim();
         }
         else payload.hours = Number(v.forecast_hours);
+        if (v.surplus_entity.trim() && (v.generation_entity.trim() || v.demand_entity.trim()) && intervalMode) throw new Error("Choose one surplus source");
         if (v.surplus_entity.trim()) payload.surplus = attribute(v.surplus_entity, v.surplus_attribute);
+        else if (intervalMode && (v.generation_entity.trim() || v.demand_entity.trim())) {
+          payload.generation = attribute(v.generation_entity, v.generation_attribute);
+          payload.base_demand = attribute(v.demand_entity, v.demand_attribute);
+          payload.generation_unit = v.generation_unit.trim(); payload.base_demand_unit = v.demand_unit.trim();
+          payload.generation_timestamp_field = v.surplus_time_field.trim(); payload.generation_value_field = v.surplus_value_field.trim();
+          payload.base_demand_timestamp_field = v.surplus_time_field.trim(); payload.base_demand_value_field = v.surplus_value_field.trim();
+        }
         else if (!intervalMode && v.base_load.trim()) {
           const estimate = await this._hass.callWS({
             type: DOMAIN + "/pv_forecast", start, hours: v.forecast_hours, base_load: v.base_load,
@@ -1553,6 +1564,9 @@ function register() {
         field("price_unit", "priceUnit", "text"); field("interval_slots", "intervalSlots");
         field("surplus_entity", "surplusEntity", "text"); field("surplus_attribute", "surplusAttribute", "text");
         field("surplus_unit", "surplusUnit", "text");
+        field("generation_entity", "generationEntity", "text"); field("generation_attribute", "generationAttribute", "text");
+        field("generation_unit", "generationUnit", "text"); field("demand_entity", "demandEntity", "text");
+        field("demand_attribute", "demandAttribute", "text"); field("demand_unit", "demandUnit", "text");
         field("price_time_field", "priceTimeField", "text"); field("price_value_field", "priceValueField", "text");
         field("surplus_time_field", "surplusTimeField", "text"); field("surplus_value_field", "surplusValueField", "text");
         target = fields;
@@ -1637,6 +1651,7 @@ function register() {
         sources.addEventListener("toggle", () => { if (sources.isConnected) this._sourcesOpen = sources.open; });
         sources.append(sourceFields, el("p", this._mode !== "schedule" ? t.intervalForecastNote : t.forecastNote));
         if (this._mode !== "schedule") sources.append(el("p", t.listFieldsNote));
+        if (this._mode !== "schedule") sources.append(el("p", t.derivedSurplusNote));
         if (this._mode === "schedule") sources.append(el("p", t.nativePVNote));
         const load = el("button", t.loadForecast);
         load.disabled = this._busy || !this._hass;

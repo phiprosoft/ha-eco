@@ -86,6 +86,15 @@ test("planning sends an unknown single-hour surplus to the backend", async () =>
     assert.deepEqual(submitted.devices, [{ id: "washer", profile: [1], earliest_slot: 0, latest_slot: 2, reference_start_slot: 0 }]);
     assert.deepEqual(submitted.storage, { capacity_kwh: 2, initial_soc_kwh: 1, reserve_kwh: 0,
       charge_power_kw: 2, discharge_power_kw: 2, round_trip_efficiency: 0.9 });
+    card._hass.states["sensor.solar"] = { attributes: { forecast: { "2026-12-09T12:15:00Z": 500 } } };
+    card._hass.states["sensor.demand"] = { attributes: { forecast: { "2026-12-09T12:15:00Z": 0.2 } } };
+    card.setConfig({ mode: "portfolio", surplus_entity: "", generation_entity: "sensor.solar",
+      generation_unit: "Wh", demand_entity: "sensor.demand", demand_unit: "kWh" });
+    await card._loadForecast();
+    assert.deepEqual(forecastPayload.generation, { "2026-12-09T12:15:00Z": 500 });
+    assert.deepEqual(forecastPayload.base_demand, { "2026-12-09T12:15:00Z": 0.2 });
+    assert.equal(forecastPayload.generation_unit, "Wh");
+    assert.equal(forecastPayload.base_demand_unit, "kWh");
     card.setConfig({ mode: "economics", investment: 1000, annual_saving: 150,
       pessimistic_annual_saving: 120, optimistic_annual_saving: 225, years: 10 });
     await card._calculate();

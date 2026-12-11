@@ -197,6 +197,12 @@ def forecast_interval_inputs(data: Mapping[str, object]) -> IntervalForecastInpu
         timestamp_field=data.get("price_timestamp_field"),
         value_field=data.get("price_value_field"),
     )
+    has_generation = "generation" in data
+    has_demand = "base_demand" in data
+    if has_generation != has_demand:
+        raise InputError("Supply both solar generation and base demand forecasts")
+    if "surplus" in data and has_generation:
+        raise InputError("Choose surplus or generation and base demand")
     surplus = (
         _aligned(
             data["surplus"],
@@ -210,6 +216,33 @@ def forecast_interval_inputs(data: Mapping[str, object]) -> IntervalForecastInpu
         if "surplus" in data
         else None
     )
+    if has_generation:
+        generation_unit = data.get("generation_unit", "kWh")
+        demand_unit = data.get("base_demand_unit", "kWh")
+        if generation_unit not in ("kWh", "Wh") or demand_unit not in ("kWh", "Wh"):
+            raise InputError("Unsupported forecast unit")
+        generation = _aligned(
+            data["generation"],
+            slots,
+            scale=0.001 if generation_unit == "Wh" else 1,
+            nonnegative=True,
+            minutes=15,
+            timestamp_field=data.get("generation_timestamp_field"),
+            value_field=data.get("generation_value_field"),
+        )
+        demand = _aligned(
+            data["base_demand"],
+            slots,
+            scale=0.001 if demand_unit == "Wh" else 1,
+            nonnegative=True,
+            minutes=15,
+            timestamp_field=data.get("base_demand_timestamp_field"),
+            value_field=data.get("base_demand_value_field"),
+        )
+        surplus = [
+            max(0.0, pv - load) if pv is not None and load is not None else None
+            for pv, load in zip(generation, demand, strict=True)
+        ]
     return {
         "start": start.isoformat(),
         "prices": prices,

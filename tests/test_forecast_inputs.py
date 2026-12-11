@@ -57,6 +57,48 @@ def test_quarter_hour_price_without_surplus() -> None:
     assert result["surplus_slots"] is None
 
 
+def test_quarter_hour_surplus_from_generation_and_base_demand() -> None:
+    result = forecast_interval_inputs(
+        {
+            "start": START,
+            "slots": 3,
+            "prices": {START: 0.2},
+            "generation_unit": "Wh",
+            "generation": {START: 600, "2026-10-25T00:15:00Z": 100},
+            "base_demand": {
+                START: 0.2,
+                "2026-10-25T00:15:00Z": 0.3,
+                "2026-10-25T00:30:00Z": 0.1,
+            },
+        }
+    )
+    assert result["surplus"] == [pytest.approx(0.4), 0, None]
+    assert result["surplus_slots"] == 2
+
+    with pytest.raises(InputError, match="both solar generation"):
+        forecast_interval_inputs({"start": START, "prices": {}, "generation": {}})
+    with pytest.raises(InputError, match="Choose surplus"):
+        forecast_interval_inputs(
+            {
+                "start": START,
+                "prices": {},
+                "surplus": {},
+                "generation": {},
+                "base_demand": {},
+            }
+        )
+    with pytest.raises(InputError, match="Unsupported forecast unit"):
+        forecast_interval_inputs(
+            {
+                "start": START,
+                "prices": {},
+                "generation": {},
+                "base_demand": {},
+                "base_demand_unit": "W",
+            }
+        )
+
+
 def test_quarter_hour_lists_use_explicit_fields_and_keep_duplicates_missing() -> None:
     result = forecast_interval_inputs(
         {

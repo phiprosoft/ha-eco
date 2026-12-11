@@ -267,3 +267,8 @@ profile, grid-only mode, and a bounded start window. HA Core 2026.12.2 returned
 two valid windows and selected slots 1–3 at EUR 0.14, matching the slot-by-slot
 calculation; the full request and response are in
 [`planning-profile-3763610.json`](evidence/planning-profile-3763610.json).
+
+A third exact-candidate check used 60-minute slots, a 1/2 kWh variable load,
+and a bounded window. HA returned two valid windows and selected slots 1–3 at
+EUR 0.25, matching the independent calculation. Its full request and response
+are in [`planning-hourly-3763610.json`](evidence/planning-hourly-3763610.json).

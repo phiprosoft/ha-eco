@@ -12,16 +12,17 @@ documentation and release preparation.
 | Correct energy and cost calculations | Release | Automated | Frozen commit; Linux quality gate | Reconcile measured energy and costs over recent and older periods, including negative tariffs and proven zero versus recorder gaps. |
 | Device benchmarks and identification | Release | Automated | Frozen commit; catalogue and matching regressions | Confirm known registered model, ambiguous model, manual selection and comparable measured cycles. |
 | Adaptive and weather forecasts | Release | Automated | Frozen commit; forecast and holdout regressions | Check forecasts and absent-data states for actual configured sources on the candidate. |
-| 15-minute planning | Release | Partly practically validated | Commit 3763610; Linux gate; isolated HA scenario with negative price, PV and missing slot passed | Validate additional load profiles and window constraints in HA. |
+| 15-minute planning | Release | Partly practically validated | Commit 3763610; isolated HA verified negative-price/PV/missing-slot planning at 15-minute intervals and bounded uneven load profiles at both 15-minute and 60-minute intervals. | Validate timestamped provider inputs and compare more realistic load profiles in HA. |
 | Reports, budgets and anomalies | Release | Partly practically validated | Commit 3763610; daily report, budget notification and deduplication passed in isolated HA | Validate anomalies and a clock change in HA. |
 | Annual savings and forecast entities | Release | Automated | Frozen commit; sensor and batch regressions | Verify entity identity, units, projection labels and recorder query counts in HA. |
 | Dashboard and exports | Release | Partly practically validated | Commit 3763610; CSV and JSON matched displayed 28-day data and forecast; 18 captures across themes and widths | Check all views, contrast, clipping, loading, keyboard and accessibility. |
 | Upgrade and release | Release | In development | Commit 3763610; clean install and upgrade from v0.37.1 passed in isolated HA; HACS and hassfest green | Complete remaining practical checks, review changelog and obtain release approvals. |
 
-[Linux quality gate](https://github.com/phiprosoft/ha-eco/actions/runs/48772958724)
-and [HACS and hassfest](https://github.com/phiprosoft/ha-eco/actions/runs/48772961282)
-passed for the frozen commit. The Linux log contains one SQLite resource warning
-from the test run. Practical validation and release readiness are open.
+[Linux quality gate](https://github.com/phiprosoft/ha-eco/actions/runs/48775843972)
+and [HACS and hassfest](https://github.com/phiprosoft/ha-eco/actions/runs/48775843966)
+passed for the latest PR head `6eecc80`. The frozen code commit also passed its
+quality gate; its log contains one SQLite resource warning from the test run.
+Practical validation and release readiness are open.
 
 ### Candidate acceptance record
 

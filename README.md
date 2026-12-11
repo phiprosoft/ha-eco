@@ -558,6 +558,26 @@ a JSON-encoded `payload` string. Supported scenarios:
   profile instead of total energy when the profile field is filled.
   The planning card also offers a 15-minute window scenario with manual
   interval lists or timestamped sensor attributes as described below.
+- `simulate_portfolio`: compare up to eight devices against their supplied
+  reference start slots. Each `devices` item has an `id`, a complete per-slot
+  energy `profile`, an inclusive `earliest_slot`, an exclusive `latest_slot`,
+  and optional `reference_start_slot`. Supply complete `prices` and PV
+  `surplus`, or explicitly select `grid_only: true`. The 15-minute planning
+  card accepts the same timestamped forecast formats as `schedule_intervals`.
+  The bounded coordinate-descent search honors each device's start window but
+  does not guarantee a global optimum. Its `saving` compares the selected plan
+  with the supplied reference. Inputs are limited to 192 slots.
+
+  Optional `storage` fields are `capacity_kwh`, `initial_soc_kwh`,
+  `reserve_kwh`, `charge_power_kw`, `discharge_power_kw`, and
+  `round_trip_efficiency` from 0.5 to 1. Storage charges only from PV surplus
+  remaining after the scheduled devices; grid charging is not simulated.
+  Capacity, power, reserve, round-trip losses, and feed-in opportunity cost are
+  included. A change in the battery's final stored energy is valued at the
+  assumed PV replacement cost, based on the feed-in price and charging
+  efficiency; this is a scenario assumption, not a future market forecast.
+  The surplus input is already net of the household's fixed load.
+  This read-only simulation sends no device commands.
 - `economics`: `investment`, optional `grants`, `annual_saving`,
   optional `annual_cost`, `growth_pct`, `degradation_pct`, `discount_pct`,
   `years`, `replacement_year` and `replacement_cost`. Returns nominal and

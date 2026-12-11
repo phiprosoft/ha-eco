@@ -74,6 +74,18 @@ test("planning sends an unknown single-hour surplus to the backend", async () =>
     assert.equal(submitted.grid_only, undefined);
     assert.equal(submitted.earliest_slot, undefined);
     assert.equal(submitted.latest_slot, undefined);
+    card.setConfig({ mode: "portfolio", interval_prices: [0.3, 0.1], interval_surplus: [0, 0],
+      portfolio_devices: [{ id: "washer", profile: [1], earliest_slot: 0, latest_slot: 2, reference_start_slot: 0 }],
+      portfolio_storage: { capacity_kwh: 2, initial_soc_kwh: 1, reserve_kwh: 0, charge_power_kw: 2,
+        discharge_power_kw: 2, round_trip_efficiency: 0.9 } });
+    await card._calculate();
+    assert.equal(submittedMode, "simulate_portfolio");
+    assert.equal(submitted.slot_minutes, 15);
+    assert.deepEqual(submitted.prices, [0.3, 0.1]);
+    assert.deepEqual(submitted.surplus, [0, 0]);
+    assert.deepEqual(submitted.devices, [{ id: "washer", profile: [1], earliest_slot: 0, latest_slot: 2, reference_start_slot: 0 }]);
+    assert.deepEqual(submitted.storage, { capacity_kwh: 2, initial_soc_kwh: 1, reserve_kwh: 0,
+      charge_power_kw: 2, discharge_power_kw: 2, round_trip_efficiency: 0.9 });
     card.setConfig({ mode: "economics", investment: 1000, annual_saving: 150,
       pessimistic_annual_saving: 120, optimistic_annual_saving: 225, years: 10 });
     await card._calculate();
@@ -90,11 +102,11 @@ test("planning sends an unknown single-hour surplus to the backend", async () =>
 
 test("editing a planning input removes stale results and no-window messages", async () => {
   class Element {
-    constructor(tag) { this.tag = tag; this.childNodes = []; this.style = {}; this.listeners = {}; }
+    constructor(tag) { this.tag = tag; this.childNodes = []; this.style = {}; this.listeners = {}; this.attributes = {}; }
     append(...nodes) { for (const node of nodes) { node.parent = this; this.childNodes.push(node); } }
     replaceChildren(...nodes) { this.childNodes = []; this.append(...nodes); }
     insertBefore(node) { this.append(node); }
-    setAttribute() {}
+    setAttribute(name, value) { this.attributes[name] = value; }
     addEventListener(type, handler) { this.listeners[type] = handler; }
     remove() { if (this.parent) this.parent.childNodes = this.parent.childNodes.filter((node) => node !== this); }
   }
@@ -153,6 +165,22 @@ test("editing a planning input removes stale results and no-window messages", as
     assert.deepEqual(scenarioRows.map((row) => row.childNodes[0].textContent), [
       "Pessimistic", "Realistic", "Optimistic",
     ]);
+
+    card.setConfig({ mode: "portfolio" });
+    card._result = {
+      currency: "EUR",
+      result: {
+        best: { cost: 0.3, grid_kwh: 2, solar_kwh: 1, battery_charge_kwh: 1,
+          battery_discharge_kwh: 0.5, battery_loss_kwh: 0.1, final_soc_kwh: 0.4, starts: { washer: 1 } },
+        reference: { cost: 0.5, starts: { washer: 0 } }, saving: 0.2,
+      },
+    };
+    card._render();
+    const portfolioNodes = descendants(card.shadowRoot);
+    assert.ok(portfolioNodes.some((node) => node.textContent === "Suggested and reference start times"));
+    assert.ok(portfolioNodes.some((node) => node.textContent === "Storage losses"));
+    const deviceHeader = portfolioNodes.find((node) => node.tag === "th" && node.textContent === "washer");
+    assert.equal(deviceHeader.attributes.scope, "row");
   } finally {
     delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
   }

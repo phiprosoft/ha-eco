@@ -65,7 +65,8 @@ const EN = {
   budget: "30-day cost budget", budgetDifference: "Difference from budget",
   quantity: "Weekly reference quantity", normalized: "Per reference unit",
   planTitle: "Energy planning", mode: "Scenario", schedule: "Operating window",
-  economics: "Investment scenario", tariffs: "Tariff comparison", emissions: "CO₂ calculation",
+  economics: "Investment scenario", tariffs: "Tariff comparison", emissions: "CO₂ calculation", portfolio: "Combined devices",
+  portfolioDevice: "Device", portfolioTable: "Suggested and reference start times",
   loadForecast: "Load sensor forecasts", priceEntity: "Price sensor", priceAttribute: "Price attribute", priceUnit: "Price unit: currency or cent",
   surplusEntity: "PV surplus sensor (optional)", surplusAttribute: "Surplus attribute", surplusUnit: "Surplus unit: kWh or Wh", forecastHours: "Forecast hours",
   forecastNote: "Use a sensor attribute mapping ISO timestamps to numeric hourly values. Select actual forecast surplus, not total PV generation. Loading replaces the planning inputs.",
@@ -74,6 +75,7 @@ const EN = {
   energyList: "Hourly grid import (kWh)", intensityList: "Hourly CO₂ factors (kg/kWh)",
   duration: "Duration (hours)", energyInput: "Energy (kWh)", feedIn: "Feed-in price",
   intervals: "15-minute window", intervalDuration: "Duration (15-minute slots)", intervalReference: "Reference start (slot offset)", intervalStart: "First interval (ISO date/time)", intervalPrices: "Prices per 15 minutes (currency/kWh)", intervalSurplus: "PV surplus per 15 minutes (kWh)", gridOnly: "Assume no PV surplus",
+  portfolioDevices: "Device schedules (JSON)", portfolioStorage: "Storage limits (JSON, optional)", portfolioNote: "Each device runs once within its allowed start window. The bounded search may not find the global optimum. At most 192 15-minute slots (48 hours). Storage charges only from remaining PV surplus. No devices are controlled.", portfolioStorageNote: "Use capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw and round_trip_efficiency (0.5–1). Energy and power values are kWh and kW.", portfolioBatteryCharge: "Battery charge", portfolioBatteryDischarge: "Battery discharge", portfolioLoss: "Storage losses", portfolioReference: "Reference plan", portfolioSuggested: "Suggested start", portfolioFinalSoc: "Storage at end",
   intervalNote: "Enter consecutive 15-minute values separated by commas or newlines. Blank slots are unknown. Supply PV surplus or explicitly assume none. At most 672 slots (7 days). This is a simulation; no devices are controlled.",
   intervalSlots: "Forecast intervals (15 minutes)", intervalForecastNote: "Select sensor attributes mapping ISO timestamps to 15-minute prices and optional surplus energy per interval. Loading replaces the interval inputs. No values are interpolated.",
   priceTimeField: "Price timestamp field", priceValueField: "Price value field", surplusTimeField: "Surplus timestamp field", surplusValueField: "Surplus value field", listFieldsNote: "For list attributes, enter the field names for timestamps and values. Values must describe full 15-minute intervals.",
@@ -157,7 +159,7 @@ const DE = {
   budget: "30-Tage-Kostenbudget", budgetDifference: "Abweichung zum Budget",
   quantity: "Wöchentliche Bezugsmenge", normalized: "Je Bezugseinheit",
   planTitle: "Energieplanung", mode: "Szenario", schedule: "Betriebszeit",
-  economics: "Investitionsszenario", tariffs: "Tarifvergleich", emissions: "CO₂-Berechnung",
+  economics: "Investitionsszenario", tariffs: "Tarifvergleich", emissions: "CO₂-Berechnung", portfolio: "Geräte gemeinsam",
   loadForecast: "Sensorprognosen laden", priceEntity: "Strompreissensor", priceAttribute: "Preis-Attribut", priceUnit: "Preiseinheit: currency oder cent",
   surplusEntity: "PV-Überschusssensor (optional)", surplusAttribute: "Überschuss-Attribut", surplusUnit: "Überschusseinheit: kWh oder Wh", forecastHours: "Prognosestunden",
   forecastNote: "Sensorattribut mit ISO-Zeitstempeln und numerischen Stundenwerten verwenden. Tatsächlichen prognostizierten Überschuss wählen, nicht gesamte PV-Erzeugung. Das Laden ersetzt die Planungseingaben.",
@@ -166,6 +168,8 @@ const DE = {
   energyList: "Stündlicher Netzbezug (kWh)", intensityList: "Stündliche CO₂-Faktoren (kg/kWh)",
   duration: "Dauer (Stunden)", energyInput: "Energie (kWh)", feedIn: "Einspeisevergütung je kWh",
   intervals: "15-Minuten-Zeitfenster", intervalDuration: "Dauer (15-Minuten-Intervalle)", intervalReference: "Vergleichsstart (Intervalloffset)", intervalStart: "Erstes Intervall (ISO-Datum/Uhrzeit)", intervalPrices: "Preise je 15 Minuten (Währung/kWh)", intervalSurplus: "PV-Überschuss je 15 Minuten (kWh)", gridOnly: "Keinen PV-Überschuss annehmen",
+  portfolioDevice: "Gerät", portfolioTable: "Empfohlener und verglichener Start",
+  portfolioDevices: "Gerätezeitpläne (JSON)", portfolioStorage: "Speichergrenzen (JSON, optional)", portfolioNote: "Jedes Gerät läuft einmal innerhalb seines erlaubten Startfensters. Der begrenzte Suchlauf garantiert kein globales Optimum. Höchstens 192 15-Minuten-Intervalle (48 Stunden). Der Speicher lädt nur mit verbleibendem PV-Überschuss. Geräte werden nicht gesteuert.", portfolioStorageNote: "Felder: capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw und round_trip_efficiency (0.5–1). Energie in kWh, Leistung in kW.", portfolioBatteryCharge: "Batterieladung", portfolioBatteryDischarge: "Batterieentladung", portfolioLoss: "Speicherverluste", portfolioReference: "Vergleichsplan", portfolioSuggested: "Empfohlener Start", portfolioFinalSoc: "Speicher am Ende",
   intervalNote: "Aufeinanderfolgende 15-Minuten-Werte mit Komma oder Zeilenumbruch trennen. Leere Werte sind unbekannt. PV-Überschuss angeben oder ausdrücklich keinen annehmen. Höchstens 672 Intervalle (7 Tage). Die Simulation steuert keine Geräte.",
   intervalSlots: "Prognoseintervalle (15 Minuten)", intervalForecastNote: "Sensorattribute mit ISO-Zeitstempeln für 15-Minuten-Preise und optional Überschussenergie je Intervall auswählen. Das Laden ersetzt die Intervalleingaben. Werte werden nicht interpoliert.",
   priceTimeField: "Zeitfeld für Preise", priceValueField: "Wertefeld für Preise", surplusTimeField: "Zeitfeld für Überschuss", surplusValueField: "Wertefeld für Überschuss", listFieldsNote: "Bei Listenattributen die Feldnamen für Zeitstempel und Werte angeben. Werte müssen vollständige 15-Minuten-Intervalle beschreiben.",
@@ -1210,7 +1214,7 @@ function register() {
       this._mode = "schedule";
       this._values = {
         prices: "", surplus: "", energy: "1", duration: "1", feed_in: "0",
-        interval_prices: "", interval_surplus: "", interval_start: "", interval_duration: "1", interval_reference: "0", interval_slots: "96", interval_earliest: "", interval_latest: "", interval_profile: "",
+        interval_prices: "", interval_surplus: "", interval_start: "", interval_duration: "1", interval_reference: "0", interval_slots: "96", interval_earliest: "", interval_latest: "", interval_profile: "", portfolio_devices: "[]", portfolio_storage: "",
         price_time_field: "start", price_value_field: "value", surplus_time_field: "start", surplus_value_field: "value",
         reference_start: "0", start: "", investment: "", grants: "0",
         annual_saving: "", annual_cost: "0", growth_pct: "0", degradation_pct: "0",
@@ -1226,10 +1230,14 @@ function register() {
     static getStubConfig() { return { mode: "schedule" }; }
     setConfig(config) {
       this._config = { ...config };
-      this._mode = ["schedule", "schedule_intervals", "economics", "tariffs", "emissions"].includes(config.mode) ? config.mode : "schedule";
+      this._mode = ["schedule", "schedule_intervals", "portfolio", "economics", "tariffs", "emissions"].includes(config.mode) ? config.mode : "schedule";
       this._gridOnly = config.grid_only === true;
       for (const key of Object.keys(this._values)) {
-        if (config[key] != null) this._values[key] = Array.isArray(config[key]) ? serializeSeries(config[key]) : String(config[key]);
+        if (config[key] != null) {
+          this._values[key] = ["portfolio_devices", "portfolio_storage"].includes(key)
+            ? typeof config[key] === "string" ? config[key] : JSON.stringify(config[key])
+            : Array.isArray(config[key]) ? serializeSeries(config[key]) : String(config[key]);
+        }
       }
       this._result = undefined;
       this._error = false;
@@ -1255,7 +1263,7 @@ function register() {
           if (!value || typeof value !== "object" || (!intervalMode && Array.isArray(value))) throw new Error("Missing forecast mapping");
           return value;
         };
-        const intervalMode = this._mode === "schedule_intervals";
+        const intervalMode = this._mode === "schedule_intervals" || this._mode === "portfolio";
         const step = intervalMode ? 900000 : 3600000;
         const start = new Date(Math.ceil(Date.now() / step) * step).toISOString();
         const payload = {
@@ -1264,6 +1272,8 @@ function register() {
         };
         if (intervalMode) {
           payload.slots = Number(v.interval_slots);
+          if (!Number.isInteger(payload.slots) || payload.slots < 1 ||
+              payload.slots > (this._mode === "portfolio" ? 192 : 672)) throw new Error("Invalid interval count");
           payload.price_timestamp_field = v.price_time_field.trim(); payload.price_value_field = v.price_value_field.trim();
           payload.surplus_timestamp_field = v.surplus_time_field.trim(); payload.surplus_value_field = v.surplus_value_field.trim();
         }
@@ -1326,6 +1336,14 @@ function register() {
           if (v.interval_latest.trim()) payload.latest_slot = num("interval_latest");
           if (v.interval_start.trim() && (!/T.*(?:Z|[+-]\d\d:\d\d)$/.test(v.interval_start) || !Number.isFinite(Date.parse(v.interval_start)) || Date.parse(v.interval_start) % 900000 !== 0))
             throw new Error("Invalid interval start");
+        } else if (this._mode === "portfolio") {
+          payload = { slot_minutes: 15, prices: parseSeries(v.interval_prices), feed_in: num("feed_in"),
+            devices: JSON.parse(v.portfolio_devices) };
+          if (v.interval_surplus.trim()) payload.surplus = parseSeries(v.interval_surplus);
+          if (this._gridOnly) payload.grid_only = true;
+          if (v.portfolio_storage.trim()) payload.storage = JSON.parse(v.portfolio_storage);
+          if (v.interval_start.trim() && (!/T.*(?:Z|[+-]\d\d:\d\d)$/.test(v.interval_start) || !Number.isFinite(Date.parse(v.interval_start)) || Date.parse(v.interval_start) % 900000 !== 0))
+            throw new Error("Invalid interval start");
         } else if (this._mode === "economics") {
           payload = Object.fromEntries(["investment", "grants", "annual_saving", "annual_cost", "growth_pct", "degradation_pct", "discount_pct", "years", "replacement_year", "replacement_cost"].map((key) => [key, num(key)]));
           for (const key of ["pessimistic_annual_saving", "optimistic_annual_saving"])
@@ -1336,7 +1354,7 @@ function register() {
         } else {
           payload = { energy: parseSeries(v.energy_list), intensity: parseSeries(v.intensity) };
         }
-        const response = await this._hass.callWS({ type: DOMAIN + "/decision", mode: this._mode, payload: JSON.stringify(payload) });
+        const response = await this._hass.callWS({ type: DOMAIN + "/decision", mode: this._mode === "portfolio" ? "simulate_portfolio" : this._mode, payload: JSON.stringify(payload) });
         if (generation === this._generation) this._result = response;
       } catch {
         if (generation === this._generation) this._error = true;
@@ -1353,7 +1371,7 @@ function register() {
       const body = el("div", undefined, "body");
       body.append(heading(t.planTitle, t.planningNote, "mdi:calendar-clock"));
       const modes = el("div", undefined, "scenario-tabs");
-      for (const key of ["schedule", "schedule_intervals", "economics", "tariffs", "emissions"]) {
+      for (const key of ["schedule", "schedule_intervals", "portfolio", "economics", "tariffs", "emissions"]) {
         const button = el("button", t[key === "schedule_intervals" ? "intervals" : key]); button.disabled = this._busy;
         button.setAttribute("aria-pressed", String(this._mode === key));
         button.addEventListener("click", () => {
@@ -1390,7 +1408,7 @@ function register() {
         const checkbox = el("input"); checkbox.type = "checkbox"; checkbox.checked = this._gridOnly; checkbox.disabled = this._busy;
         checkbox.addEventListener("change", () => { this._gridOnly = checkbox.checked; invalidateResult(); });
         label.append(checkbox); fields.append(label);
-      } else if (this._mode === "schedule_intervals") {
+      } else if (this._mode === "schedule_intervals" || this._mode === "portfolio") {
         target = sourceFields;
         field("price_entity", "priceEntity", "text"); field("price_attribute", "priceAttribute", "text");
         field("price_unit", "priceUnit", "text"); field("interval_slots", "intervalSlots");
@@ -1400,10 +1418,16 @@ function register() {
         field("surplus_time_field", "surplusTimeField", "text"); field("surplus_value_field", "surplusValueField", "text");
         target = fields;
         field("interval_prices", "intervalPrices", "textarea"); field("interval_surplus", "intervalSurplus", "textarea");
-        field("interval_start", "intervalStart", "text"); field("interval_duration", "intervalDuration"); field("energy", "energyInput");
-        field("feed_in", "feedIn"); field("interval_reference", "intervalReference");
-        field("interval_earliest", "earliestSlot"); field("interval_latest", "latestSlot");
-        field("interval_profile", "intervalProfile", "textarea");
+        field("interval_start", "intervalStart", "text"); field("feed_in", "feedIn");
+        if (this._mode === "schedule_intervals") {
+          field("interval_duration", "intervalDuration"); field("energy", "energyInput");
+          field("interval_reference", "intervalReference"); field("interval_earliest", "earliestSlot");
+          field("interval_latest", "latestSlot"); field("interval_profile", "intervalProfile", "textarea");
+        }
+        else {
+          field("portfolio_devices", "portfolioDevices", "textarea");
+          field("portfolio_storage", "portfolioStorage", "textarea");
+        }
         const label = el("label", t.gridOnly);
         const checkbox = el("input"); checkbox.type = "checkbox"; checkbox.checked = this._gridOnly; checkbox.disabled = this._busy;
         checkbox.addEventListener("change", () => { this._gridOnly = checkbox.checked; invalidateResult(); });
@@ -1417,14 +1441,15 @@ function register() {
           field("dynamic_fee", "dynamicFee"); field("fixed_fee", "fixedFee");
         } else field("intensity", "intensityList", "textarea");
       }
-      form.append(fields, el("p", this._mode === "schedule_intervals" ? t.intervalNote : t.planNote));
+      form.append(fields, el("p", this._mode === "portfolio" ? t.portfolioNote : this._mode === "schedule_intervals" ? t.intervalNote : t.planNote));
       if (this._mode === "economics") form.append(el("p", t.economicScenarioNote));
       if (this._mode === "schedule_intervals") form.append(el("p", t.profileNote));
-      if (this._mode === "schedule" || this._mode === "schedule_intervals") {
+      if (this._mode === "portfolio") form.append(el("p", t.portfolioStorageNote));
+      if (this._mode === "schedule" || this._mode === "schedule_intervals" || this._mode === "portfolio") {
         const sources = detailsSection(t.sources, Boolean(this._sourcesOpen));
         sources.addEventListener("toggle", () => { if (sources.isConnected) this._sourcesOpen = sources.open; });
-        sources.append(sourceFields, el("p", this._mode === "schedule_intervals" ? t.intervalForecastNote : t.forecastNote));
-        if (this._mode === "schedule_intervals") sources.append(el("p", t.listFieldsNote));
+        sources.append(sourceFields, el("p", this._mode !== "schedule" ? t.intervalForecastNote : t.forecastNote));
+        if (this._mode !== "schedule") sources.append(el("p", t.listFieldsNote));
         if (this._mode === "schedule") sources.append(el("p", t.nativePVNote));
         const load = el("button", t.loadForecast);
         load.disabled = this._busy || !this._hass;
@@ -1444,10 +1469,37 @@ function register() {
         const data = this._result.result;
         const currency = this._result.currency;
         const list = el("dl");
+        let supplemental;
         const format = (value, unit = "") => typeof value === "number" && Number.isFinite(value)
           ? new Intl.NumberFormat(language(this._hass), { maximumFractionDigits: 2 }).format(value) + (unit ? " " + unit : "") : "—";
         const row = (title, value) => { const tile = el("div", undefined, "stat"); tile.append(el("dt", t[title]), el("dd", value)); list.append(tile); };
-        if (this._mode === "schedule" || this._mode === "schedule_intervals") {
+        if (this._mode === "portfolio") {
+          const intervalStart = this._values.interval_start.trim();
+          const time = (offset) => intervalStart ? new Date(Date.parse(intervalStart) + offset * 900000).toLocaleString(language(this._hass), {timeZone: "UTC", timeZoneName: "short"}) : "+" + offset * 15 + " min";
+          row("plannedCost", format(data.best.cost, currency));
+          row("referenceCost", format(data.reference.cost, currency));
+          row("plannedSaving", format(data.saving, currency));
+          row("grid", format(data.best.grid_kwh, "kWh")); row("solar", format(data.best.solar_kwh, "kWh"));
+          row("portfolioBatteryCharge", format(data.best.battery_charge_kwh, "kWh"));
+          row("portfolioBatteryDischarge", format(data.best.battery_discharge_kwh, "kWh"));
+          row("portfolioLoss", format(data.best.battery_loss_kwh, "kWh"));
+          row("portfolioFinalSoc", format(data.best.final_soc_kwh, "kWh"));
+          const table = el("table");
+          table.append(el("caption", t.portfolioTable));
+          const head = el("thead"); const headingRow = el("tr");
+          for (const title of [t.portfolioDevice, t.portfolioSuggested, t.portfolioReference]) headingRow.append(el("th", title));
+          head.append(headingRow); table.append(head);
+          const rows = el("tbody");
+          for (const id of Object.keys(data.best.starts)) {
+            const line = el("tr");
+            const device = el("th", id); device.setAttribute("scope", "row");
+            line.append(device, el("td", time(data.best.starts[id])), el("td", time(data.reference.starts[id])));
+            rows.append(line);
+          }
+          table.append(rows);
+          const wrapper = el("div", undefined, "table"); wrapper.append(table);
+          supplemental = wrapper;
+        } else if (this._mode === "schedule" || this._mode === "schedule_intervals") {
           if (data.best) {
             const intervalMode = this._mode === "schedule_intervals";
             const start = (intervalMode ? this._values.interval_start : this._values.start).trim();
@@ -1492,6 +1544,7 @@ function register() {
           row("grid", format(data.energy_kwh, "kWh")); row("carbon", format(data.emissions_kg, "kg"));
         }
         results.append(el("h3", t.results), list);
+        if (supplemental) results.append(supplemental);
         if (this._mode === "economics" && Array.isArray(data.discounted_balance)) {
           results.append(el("p", t.irrNote));
           results.append(dailyChart(data.discounted_balance, [], data.discounted_balance.map((_, i) => String(i)), t, format, currency, t.cashflow, t.economics));

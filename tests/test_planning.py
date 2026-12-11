@@ -154,6 +154,25 @@ def test_portfolio_storage_obeys_power_capacity_losses_and_cost() -> None:
     assert result["best"]["cost"] == pytest.approx(0.145)
 
 
+def test_portfolio_alternative_starting_plans_escape_local_minimum() -> None:
+    result = simulate_portfolio(
+        {
+            "slot_minutes": 60,
+            "prices": [0.5] * 5,
+            "surplus": [1, 1, 0.5, 1, 0.5],
+            "feed_in": 0.05,
+            "devices": [
+                {"id": "washer", "profile": [1, 0.5], "reference_start_slot": 3},
+                {"id": "dryer", "profile": [1, 0.5], "reference_start_slot": 2},
+                {"id": "dishwasher", "profile": [1, 1], "reference_start_slot": 2},
+            ],
+        }
+    )
+
+    assert result["best"]["cost"] == pytest.approx(0.7)
+    assert result["best"]["cost"] < result["reference"]["cost"]
+
+
 def test_portfolio_storage_respects_capacity_and_reserve() -> None:
     capacity_limited = simulate_portfolio(
         {

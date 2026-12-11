@@ -568,8 +568,9 @@ a JSON-encoded `payload` string. Supported scenarios:
   card accepts the same timestamped forecast formats as `schedule_intervals`.
   Add devices and optional battery limits directly in the card; enter one
   energy value for each operating interval, separated by commas or newlines.
-  The bounded coordinate-descent search honors each device's start window but
-  does not guarantee a global optimum. Its `saving` compares the selected plan
+  The bounded coordinate-descent search starts from the reference, earliest
+  and latest schedules. It honors each device's start window but does not
+  guarantee a global optimum. Its `saving` compares the selected plan
   with the supplied reference. Inputs are limited to 192 slots.
 
   Optional `storage` fields are `capacity_kwh`, `initial_soc_kwh`,

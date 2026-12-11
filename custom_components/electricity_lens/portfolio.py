@@ -260,23 +260,38 @@ def simulate_portfolio(data: Mapping[str, object]) -> PortfolioSimulation:
             evaluated[starts] = _run(context, starts)
         return evaluated[starts]
 
-    best_starts = reference_starts
-    best_run = evaluate(best_starts)
-    for _ in range(4):
-        changed = False
-        for index, (_, _, earliest, last_start, _) in enumerate(devices):
-            selected = best_starts
-            selected_run = best_run
-            for candidate in range(earliest, last_start + 1):
-                trial = (*best_starts[:index], candidate, *best_starts[index + 1 :])
-                trial_run = evaluate(trial)
-                if trial_run["cost"] < selected_run["cost"] - 1e-12:
-                    selected, selected_run = trial, trial_run
-            if selected != best_starts:
-                best_starts, best_run = selected, selected_run
-                changed = True
-        if not changed:
-            break
+    best_run = evaluate(reference_starts)
+    seeds = dict.fromkeys(
+        (
+            reference_starts,
+            tuple(device[2] for device in devices),
+            tuple(device[3] for device in devices),
+        )
+    )
+    for seed in seeds:
+        current_starts = seed
+        current_run = evaluate(seed)
+        for _ in range(4):
+            changed = False
+            for index, (_, _, earliest, last_start, _) in enumerate(devices):
+                selected = current_starts
+                selected_run = current_run
+                for candidate in range(earliest, last_start + 1):
+                    trial = (
+                        *current_starts[:index],
+                        candidate,
+                        *current_starts[index + 1 :],
+                    )
+                    trial_run = evaluate(trial)
+                    if trial_run["cost"] < selected_run["cost"] - 1e-12:
+                        selected, selected_run = trial, trial_run
+                if selected != current_starts:
+                    current_starts, current_run = selected, selected_run
+                    changed = True
+            if not changed:
+                break
+        if current_run["cost"] < best_run["cost"] - 1e-12:
+            best_run = current_run
 
     reference = evaluate(reference_starts)
     return {

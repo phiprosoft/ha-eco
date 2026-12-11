@@ -261,3 +261,9 @@ planning probe passed against isolated HA Core 2026.12.2. It selected slots
 touching the missing tariff were excluded and the reference comparison
 remained unavailable. The retained output is
 [`planning-3763610.json`](evidence/planning-3763610.json).
+
+A second exact-candidate WebSocket check used an uneven 0.2/0.8 kWh load
+profile, grid-only mode, and a bounded start window. HA Core 2026.12.2 returned
+two valid windows and selected slots 1–3 at EUR 0.14, matching the slot-by-slot
+calculation; the full request and response are in
+[`planning-profile-3763610.json`](evidence/planning-profile-3763610.json).

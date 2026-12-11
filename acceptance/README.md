@@ -1,0 +1,263 @@
+# Home Assistant acceptance for v0.38
+
+Use a disposable Home Assistant instance with the Energy dashboard configured.
+Record its Core version and the package SHA-256 and commit before installation.
+For the upgrade, configure v0.37.1 first and take a snapshot of the config
+directory and recorder database after stopping Home Assistant. Replace the
+integration directory with the candidate, restart with the same config and
+recorder database, and compare the config entries, entities and historical
+statistics against the baseline. Use a fresh config directory for the separate
+clean-install run and complete the normal integration setup.
+
+## Quarter-hour planning
+
+Expose the test instance on loopback. With Node.js 22, set HA_TEST_URL to its
+HTTP URL and HA_TEST_TOKEN to a token belonging to the disposable instance.
+Set `HA_TEST_COMMIT` and `HA_TEST_PACKAGE_SHA256` to the exact candidate
+identifiers, then run the probe once on each candidate installation and retain
+the JSON output.
+
+    node acceptance/planning.mjs
+
+The synthetic profile has five 15-minute slots and a two-slot 1 kWh load.
+The missing tariff invalidates both windows that touch it. Starting at slot 2
+uses 0.5 kWh of grid energy at -0.20 per kWh and 0.5 kWh of surplus with
+0.05 per kWh in forgone feed-in revenue. The expected cost is -0.075, below
+the other valid window at 0.175. The default reference crosses the missing
+tariff, so its cost and the savings are unavailable.
+
+The probe reports the Core version received during authentication, its inputs,
+expected and observed values, and pass or fail. Attach the package identifiers
+to the result to distinguish the candidate from other builds with the same
+manifest version. The local protocol check with the actual planning function
+passed. The clean-install and upgrade runs in Home Assistant are still open.
+
+## Isolated test environment
+
+Home Assistant OS 18.4 boots in a local QEMU virtual machine with the web
+port forwarded on localhost. The published SHA-256 for the compressed OS
+image matched. Both integration archives were transferred and their SHA-256
+values matched inside the guest. The v0.37.1 baseline archive was extracted
+into the guest configuration directory. The Supervisor and its landing page
+responded during first-time initialization. The Core onboarding API was
+still pending when checked, so integration setup and acceptance results
+remain open.
+
+The Supervisor began provisioning Core 2026.12.2. The Windows host ran low
+on space while unpacking it, so the VM was stopped before the volume filled.
+The disk was compressed in place from 5.37 GB to 2.68 GB on disk. QEMU
+reported no QCOW2 errors and the VM booted again from the same disk.
+
+The planned baseline uses 840 synthetic UTC hourly Recorder rows, with
+two 1 kWh increments per day for 35 days. The source total is 70 kWh and
+the fixed EUR 0.30/kWh tariff implies EUR 21.00. The last two complete
+UTC days should each report 2 kWh and EUR 0.60. The upgrade comparison
+captures the config-entry ID, energy source settings, entity IDs and
+statistic IDs before swapping the integration. A separate clean
+installation and screenshot run are still required.
+
+## First runtime results
+
+- Home Assistant OS 18.4, Core 2026.12.2, isolated QEMU VM. The Core
+  web service uses guest port 80. The VM boots with WHPX and one virtual CPU.
+- Baseline v0.37.1 installed through its config flow. Recorder returned
+  all 840 synthetic hours and 70 kWh. The configured fixed tariff is EUR 0.30/kWh.
+- Upgrade from v0.37.1 to c2a2a9d passed startup and identity checks.
+  The loaded config entry, grid source settings, 13 entity IDs and seven
+  statistic IDs were preserved.
+- The live quarter-hour WebSocket scenario passed. With a missing tariff,
+  one negative price and 0.5 kWh of PV surplus, the best window was
+  slots 2 through 4 (exclusive end), with a cost of EUR -0.075.
+- Daily energy and cost reports failed for the complete synthetic series.
+  On 2026-12-09 UTC the source had 24 hourly rows totaling 2 kWh and
+  the HA Eco grid coverage statistic had all 24 hours. HA Eco stored two
+  nonzero derived rows for household consumption (2 kWh) and grid cost
+  (EUR 0.60). The report returned unknown totals and zero complete days
+  for both figures. Verified zeros need to be distinguished from actual gaps.
+- The browser captured the household, analytics and planning views at
+  the requested light and dark widths. The subsequent interaction check
+  timed out locating the 15-minute mode button by its English accessible
+  name. Visual review and the interactive check remain open.
+
+## Runtime retest with local corrections
+
+The report service was retested on Core 2026.12.2 with the same Recorder
+database. Both consecutive UTC days now report 2 kWh and EUR 0.60, with a
+stable report ID. The fix requires the raw meters to provide explicit zero
+changes as well as a calculated-hour marker before it restores an omitted
+derived value. A regression test removes a raw meter row to check that the
+day becomes incomplete again.
+
+A manual run of the installed scheduled-report blueprint exposed early
+evaluation of the notification template. With the correction, the blueprint
+delivered the day report to a persistent notification and left the same
+notification intact on a repeated run with the deduplication helper.
+
+The household, analytics and planning views were captured at 390, 768 and
+1280 pixels in light and dark. Measurements showed no page or first-card
+horizontal overflow. A keyboard-driven planning check showed a validation
+message for empty inputs, then returned +30 to +60 minutes and displayed
+EUR -0.08 for the valid scenario. The figures and blueprint corrections are
+local changes applied to the VM over c2a2a9d. The original test ZIP is
+unchanged. Ruff and Pyright passed for the changed Python files. Native
+Windows pytest could not load its Home Assistant plugin because fcntl is
+unavailable. The Linux quality gate and clean installation remain pending.
+
+## Corrected archive and clean configuration
+
+The corrected test archive contains the 35 original paths with just the
+report service and report blueprint replaced by the locally validated files.
+SHA-256: a3cdaa9e2d4bafc22ccb5d871827f53da2bc87bb4df64feee735b25c8f6387c2.
+The ZIP passed integrity verification and the same SHA-256 was verified in
+the guest. A clean Core 2026.12.2 config directory was created independently
+from the preserved upgrade configuration. The normal HA Eco setup passed.
+The clean fixture again produced 840 source hours, 70 kWh, 13 HA Eco entity
+IDs and seven statistic IDs. Its two daily reports, stable report IDs,
+blueprint notification and deduplication, and quarter-hour WebSocket result
+all passed.
+
+A review of the dashboard screenshots exposed a related defect in the
+analytics view. On the clean install, its household energy WebSocket result
+reported 56 of 672 valid hours, 0 of 28 complete days and no recent weekly
+total for the fully measured fixture. Those 56 hours coincide with the two
+nonzero hours per day. The forecast and dashboard analytics must use the
+same verified-zero rule as the reports before release.
+
+## Exact-commit clean installation
+
+On HA OS 18.4 and Core 2026.12.2, the archive for commit
+1e117dada8a9ecd0965c3cb334071825c6a7d2bd (SHA-256
+81c4be9b619c49f5e68b7121d1f8a433be8c7d2d3fb96e390309077d0fc12e15)
+was installed into a fresh configuration. All 35 installed package files
+matched the archive SHA-256 manifest. The ordinary config flow completed,
+the entry loaded, and the 840-hour synthetic recorder fixture totaled 70 kWh.
+Daily energy and cost reports, stable report IDs, one notification with
+repeat suppression, and the quarter-hour planning scenario passed.
+The exact-commit upgrade test remains open.
+
+## Exact-commit upgrade
+
+The baseline configuration and Recorder database from v0.37.1 were restored
+in isolated HA OS 18.4 / Core 2026.12.2 and upgraded with the exact
+1e117dada8a9ecd0965c3cb334071825c6a7d2bd archive. The upgrade command
+completed successfully, package hashes matched, and the config-entry ID,
+energy source settings, all 13 prior entity IDs and seven statistic IDs
+were preserved.
+
+After the date advanced, the report probe's expectation of two complete days
+was no longer valid. The 2026-12-09 fixture day still reported 2 kWh and
+EUR 0.60 with full coverage. The 2026-12-10 day returned unknown with zero
+complete-day coverage because the original synthetic fixture ended before
+that day was complete. This observed missing-data result is retained; a
+fresh complete-day fixture is needed to repeat both-day assertions.
+
+The v0.37.1-to-1e117da upgrade report test was repeated after extending
+the explicitly synthetic source with three missing hourly readings and
+requesting recomputation through the normal options flow. Both complete UTC
+days then returned 2 kWh and EUR 0.60, and repeat calls retained their report
+IDs. The scheduled blueprint delivered one persistent notification and
+suppressed the repeated report ID. The earlier unextended fixture produced
+an unknown day, as expected for incomplete source history.
+
+On the exact-commit upgraded installation, the analytics dashboard was
+opened in Edge and its CSV and JSON files were downloaded through their
+buttons. All 28 observed daily values and seven forecast values in CSV
+matched the JSON analysis. The displayed recent and forecast weekly totals
+and the JSON totals were each 14 kWh for the synthetic series. Screenshots
+were also recaptured for the three dashboard views in both themes and widths.
+
+The daily cost budget was checked on the exact-commit upgraded installation.
+For the synthetic EUR 0.60 day, a EUR 30 monthly budget scaled to EUR 1.00
+and produced no budget notification. A EUR 15 monthly budget scaled to
+EUR 0.50 and produced one persistent notification. This checks daily budget
+scaling and delivery in the test instance.
+
+The reference catalogue and comparison were exercised on the exact-commit
+upgraded installation. EPREL registration 1942205 returned Siemens
+SN63EX04TE at 0.635 kWh per cycle. Case-insensitive exact matching returned
+one candidate, an altered model suffix returned none, and four explicitly
+supplied cycles yielded 2.54 kWh against a supplied observation of 3 kWh.
+A comparison without the required cycle count was rejected. Registry-linked
+device matching and ambiguous metadata remain separate checks.
+
+The registry-backed reference command was also called for a synthetic
+individual meter with no entity-registry device association. It returned
+identity_available=false, no candidate and zero matches. The test removed
+the synthetic device from the Energy preferences afterwards. Linked-device
+identity and ambiguous catalogue matches still require practical validation.
+
+The 18 exact-commit screenshots were reviewed as a contact sheet. No page or
+first-card horizontal overflow was measured, and the three captured views
+remain legible at the tested sizes in both themes. This review does not
+establish contrast ratios, full-page clipping or screen-reader behavior.
+
+An axe scan of the running Home Assistant dashboard at 390 px found
+insufficient 3.25:1 contrast on HA Eco action and scenario buttons in the
+default light theme and on primary buttons in dark mode. A local card change
+uses the theme's primary text color on neutral backgrounds. A repeat scan in
+the same instance found no color-contrast violations within the analytics or
+planning cards in either theme. The full-page scan still reported Home
+Assistant launch-screen contrast and page-level landmark/viewport findings.
+The card change passed all 81 frontend tests and the full GitHub quality gate
+at commit `376361082d22e91f41966957f44efce1e35c4fbb`. The updated exact-commit
+test archive was installed below in both a fresh configuration and the
+v0.37.1-upgrade path.
+
+The exact 376361082d22e91f41966957f44efce1e35c4fbb package
+(SHA-256 b00ae8cc87f002bb306c544f4db551b8e010f6d0a7524c9e2af882e8eebfc14f)
+was installed in a fresh HA OS 18.4 / Core 2026.12.2 configuration. Its normal
+setup succeeded. The synthetic 840-hour, 70 kWh fixture was imported, and
+daily energy and cost reports, notification delivery and duplicate suppression,
+and the quarter-hour planning WebSocket scenario passed. The exact-package
+upgrade from v0.37.1 is recorded below.
+
+The exact 376361082d22e91f41966957f44efce1e35c4fbb package was also
+installed over a restored v0.37.1 configuration and Recorder database.
+The config entry, Energy source settings, 13 entity IDs and seven statistic
+IDs were preserved. After adding three synthetic hours and recomputing,
+both daily energy and cost reports passed, as did notification delivery
+and duplicate suppression.
+
+The weather-estimate decision endpoint was exercised in HA using explicit
+synthetic daily demand and hourly temperatures. With 28 complete training
+and validation days and seven days at 6 C, the forecast was 38 kWh per day
+and 266 kWh total, with zero holdout MAE. Removing the last three validation
+days left four comparable days and correctly made the model and total
+unavailable. The live weather-entity retrieval path remains untested.
+
+The explicit tariff comparison was called through HA with hourly energy
+[1, 3] kWh, prices [0.40, -0.10] EUR/kWh, a fixed price of 0.30 EUR/kWh,
+and period fees of EUR 0.10 dynamic and EUR 0.20 fixed. It returned
+EUR 0.20 dynamic cost, EUR 1.40 fixed cost and EUR 1.20 saving, matching
+the hand calculation. Replacing the negative price with a missing value
+was rejected. Historical dynamic-price recorder calculations remain a
+separate test.
+
+Further exact-commit probes on the upgraded instance produced these results:
+
+- The registry-backed reference action returned no candidate for a synthetic
+  meter without a linked HA device. A known EPREL model matched its exact
+  catalogue entry, and the explicit cycle comparison agreed with the supplied
+  energy total. A linked real appliance identity and ambiguous real identity
+  remain unverified.
+- The report budget scaled a EUR 30 monthly limit to EUR 1.00 for a EUR 0.60
+  day without notifying; a EUR 15 monthly limit scaled to EUR 0.50 and sent one
+  notification. The scheduled blueprint suppressed repeat delivery.
+- The actual weather-entity retrieval path, historical dynamic-price Recorder
+  calculations, clock-change report behavior and anomaly alerts remain open;
+  synthetic weather-model and explicit tariff endpoint checks do not establish
+  those live-source behaviors.
+- The card-level accessibility scan found no analytics or planning color
+  contrast violations at 390 px in light or dark theme. Full-page HA findings,
+  all-view keyboard behavior and screen-reader behavior remain unverified.
+- The economics endpoint returned finite scenario payback and IRR results and
+  correctly suppressed an out-of-range IRR. This validates the supplied
+  synthetic inputs, not an actual household investment estimate.
+
+For commit `376361082d22e91f41966957f44efce1e35c4fbb` and archive SHA-256
+`b00ae8cc87f002bb306c544f4db551b8e010f6d0a7524c9e2af882e8eebfc14f`, the
+planning probe passed against isolated HA Core 2026.12.2. It selected slots
+2–4 at EUR -0.075 with 0.5 kWh grid energy and 0.5 kWh PV surplus; windows
+touching the missing tariff were excluded and the reference comparison
+remained unavailable. The retained output is
+[`planning-3763610.json`](evidence/planning-3763610.json).

@@ -25,6 +25,16 @@ EUR 0.30 price returned the expected EUR 0.60 cost report, also complete at
 100% coverage. The inputs, exact totals and restoration result are in
 [`8b02228-dynamic-tariff.json`](evidence/8b02228-dynamic-tariff.json).
 
+## Versioned 0.38.0 release smoke
+
+The exact 0.38.0 package at commit `b0736ec` (SHA-256
+`a623dcf9d5024fcc33b360e721fca79db3a4ca0040ef564037595ef897223353`)
+was installed over the existing integration in isolated HA OS 18.4 / Core
+2026.12.2. The integration loaded idle, the configured EUR 0.30 grid source
+remained selected, and the 2026-12-09 Recorder history still held 24 covered
+hours, 2 kWh and EUR 0.60 cost. The daily report was complete at 100% coverage.
+See [`0.38.0-smoke-b0736ec.json`](evidence/0.38.0-smoke-b0736ec.json).
+
 ## Quarter-hour planning
 
 Expose the test instance on loopback. With Node.js 22, set HA_TEST_URL to its

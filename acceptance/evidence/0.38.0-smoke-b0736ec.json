@@ -1,0 +1,32 @@
+{
+  "version": "0.38.0",
+  "commit": "b0736ec",
+  "package_sha256": "a623dcf9d5024fcc33b360e721fca79db3a4ca0040ef564037595ef897223353",
+  "home_assistant_core": "2026.12.2",
+  "checks": {
+    "energy_source_settings_preserved": true,
+    "integration_loaded_and_idle": true,
+    "fixed_price_daily_report": {
+      "start": "2026-12-09T00:00:00+00:00",
+      "end": "2026-12-10T00:00:00+00:00",
+      "total": 0.6000000000000014,
+      "complete": true,
+      "expected_days": 1,
+      "complete_days": 1,
+      "coverage_percent": 100.0,
+      "daily": [
+        {
+          "date": "2026-12-09",
+          "value": 0.6000000000000014,
+          "complete": true
+        }
+      ]
+    },
+    "recorder_history_preserved": {
+      "covered_hours": 24,
+      "grid_energy_kwh": 2.0,
+      "grid_cost_eur": 0.6
+    }
+  },
+  "result": "pass"
+}

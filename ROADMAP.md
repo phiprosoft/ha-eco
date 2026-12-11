@@ -2,15 +2,15 @@
 
 ## v0.38.0 Advanced Analytics
 
-**Status: release candidate preparation.** PR #29 contains the feature-frozen
-package; the corrected code candidate is `8b0222825a955209efdb8e4551f5d48e8163eb12`.
-The current package still identifies as v0.37.1.
+**Status: candidate ready; release approval pending.** PR #29 contains the
+versioned package at commit `b0736ec`. Manifest, Python package and card are
+aligned at 0.38.0.
 
-**Release gates:** align all package versions to 0.38.0, pass the full Linux
-quality gate plus HACS and hassfest on that exact head, then install the exact
-versioned package in isolated Home Assistant and run the grouped release smoke
-check. Ask for release approval only after these gates pass. No known
-calculation defect remains open.
+**Release gates passed:** Linux quality gate, HACS, hassfest, exact-package
+install in isolated Home Assistant, and grouped smoke checks for loaded
+integration, preserved Energy settings and Recorder history, and a complete
+daily cost report ([smoke evidence](acceptance/evidence/0.38.0-smoke-b0736ec.json)).
+No known release-blocking defect remains.
 
 **Already verified:** automated suite and GitHub checks; clean install and
 v0.37.1 upgrade on the feature-frozen code; dynamic/negative tariff reports,

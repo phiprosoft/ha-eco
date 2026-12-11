@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
@@ -39,6 +40,7 @@ from .websocket_api import (
 # Sensors only read the coordinator's data.
 PARALLEL_UPDATES = 0
 SCAN_INTERVAL = timedelta(hours=1)
+_LOGGER = logging.getLogger(__name__)
 
 
 def _analytics_cache(coordinator: ElectricityLensCoordinator) -> AnalyticsSensorCache:
@@ -180,19 +182,6 @@ async def async_setup_entry(
                 "sensor", DOMAIN, f"{entry.entry_id}_{description.key}"
             ):
                 registry.async_remove(forecast)
-    figures = await async_figures(hass, coordinator, setup=setup)
-    analytics_areas: list[dict[str, Any]] = figures["analytics_areas"]
-    async_add_entities(
-        AnalyticsSensor(
-            coordinator,
-            entry.entry_id,
-            area_id=area["id"],
-            area_name=area["name"],
-            figure=figure,
-        )
-        for area in analytics_areas
-        for figure in area["figures"]
-    )
     for subentry_id, subentry in entry.subentries.items():
         config = coordinator.configs.get(subentry_id)
         if config is not None and not config.is_compared:
@@ -213,6 +202,24 @@ async def async_setup_entry(
             ],
             config_subentry_id=subentry_id,
         )
+    figures = await async_figures(hass, coordinator, setup=setup)
+    analytics_areas: list[dict[str, Any]] = figures["analytics_areas"]
+    forecasts: list[AnalyticsSensor] = []
+    for area in analytics_areas:
+        for figure in area["figures"]:
+            if figure not in _ANALYTICS_UNITS:
+                _LOGGER.warning("Skipping unsupported analytics sensor %s", figure)
+                continue
+            forecasts.append(
+                AnalyticsSensor(
+                    coordinator,
+                    entry.entry_id,
+                    area_id=area["id"],
+                    area_name=area["name"],
+                    figure=figure,
+                )
+            )
+    async_add_entities(forecasts)
 
 
 class BalanceSensor(ElectricityLensEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -424,6 +431,7 @@ _ANALYTICS_UNITS = {
     "export": "kWh",
     "saving": "{currency}",
     "import_cost": "{currency}",
+    "cheap_saving": "{currency}",
     "distance": "km",
     "charge": "kWh",
     "discharge": "kWh",

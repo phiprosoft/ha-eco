@@ -1031,6 +1031,7 @@ async def test_tariff_saving_report_recovers_only_covered_zero_hours(
             return_response=True,
         )
 
+    assert complete["unit"] == hass.config.currency
     assert complete["current"]["total"] == pytest.approx(0.4)
     assert complete["current"]["coverage_percent"] == 100
     assert incomplete["current"]["total"] is None

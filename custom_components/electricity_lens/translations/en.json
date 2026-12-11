@@ -1561,6 +1561,9 @@
       "analytics_import_cost": {
         "name": "{area}: grid costs next 7 days"
       },
+      "analytics_cheap_saving": {
+        "name": "{area}: tariff saving next 7 days"
+      },
       "analytics_distance": {
         "name": "{area}: estimated distance next 7 days"
       },

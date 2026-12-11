@@ -1584,7 +1584,7 @@ function register() {
             remove.setAttribute("aria-label", t.portfolioRemove + ": " + (device.id || (index + 1)));
             remove.addEventListener("click", () => {
               devices.splice(index, 1); saveDevices(); this._render();
-              this.shadowRoot.querySelector?.('[data-portfolio-add]')?.focus();
+              setTimeout(() => this.shadowRoot.querySelector?.('[data-portfolio-add]')?.focus(), 0);
             });
             group.append(groupFields, remove); fields.append(group);
           }
@@ -1593,7 +1593,7 @@ function register() {
           add.addEventListener("click", () => {
             devices.push({ id: "", profile: "", earliest_slot: "0", latest_slot: "", reference_start_slot: "0" });
             saveDevices(); this._render();
-            this.shadowRoot.querySelectorAll?.('fieldset').item(devices.length - 1)?.querySelector('input')?.focus();
+            setTimeout(() => this.shadowRoot.querySelectorAll?.('fieldset').item(devices.length - 1)?.querySelector('input')?.focus(), 0);
           });
           fields.append(add);
           const storageLabel = el("label", t.portfolioUseStorage); const storageCheck = el("input");
@@ -1602,7 +1602,7 @@ function register() {
           storageCheck.addEventListener("change", () => {
             this._values.portfolio_storage = storageCheck.checked ? JSON.stringify({ capacity_kwh: "", initial_soc_kwh: "", reserve_kwh: "0", charge_power_kw: "", discharge_power_kw: "", round_trip_efficiency: "0.9" }) : "";
             invalidateResult(); this._render();
-            this.shadowRoot.querySelector?.('[data-portfolio-storage]')?.focus();
+            setTimeout(() => this.shadowRoot.querySelector?.('[data-portfolio-storage]')?.focus(), 0);
           });
           storageLabel.append(storageCheck); fields.append(storageLabel);
           if (storageCheck.checked) {

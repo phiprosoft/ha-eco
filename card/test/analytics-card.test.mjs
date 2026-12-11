@@ -185,6 +185,7 @@ test("editing a planning input removes stale results and no-window messages", as
     card.shadowRoot.querySelectorAll = () => ({ item: () => ({ querySelector: () => ({ focus: () => { restoredFocus = "device"; } }) }) });
     card.shadowRoot.querySelector = () => ({ focus: () => { restoredFocus = "control"; } });
     portfolioNodes.find((node) => node.textContent === "Add device").listeners.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(restoredFocus, "device");
     const updatedNodes = descendants(card.shadowRoot);
     const deviceName = updatedNodes.find((node) => node.tag === "label" && node.textContent === "Device name");
@@ -197,6 +198,7 @@ test("editing a planning input removes stale results and no-window messages", as
     assert.equal(JSON.parse(card._values.portfolio_devices)[0].profile, "0.4,0.6");
     assert.equal(card._result, undefined);
     updatedNodes.find((node) => node.textContent === "Remove device").listeners.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(restoredFocus, "control");
   } finally {
     delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;

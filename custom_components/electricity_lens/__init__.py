@@ -22,7 +22,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
-from . import websocket_api
+from . import services, websocket_api
 from .const import (
     CARD_FILENAME,
     CONF_HISTORICAL_DATA,
@@ -78,6 +78,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
 
     websocket_api.async_register(hass)
+    services.async_register(hass)
 
     async def _energy_prefs_updated() -> None:
         async_dispatcher_send(hass, SIGNAL_ENERGY_PREFS_UPDATED)

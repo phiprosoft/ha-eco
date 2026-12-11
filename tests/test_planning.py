@@ -7,6 +7,7 @@ from custom_components.electricity_lens.planning import (
     economics,
     emissions,
     schedule,
+    schedule_intervals,
     tariffs,
 )
 
@@ -40,6 +41,147 @@ def test_schedule_negative_price_and_gaps() -> None:
     assert result["reference"] is None
     assert result["saving"] is None
     assert schedule({"prices": [None], "duration": 1, "energy": 1})["best"] is None
+
+
+def test_hourly_schedule_grid_only_choice_preserves_legacy_api_behavior() -> None:
+    data = {"prices": [0.2], "duration": 1, "energy": 1}
+    # Requests predating the choice keep their established zero-surplus behavior.
+    legacy = schedule(data)["best"]
+    grid_only = schedule({**data, "grid_only": True})["best"]
+    assert legacy is not None
+    assert grid_only is not None
+    assert legacy["cost"] == 0.2
+    assert grid_only["cost"] == 0.2
+    with pytest.raises(InputError, match="explicitly select grid-only"):
+        schedule({**data, "grid_only": False})
+    with pytest.raises(InputError, match="boolean"):
+        schedule({**data, "grid_only": "true"})
+    with pytest.raises(InputError, match="not both"):
+        schedule({**data, "surplus": [0], "grid_only": True})
+
+
+def test_quarter_hour_schedule_accounts_for_energy_and_missing_slots() -> None:
+    result = schedule_intervals(
+        {
+            "slot_minutes": 15,
+            "prices": [0.4, None, -0.2, 0.1, 0.3],
+            "surplus": [0, 0, 0, 0.5, 0],
+            "duration_slots": 2,
+            "energy": 1,
+            "feed_in": 0.05,
+        }
+    )
+    assert result["slot_minutes"] == 15
+    assert result["valid_windows"] == 2
+    assert result["reference"] is None
+    assert result["saving"] is None
+    assert result["best"] == {
+        "start_slot": 2,
+        "end_slot": 4,
+        "cost": pytest.approx(-0.075),
+        "grid_kwh": 0.5,
+        "solar_kwh": 0.5,
+    }
+
+
+def test_interval_schedule_requires_explicit_pv_assumption() -> None:
+    data = {"slot_minutes": 15, "prices": [0.2], "duration_slots": 1, "energy": 1}
+    with pytest.raises(InputError, match="explicitly select grid-only"):
+        schedule_intervals(data)
+    best = schedule_intervals({**data, "grid_only": True})["best"]
+    assert best is not None
+    assert best["cost"] == 0.2
+    assert schedule_intervals({**data, "surplus": [None]})["best"] is None
+    with pytest.raises(InputError, match="Choose surplus"):
+        schedule_intervals({**data, "grid_only": True, "surplus": [0]})
+    with pytest.raises(InputError, match="15- or 60-minute"):
+        schedule_intervals({**data, "slot_minutes": 30, "grid_only": True})
+    with pytest.raises(InputError, match="explicitly select grid-only"):
+        schedule_intervals({**data, "grid_only": "true"})
+
+
+def test_hourly_interval_schedule_agrees_with_existing_mode() -> None:
+    data = {"prices": [0.4, 0.1], "duration": 1, "energy": 2, "surplus": [0, 1]}
+    old = schedule(data)
+    new = schedule_intervals({**data, "duration_slots": 1, "slot_minutes": 60})
+    assert old["best"] is not None
+    assert new["best"] is not None
+    assert new["best"]["start_slot"] == old["best"]["start_hour"]
+    assert new["best"]["cost"] == old["best"]["cost"]
+    assert new["saving"] == old["saving"]
+
+
+def test_quarter_hour_schedule_accepts_a_week_and_rejects_longer() -> None:
+    data = {
+        "slot_minutes": 15,
+        "prices": [0.2] * 672,
+        "duration_slots": 4,
+        "energy": 1,
+        "grid_only": True,
+    }
+    assert schedule_intervals(data)["valid_windows"] == 669
+    with pytest.raises(InputError, match="672"):
+        schedule_intervals({**data, "prices": [0.2] * 673})
+    with pytest.raises(InputError, match="168"):
+        schedule_intervals({**data, "slot_minutes": 60})
+
+
+def test_interval_schedule_respects_complete_operating_window() -> None:
+    data = {
+        "slot_minutes": 15,
+        "prices": [0, 0.4, 0.3, 0.2, 0],
+        "duration_slots": 2,
+        "energy": 2,
+        "grid_only": True,
+        "earliest_slot": 1,
+        "latest_slot": 4,
+        "reference_start_slot": 1,
+    }
+    result = schedule_intervals(data)
+    assert result["best"] is not None
+    assert result["best"]["start_slot"] == 2
+    assert result["best"]["end_slot"] == 4
+    assert result["valid_windows"] == 2
+    assert result["saving"] == pytest.approx(0.2)
+    assert schedule_intervals({**data, "latest_slot": 2})["best"] is None
+    assert schedule_intervals({**data, "reference_start_slot": 0})["reference"] is None
+    with pytest.raises(InputError, match="end after"):
+        schedule_intervals({**data, "earliest_slot": 3, "latest_slot": 3})
+    with pytest.raises(InputError):
+        schedule_intervals({**data, "earliest_slot": -1})
+
+
+def test_interval_schedule_uses_each_load_profile_slot() -> None:
+    data = {
+        "slot_minutes": 15,
+        "prices": [0.1, 0.8, 0.2],
+        "surplus": [0, 0, 0.5],
+        "feed_in": 0.05,
+        "duration_slots": 2,
+        "load_profile": [0, 1],
+    }
+    result = schedule_intervals(data)
+    assert result["best"] is not None
+    assert result["best"]["start_slot"] == 1
+    assert result["best"]["grid_kwh"] == 0.5
+    assert result["best"]["solar_kwh"] == 0.5
+    assert result["best"]["cost"] == pytest.approx(0.125)
+    assert result["reference"] is not None
+    assert result["reference"]["cost"] == pytest.approx(0.8)
+
+
+@pytest.mark.parametrize("profile", [[0], [0, None], [0, -1], [0, True]])
+def test_interval_schedule_rejects_invalid_load_profiles(profile: list[object]) -> None:
+    data = {
+        "slot_minutes": 15,
+        "prices": [0.1, 0.2],
+        "duration_slots": 2,
+        "grid_only": True,
+    }
+    with pytest.raises(InputError):
+        schedule_intervals({**data, "load_profile": profile})
+    with pytest.raises(InputError, match="not both"):
+        schedule_intervals({**data, "load_profile": [0, 1], "energy": 1})
 
 
 @pytest.mark.parametrize(
@@ -82,6 +224,43 @@ def test_economics_cash_flows_and_payback() -> None:
     assert result["discounted_payback_year"] == 4
 
 
+def test_internal_rate_of_return_and_ambiguous_cash_flows() -> None:
+    positive = economics({"investment": 100, "annual_saving": 110, "years": 1})
+    negative = economics({"investment": 100, "annual_saving": 50, "years": 1})
+    assert positive["irr_percent"] == pytest.approx(10)
+    assert negative["irr_percent"] == pytest.approx(-50)
+    assert economics({"investment": 100, "annual_saving": 1100, "years": 1})[
+        "irr_percent"
+    ] == pytest.approx(1000)
+    assert economics({"investment": 1, "annual_saving": 1 - 0.999, "years": 1})[
+        "irr_percent"
+    ] == pytest.approx(-99.9)
+    multi_year = economics({"investment": 100, "annual_saving": 60, "years": 2})
+    assert multi_year["irr_percent"] is not None
+    factor = 1 + multi_year["irr_percent"] / 100
+    assert -100 + 60 / factor + 60 / factor**2 == pytest.approx(0, abs=1e-9)
+    assert (
+        economics({"investment": 100, "annual_saving": 0, "years": 1})["irr_percent"]
+        is None
+    )
+    assert (
+        economics({"investment": 100, "annual_saving": 2000, "years": 1})["irr_percent"]
+        is None
+    )
+    assert (
+        economics(
+            {
+                "investment": 100,
+                "annual_saving": 230,
+                "years": 2,
+                "replacement_year": 2,
+                "replacement_cost": 264,
+            }
+        )["irr_percent"]
+        is None
+    )
+
+
 def test_economics_growth_and_no_payback() -> None:
     result = economics(
         {
@@ -96,6 +275,48 @@ def test_economics_growth_and_no_payback() -> None:
     assert result["payback_year"] is result["discounted_payback_year"] is None
     with pytest.raises(InputError):
         economics({"investment": 100, "annual_saving": 10, "replacement_cost": 5})
+
+
+def test_economics_optional_sensitivity_cases_preserve_realistic_result() -> None:
+    result = economics(
+        {
+            "investment": 1000,
+            "annual_saving": 150,
+            "pessimistic_annual_saving": 120,
+            "optimistic_annual_saving": 225,
+            "annual_cost": 10,
+            "years": 10,
+            "discount_pct": 5,
+        }
+    )
+    scenarios = result["scenarios"]
+    assert scenarios is not None
+    assert list(scenarios) == ["pessimistic", "realistic", "optimistic"]
+    assert scenarios["realistic"]["annual_saving"] == 150
+    assert scenarios["realistic"]["cash_flow"] == result["cash_flow"]
+    assert scenarios["pessimistic"]["payback_year"] == 10
+    assert scenarios["optimistic"]["payback_year"] == 5
+    assert (
+        scenarios["pessimistic"]["nominal_balance"][-1] < result["nominal_balance"][-1]
+    )
+    assert (
+        scenarios["optimistic"]["discounted_balance"][-1]
+        > result["discounted_balance"][-1]
+    )
+
+    with pytest.raises(InputError, match="both pessimistic and optimistic"):
+        economics(
+            {"investment": 100, "annual_saving": 20, "pessimistic_annual_saving": 10}
+        )
+    with pytest.raises(InputError, match="pessimistic <= realistic <= optimistic"):
+        economics(
+            {
+                "investment": 100,
+                "annual_saving": 20,
+                "pessimistic_annual_saving": 25,
+                "optimistic_annual_saving": 30,
+            }
+        )
 
 
 def test_tariff_comparison() -> None:

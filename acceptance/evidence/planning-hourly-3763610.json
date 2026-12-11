@@ -1,0 +1,49 @@
+{
+  "candidate": {
+    "commit": "376361082d22e91f41966957f44efce1e35c4fbb",
+    "archive_sha256": "b00ae8cc87f002bb306c544f4db551b8e010f6d0a7524c9e2af882e8eebfc14f"
+  },
+  "case": "hourly variable-load profile with bounded window",
+  "inputs": {
+    "slot_minutes": 60,
+    "duration_slots": 2,
+    "load_profile": [
+      1,
+      2
+    ],
+    "prices": [
+      0.2,
+      0.15,
+      0.05,
+      0.4
+    ],
+    "grid_only": true,
+    "earliest_slot": 1,
+    "latest_slot": 4
+  },
+  "expected": {
+    "valid_windows": 2,
+    "best": {
+      "start_slot": 1,
+      "end_slot": 3,
+      "cost": 0.25,
+      "grid_kwh": 3,
+      "solar_kwh": 0
+    }
+  },
+  "home_assistant": "2026.12.2",
+  "observed": {
+    "slot_minutes": 60,
+    "best": {
+      "start_slot": 1,
+      "end_slot": 3,
+      "cost": 0.25,
+      "grid_kwh": 3,
+      "solar_kwh": 0
+    },
+    "reference": null,
+    "saving": null,
+    "valid_windows": 2
+  },
+  "result": "pass"
+}

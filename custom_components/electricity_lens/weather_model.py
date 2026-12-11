@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from statistics import mean
 from typing import TypedDict, cast
@@ -12,6 +13,7 @@ HISTORY_DAYS = 28
 TEST_DAYS = 7
 HOURS = 24
 MIN_TRAIN = 14
+MIN_TEST = 5
 MIN_DEGREE_SPREAD = 2.0
 
 
@@ -32,6 +34,10 @@ class WeatherEstimate(TypedDict):
     test_days: int
     test_mae: float | None
     baseline_mae: float | None
+    test_rmse: float | None
+    baseline_rmse: float | None
+    test_bias: float | None
+    baseline_bias: float | None
     daily: list[float | None]
     extrapolated_days: list[int]
     total: float | None
@@ -90,8 +96,14 @@ def _fit(pairs: Sequence[tuple[float, float]]) -> HeatingModel | None:
     )
     if slope <= 0:
         return None
+    intercept = y_mean - slope * x_mean
+    if intercept < 0:
+        # With the intercept constrained to zero, refit the slope instead of
+        # retaining the unconstrained line's slope at a different intercept.
+        slope = sum(x * y for x, y in pairs) / sum(x * x for x in xs)
+        intercept = 0.0
     return {
-        "base_kwh": max(0.0, y_mean - slope * x_mean),
+        "base_kwh": intercept,
         "kwh_per_degree_day": slope,
         "min_degree_days": low,
         "max_degree_days": high,
@@ -136,9 +148,14 @@ def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
     baseline: list[float] = []
     if held_out is not None and testing:
         average = mean(y for _, y in training)
-        errors = [abs(_predict(held_out, x) - y) for x, y in testing]
-        baseline = [abs(average - y) for _, y in testing]
-    model = _fit(_pairs(demand, past)) if held_out is not None else None
+        errors = [_predict(held_out, x) - y for x, y in testing]
+        baseline = [average - y for _, y in testing]
+    # Keep the weather projection only when its untouched week demonstrates
+    # at least as much accuracy as the constant-demand baseline.
+    validated = len(errors) >= MIN_TEST and mean(map(abs, errors)) <= mean(
+        map(abs, baseline)
+    )
+    model = _fit(_pairs(demand, past)) if held_out is not None and validated else None
     predictions = [
         _predict(model, x) if model is not None and x is not None else None
         for x in future
@@ -154,8 +171,18 @@ def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
         "model": model,
         "train_days": len(training),
         "test_days": len(errors),
-        "test_mae": mean(errors) if errors else None,
-        "baseline_mae": mean(baseline) if baseline else None,
+        "test_mae": mean(map(abs, errors)) if errors else None,
+        "baseline_mae": mean(map(abs, baseline)) if baseline else None,
+        "test_rmse": math.hypot(*(error / math.sqrt(len(errors)) for error in errors))
+        if errors
+        else None,
+        "baseline_rmse": math.hypot(
+            *(error / math.sqrt(len(baseline)) for error in baseline)
+        )
+        if baseline
+        else None,
+        "test_bias": mean(errors) if errors else None,
+        "baseline_bias": mean(baseline) if baseline else None,
         "daily": predictions,
         "extrapolated_days": extrapolated,
         "total": sum(value for value in predictions if value is not None)

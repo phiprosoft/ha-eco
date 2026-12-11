@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import TypedDict, cast
 
-from .planning import MAX_HOURS, InputError
+from .planning import MAX_HOURS, MAX_QUARTER_HOURS, InputError
 
 MAX_ROWS = 1000
 
@@ -22,7 +22,7 @@ class ForecastInputs(TypedDict):
     surplus_hours: int | None
 
 
-def _hour(value: object) -> datetime:
+def _hour(value: object, *, minutes: int = 60) -> datetime:
     if not isinstance(value, str):
         raise InputError("Expected an ISO timestamp with UTC offset")
     try:
@@ -32,24 +32,54 @@ def _hour(value: object) -> datetime:
         moment = moment.astimezone(UTC)
     except (ValueError, OverflowError) as err:
         raise InputError("Invalid forecast timestamp") from err
-    if moment.minute or moment.second or moment.microsecond:
-        raise InputError("Expected a complete UTC hour")
+    if moment.minute % minutes or moment.second or moment.microsecond:
+        raise InputError(
+            "Expected a complete UTC hour"
+            if minutes == 60
+            else "Expected a complete UTC quarter-hour"
+        )
     return moment
 
 
 def _aligned(
-    raw: object, slots: dict[datetime, int], *, scale: float, nonnegative: bool
+    raw: object,
+    slots: dict[datetime, int],
+    *,
+    scale: float,
+    nonnegative: bool,
+    minutes: int = 60,
+    timestamp_field: object = None,
+    value_field: object = None,
 ) -> list[float | None]:
-    if not isinstance(raw, dict):
+    if isinstance(raw, dict):
+        mapping = cast(dict[object, object], raw)
+        if len(mapping) > MAX_ROWS:
+            raise InputError("Too many forecast values")
+        rows = list(mapping.items())
+    elif isinstance(raw, list) and minutes == 15:
+        if (
+            not isinstance(timestamp_field, str)
+            or not isinstance(value_field, str)
+            or not 1 <= len(timestamp_field) <= 100
+            or not 1 <= len(value_field) <= 100
+        ):
+            raise InputError("Select timestamp and value fields for forecast lists")
+        records = cast(list[object], raw)
+        if len(records) > MAX_ROWS:
+            raise InputError("Too many forecast values")
+        rows = [
+            (row.get(timestamp_field), row.get(value_field))
+            for item in records
+            if isinstance(item, dict)
+            for row in [cast(dict[object, object], item)]
+        ]
+    else:
         raise InputError("Expected an object mapping timestamps to numbers")
-    rows = cast(dict[object, object], raw)
-    if len(rows) > MAX_ROWS:
-        raise InputError("Too many forecast values")
     result: list[float | None] = [None] * len(slots)
     seen: set[int] = set()
-    for key, value in rows.items():
+    for key, value in rows:
         try:
-            index = slots.get(_hour(key))
+            index = slots.get(_hour(key, minutes=minutes))
         except InputError:
             continue
         if index is None:
@@ -118,6 +148,74 @@ def forecast_inputs(data: Mapping[str, object]) -> ForecastInputs:
         "surplus": surplus,
         "price_hours": sum(value is not None for value in prices),
         "surplus_hours": sum(value is not None for value in surplus)
+        if surplus is not None
+        else None,
+    }
+
+
+class IntervalForecastInputs(TypedDict):
+    """Quarter-hourly prices and optional surplus aligned to UTC slots."""
+
+    start: str
+    prices: list[float | None]
+    surplus: list[float | None] | None
+    price_slots: int
+    surplus_slots: int | None
+
+
+def forecast_interval_inputs(data: Mapping[str, object]) -> IntervalForecastInputs:
+    """Align explicit 15-minute forecast values without interpolation.
+
+    Surplus values represent energy per interval, not instantaneous power.
+    Duplicates, missing values and timestamps off the UTC grid are unavailable.
+
+    Raises:
+        InputError: The start, horizon, units or mapping format is invalid.
+    """
+    start = _hour(data.get("start"), minutes=15)
+    count = data.get("slots", 96)
+    if (
+        isinstance(count, bool)
+        or not isinstance(count, int)
+        or not 1 <= count <= MAX_QUARTER_HOURS
+    ):
+        raise InputError("Expected 1 to 672 forecast intervals")
+    try:
+        slots = {start + timedelta(minutes=15 * index): index for index in range(count)}
+    except OverflowError as err:
+        raise InputError("Forecast horizon outside supported dates") from err
+    price_unit = data.get("price_unit", "currency")
+    surplus_unit = data.get("surplus_unit", "kWh")
+    if price_unit not in ("currency", "cent") or surplus_unit not in ("kWh", "Wh"):
+        raise InputError("Unsupported forecast unit")
+    prices = _aligned(
+        data.get("prices"),
+        slots,
+        scale=0.01 if price_unit == "cent" else 1,
+        nonnegative=False,
+        minutes=15,
+        timestamp_field=data.get("price_timestamp_field"),
+        value_field=data.get("price_value_field"),
+    )
+    surplus = (
+        _aligned(
+            data["surplus"],
+            slots,
+            scale=0.001 if surplus_unit == "Wh" else 1,
+            nonnegative=True,
+            minutes=15,
+            timestamp_field=data.get("surplus_timestamp_field"),
+            value_field=data.get("surplus_value_field"),
+        )
+        if "surplus" in data
+        else None
+    )
+    return {
+        "start": start.isoformat(),
+        "prices": prices,
+        "surplus": surplus,
+        "price_slots": sum(value is not None for value in prices),
+        "surplus_slots": sum(value is not None for value in surplus)
         if surplus is not None
         else None,
     }

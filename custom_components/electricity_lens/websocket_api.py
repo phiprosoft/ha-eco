@@ -44,20 +44,31 @@ from .coordinator import (
     CATEGORY_FIGURES,
     UNCOMPARED_FIGURES,
     ElectricityLensCoordinator,
+    computed_hourly_query,
+    restore_computed_zeros,
 )
-from .forecast_inputs import forecast_inputs, solar_estimate
-from .operation import analyze_operation
-from .planning import InputError, economics, emissions, schedule, tariffs
+from .forecast_inputs import forecast_inputs, forecast_interval_inputs, solar_estimate
+from .operation import analyze_operation, analyze_power_operation
+from .planning import (
+    InputError,
+    economics,
+    emissions,
+    schedule,
+    schedule_intervals,
+    tariffs,
+)
 from .profiles import validate_profile
-from .references import compare_reference, reference_catalog
+from .references import compare_reference, match_reference, reference_catalog
 from .sources import (
     EnergyInterfaceError,
     EnergySetup,
     async_get_energy_setup,
     async_hourly_changes,
+    async_power_changes,
     async_solar_hourly_maps,
     category_statistic_id,
     device_area,
+    device_identity,
     household_statistic_id,
     saving_statistic_id,
 )
@@ -72,6 +83,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_decision)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_profile)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_operation)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_reference_match)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_pv_forecast)  # pyright: ignore[reportUnknownMemberType]
 
 
@@ -319,6 +331,7 @@ _ANALYTICS_FIGURES = frozenset(
         "export",
         "saving",
         "import_cost",
+        "cheap_saving",
         "distance",
         "charge",
         "discharge",
@@ -411,16 +424,67 @@ async def async_read_analytics(
     end: float,
     *,
     scale: float,
+    coordinator: ElectricityLensCoordinator,
 ) -> Analytics:
     """Read each unique statistic once and calculate a read-only forecast."""
-    all_ids = list(dict.fromkeys([*ids, *denominator_ids]))
-    rows = await async_hourly_changes(hass, all_ids, start, end)
-    numerator = hourly_totals(rows, ids, start)
-    if denominator_ids:
-        return analyze_ratio(
-            numerator, hourly_totals(rows, denominator_ids, start), scale=scale
+    results = await async_read_analytics_batch(
+        hass,
+        {"result": (ids, denominator_ids, scale)},
+        start,
+        end,
+        coordinator=coordinator,
+    )
+    return results["result"]
+
+
+async def async_read_analytics_batch(
+    hass: HomeAssistant,
+    selections: dict[str, tuple[list[str], list[str], float]],
+    start: float,
+    end: float,
+    *,
+    coordinator: ElectricityLensCoordinator | None = None,
+) -> dict[str, Analytics]:
+    """Calculate several figures from one read of their unique statistics."""
+    tariff_saving_id = household_statistic_id(GRID_CHEAP_SAVING)
+    grid_hours_id = household_statistic_id(GRID_HOURS)
+    needs_tariff_coverage = any(
+        ids == [tariff_saving_id] and not denominator_ids
+        for ids, denominator_ids, _scale in selections.values()
+    )
+    all_ids = list(
+        dict.fromkeys(
+            statistic_id
+            for ids, denominator_ids, _scale in selections.values()
+            for statistic_id in [*ids, *denominator_ids]
         )
-    return analyze(numerator)
+    )
+    if needs_tariff_coverage and grid_hours_id not in all_ids:
+        all_ids.append(grid_hours_id)
+    if not all_ids:
+        return {}
+    query_ids, evidence = computed_hourly_query(all_ids, coordinator)
+    rows = await async_hourly_changes(hass, query_ids, start, end)
+    restore_computed_zeros(rows, evidence, tariff_saving=needs_tariff_coverage)
+    results: dict[str, Analytics] = {}
+    for key, (ids, denominator_ids, scale) in selections.items():
+        if ids == [tariff_saving_id] and not denominator_ids:
+            savings = rows.get(tariff_saving_id, {})
+            calculated_hours = rows.get(grid_hours_id, {})
+            numerator = [
+                savings.get(hour, 0.0) if calculated_hours.get(hour) == 1.0 else None
+                for hour in (start + index * 3600 for index in range(HISTORY_DAYS * 24))
+            ]
+        else:
+            numerator = hourly_totals(rows, ids, start)
+        results[key] = (
+            analyze_ratio(
+                numerator, hourly_totals(rows, denominator_ids, start), scale=scale
+            )
+            if denominator_ids
+            else analyze(numerator)
+        )
+    return results
 
 
 @websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
@@ -489,7 +553,13 @@ async def ws_analytics(
     end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     start = end - timedelta(days=HISTORY_DAYS)
     result = await async_read_analytics(
-        hass, ids, denominator_ids, start.timestamp(), end.timestamp(), scale=scale
+        hass,
+        ids,
+        denominator_ids,
+        start.timestamp(),
+        end.timestamp(),
+        scale=scale,
+        coordinator=coordinator,
     )
     recent = result["recent_week"]
     projected = result["scenario_30_days"]
@@ -526,16 +596,19 @@ async def ws_analytics(
 
 _DECISIONS = {
     "schedule": schedule,
+    "schedule_intervals": schedule_intervals,
     "economics": economics,
     "tariffs": tariffs,
     "emissions": emissions,
     "forecast_inputs": forecast_inputs,
+    "forecast_interval_inputs": forecast_interval_inputs,
     "weather_estimate": weather_estimate,
     "battery_analysis": battery_analysis,
     "reference_catalog": reference_catalog,
+    "match_reference": match_reference,
     "compare_reference": compare_reference,
 }
-_MAX_DECISION_PAYLOAD = 32_000
+_MAX_DECISION_PAYLOAD = 128_000
 
 
 @websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
@@ -669,7 +742,7 @@ async def ws_operation(
     connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
     msg: dict[str, Any],
 ) -> None:
-    """Analyze the hourly operating periods of a configured individual device."""
+    """Analyze bounded operating periods from power or hourly statistics."""
     entries = hass.config_entries.async_loaded_entries(DOMAIN)
     if not entries:
         connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
@@ -693,17 +766,93 @@ async def ws_operation(
     if device is None:
         connection.send_error(msg["id"], "unknown_device", "Unknown individual device")
         return
-    end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    start = end - timedelta(days=HISTORY_DAYS)
-    rows = await async_hourly_changes(
-        hass, [device.stat], start.timestamp(), end.timestamp()
-    )
-    result = analyze_operation(
-        hourly_totals(rows, [device.stat], start.timestamp()), threshold
-    )
+    power_start = None
+    if device.power:
+        end = dt_util.utcnow()
+        power_start = end - timedelta(days=7)
+        samples = await async_power_changes(
+            hass, device.power, power_start.timestamp(), end.timestamp()
+        )
+    else:
+        samples = []
+    power_result = None
+    if len(samples) >= 2:
+        try:
+            power_result = analyze_power_operation(samples, threshold)
+        except ValueError:
+            power_result = None
+    if (
+        power_result is not None
+        and power_result["valid_hours"] > 0
+        and power_start is not None
+    ):
+        # Coverage is relative to the requested seven-day window, including
+        # unobserved time before the first and after the last sample.
+        power_result["hours"] = 7 * 24
+        result = power_result
+        method = "power_sensor"
+        history_start = power_start
+    else:
+        end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+        start = end - timedelta(days=HISTORY_DAYS)
+        rows = await async_hourly_changes(
+            hass, [device.stat], start.timestamp(), end.timestamp()
+        )
+        result = analyze_operation(
+            hourly_totals(rows, [device.stat], start.timestamp()), threshold
+        )
+        method = "hourly_statistics"
+        history_start = start
     connection.send_result(
         msg["id"],
-        {**result, "history_start": start.isoformat(), "threshold_watts": threshold},
+        {
+            **result,
+            "history_start": history_start.isoformat(),
+            "threshold_watts": threshold,
+            "method": method,
+        },
+    )
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/reference_match",
+        probatio.Required("area"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_reference_match(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Suggest a catalogue reference using the configured meter's registry device."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
+        return
+    coordinator: ElectricityLensCoordinator = entries[0].runtime_data
+    try:
+        setup = coordinator.setup or await async_get_energy_setup(hass)
+    except EnergyInterfaceError as err:
+        connection.send_error(msg["id"], "energy_interface", str(err))
+        return
+    devices = [item for item in setup.devices if device_area(item.stat) == msg["area"]]
+    if not devices:
+        connection.send_error(msg["id"], "unknown_device", "Unknown individual device")
+        return
+    if len(devices) != 1:
+        connection.send_error(msg["id"], "ambiguous_device", "Ambiguous device area")
+        return
+    identity = device_identity(hass, devices[0].stat)
+    try:
+        matched = match_reference(
+            {"brand": identity[0], "model": identity[1]} if identity else {}
+        )
+    except InputError:
+        matched = {"reference": None, "candidates": 0}
+    connection.send_result(
+        msg["id"], {**matched, "identity_available": identity is not None}
     )
 
 

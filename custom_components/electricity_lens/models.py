@@ -7,6 +7,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from math import isfinite
 from typing import Any, cast
 
 from .calculation import Timeline, historical_category_saving
@@ -482,6 +483,8 @@ class CategoryResult:
     investment: float | None = None
     payback: float | None = None
     per_year: float | None = None
+    projected_per_year: float | None = None
+    projection_days: int | None = None
     years_left: float | None = None
     annual_return: float | None = None
     counting_since: datetime | None = None
@@ -550,7 +553,17 @@ class PaybackData:
         yearly = [result.per_year for result in self._compared]
         if self.balance is None or None in yearly:
             return None
-        return sum(value or 0.0 for value in yearly)
+        total = sum(value or 0.0 for value in yearly)
+        return total if isfinite(total) else None
+
+    @property
+    def projected_per_year(self) -> float | None:
+        """Return the annualized estimate only when every area has one."""
+        yearly = [result.projected_per_year for result in self._compared]
+        if self.balance is None or None in yearly:
+            return None
+        total = sum(value or 0.0 for value in yearly)
+        return total if isfinite(total) else None
 
     @property
     def payback(self) -> float | None:

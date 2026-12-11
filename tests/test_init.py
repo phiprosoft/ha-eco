@@ -11,6 +11,7 @@ from homeassistant.components.recorder import get_instance  # pyright: ignore[re
 from homeassistant.components.recorder.statistics import (
     get_metadata,
 )
+from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -39,7 +40,7 @@ from custom_components.electricity_lens.coordinator import (
     value_with_entity,
 )
 from custom_components.electricity_lens.models import CategoryConfig, CategoryState
-from custom_components.electricity_lens.sensor import AnalyticsSensor
+from custom_components.electricity_lens.sensor import AnalyticsSensor, _analytics_cache
 from custom_components.electricity_lens.sources import EnergyInterfaceError
 
 from .conftest import (
@@ -130,6 +131,18 @@ async def test_savings(hass: HomeAssistant, config_entry: MockConfigEntry) -> No
     assert annual_return.state == "unknown"
     assert annual_return.attributes["surplus"] is None
     assert _state(hass, "sensor.solar_saving_per_year").state == "unknown"
+    projected_sensor = next(
+        (
+            entity
+            for entity in er.async_entries_for_config_entry(
+                er.async_get(hass), config_entry.entry_id
+            )
+            if entity.unique_id.endswith("_projected_saving_per_year")
+        ),
+        None,
+    )
+    assert projected_sensor is not None
+    assert _state(hass, projected_sensor.entity_id).state == "unknown"
 
     total = COUNTED * (PV_PER_HOUR + HEAT_PUMP_PER_HOUR + WALLBOX_PER_HOUR)
     assert float(
@@ -139,6 +152,7 @@ async def test_savings(hass: HomeAssistant, config_entry: MockConfigEntry) -> No
     assert balance.attributes["saved"] == pytest.approx(total)
     assert balance.attributes["invested"] == 19000
     assert balance.attributes["per_year"] is None
+    assert balance.attributes["projected_per_year"] is None
     assert balance.attributes["payback"] == pytest.approx(total / 19000 * 100)
     assert balance.attributes["years_left"] is None
 
@@ -1577,7 +1591,35 @@ async def test_analytics_sensor(
     attributes = forecast.extra_state_attributes
     assert attributes is not None
     assert attributes["coverage_percent"] == 100
+    assert attributes["bias"] == 0
+    assert attributes["range_test_days"] == 7
+    assert attributes["range_test_hits"] == 7
+    assert attributes["range_test_percent"] == 100
+    assert attributes["out_of_range_dates"] == []
+    assert attributes["out_of_range_days"] == 0
+    assert attributes["has_out_of_range_days"] is False
 
+    cache = _analytics_cache(coordinator)
+    peer = AnalyticsSensor(
+        coordinator,
+        config_entry.entry_id,
+        area_id="household",
+        area_name="Household",
+        figure="energy",
+    )
+    cache.entities[("household", "energy")] = peer
+    cache.updated_at = None
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ) as query:
+        await forecast.async_update()
+        await peer.async_update()
+    query.assert_awaited_once()
+    assert peer.native_value == forecast.native_value
+
+    cache.entities.clear()
+    cache.updated_at = None
     with patch(
         "custom_components.electricity_lens.sensor.async_figures",
         side_effect=EnergyInterfaceError("moved"),
@@ -1585,6 +1627,7 @@ async def test_analytics_sensor(
         await forecast.async_update()
     assert forecast.native_value is None
 
+    cache.updated_at = None
     with patch(
         "custom_components.electricity_lens.sensor.async_figures",
         return_value={"calculating": True},
@@ -1592,6 +1635,7 @@ async def test_analytics_sensor(
         await forecast.async_update()
     assert forecast.native_value is None
 
+    cache.updated_at = None
     with patch(
         "custom_components.electricity_lens.sensor.async_figures",
         return_value={"calculating": False, "areas": []},
@@ -1607,3 +1651,188 @@ async def test_analytics_sensor(
         figure="battery_throughput_ratio",
     )
     assert battery.native_unit_of_measurement == "%"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics_sensor_reports_out_of_range_dates(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    await setup_entry(hass, config_entry)
+    forecast = AnalyticsSensor(
+        config_entry.runtime_data,
+        config_entry.entry_id,
+        area_id="household",
+        area_name="Household",
+        figure="energy",
+    )
+
+    # Arrange: make every day in the latest week exceed the previous three
+    # observations for its weekday.
+    async def anomalous_hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {
+            ids[0]: {
+                start + hour * 3600: 2.0 if hour >= 21 * 24 else 1.0
+                for hour in range(672)
+            }
+        }
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=anomalous_hourly,
+    ):
+        # Act: calculate the forecast and its historical range check.
+        await forecast.async_update()
+
+    # Assert: expose the matching UTC dates for Home Assistant automations.
+    attributes = forecast.extra_state_attributes
+    assert attributes is not None
+    forecast_start = datetime.fromisoformat(attributes["forecast_start"])
+    assert attributes["out_of_range_dates"] == [
+        (forecast_start - timedelta(days=7 - offset)).date().isoformat()
+        for offset in range(7)
+    ]
+    assert attributes["out_of_range_days"] == 7
+    assert attributes["has_out_of_range_days"] is True
+    assert attributes["forecast_interval_level_percent"] == 90
+    assert attributes["forecast_interval_samples"] == 28
+    assert attributes["forecast_low"] == [6] * 7
+    assert attributes["forecast_high"] == [54] * 7
+    assert attributes["interval_test_days"] == 7
+    assert attributes["interval_test_hits"] == 0
+    assert attributes["interval_test_percent"] == 0
+
+    _analytics_cache(forecast._coordinator).updated_at = None
+
+    # Arrange: remove all recorded hours so that there are no comparable days.
+    async def missing(
+        _hass: HomeAssistant, _ids: list[str], _start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {}
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=missing,
+    ):
+        # Act: recalculate with no history.
+        await forecast.async_update()
+
+    # Assert: keep absent evidence unknown rather than presenting it as zero.
+    attributes = forecast.extra_state_attributes
+    assert attributes is not None
+    assert attributes["out_of_range_dates"] is None
+    assert attributes["out_of_range_days"] is None
+    assert attributes["has_out_of_range_days"] is None
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics_sensor_cache_tracks_enabled_entities(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    await setup_entry(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    forecast = AnalyticsSensor(
+        coordinator,
+        config_entry.entry_id,
+        area_id="household",
+        area_name="Household",
+        figure="energy",
+    )
+    cache = _analytics_cache(coordinator)
+    cache.updated_at = datetime.now().astimezone()
+
+    with (
+        patch.object(SensorEntity, "async_added_to_hass", new=AsyncMock()),
+        patch.object(SensorEntity, "async_will_remove_from_hass", new=AsyncMock()),
+    ):
+        await forecast.async_added_to_hass()
+        assert cache.entities[("household", "energy")] is forecast
+        assert cache.updated_at is None
+
+        cache.updated_at = datetime.now().astimezone()
+        await forecast.async_will_remove_from_hass()
+
+    assert ("household", "energy") not in cache.entities
+    assert cache.updated_at is None
+
+
+@pytest.mark.usefixtures("energy")
+async def test_cost_analytics_sensor_exposes_saved_budget_status(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    await setup_entry(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    forecast = AnalyticsSensor(
+        coordinator,
+        config_entry.entry_id,
+        area_id="household",
+        area_name="Household",
+        figure="cost",
+    )
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {
+            statistic_id: {start + hour * 3600: 1.0 for hour in range(672)}
+            for statistic_id in ids
+        }
+
+    with (
+        patch.object(
+            coordinator.profiles,
+            "async_get",
+            new=AsyncMock(return_value={"budget": 700.0}),
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            side_effect=hourly,
+        ),
+    ):
+        await forecast.async_update()
+
+    attributes = forecast.extra_state_attributes
+    assert attributes is not None
+    assert attributes["scenario_30_days"] == 720
+    assert attributes["budget"] == 700
+    assert attributes["budget_exceeded"] is True
+
+    with (
+        patch.object(
+            coordinator.profiles,
+            "async_get",
+            new=AsyncMock(return_value={"budget": 720.0}),
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            side_effect=hourly,
+        ),
+    ):
+        await forecast.async_update()
+    attributes = forecast.extra_state_attributes
+    assert attributes is not None
+    assert attributes["budget_exceeded"] is False
+
+    _analytics_cache(coordinator).updated_at = None
+
+    async def missing(
+        _hass: HomeAssistant, _ids: list[str], _start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {}
+
+    with (
+        patch.object(
+            coordinator.profiles,
+            "async_get",
+            new=AsyncMock(return_value={"budget": 700.0}),
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            side_effect=missing,
+        ),
+    ):
+        await forecast.async_update()
+    attributes = forecast.extra_state_attributes
+    assert attributes is not None
+    assert attributes["budget_exceeded"] is None

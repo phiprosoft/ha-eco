@@ -164,5 +164,5 @@ function titles(): string {
 test("the titles are the ones in titles.snapshot.md", () => {
   const now = titles();
   if (process.env.UPDATE_SNAPSHOT) writeFileSync(SNAPSHOT, now);
-  assert.equal(now, readFileSync(SNAPSHOT, "utf8"));
+  assert.equal(now, readFileSync(SNAPSHOT, "utf8").replace(/\r\n/g, "\n"));
 });

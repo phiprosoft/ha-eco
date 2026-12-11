@@ -1,0 +1,58 @@
+{
+  "candidate": {
+    "commit": "376361082d22e91f41966957f44efce1e35c4fbb",
+    "archive_sha256": "b00ae8cc87f002bb306c544f4db551b8e010f6d0a7524c9e2af882e8eebfc14f"
+  },
+  "case": "quarter-hour planning",
+  "inputs": {
+    "slot_minutes": 15,
+    "duration_slots": 2,
+    "energy": 1,
+    "prices": [
+      0.4,
+      null,
+      -0.2,
+      0.1,
+      0.3
+    ],
+    "surplus": [
+      0,
+      0,
+      0,
+      0.5,
+      0
+    ],
+    "feed_in": 0.05
+  },
+  "expected": {
+    "slot_minutes": 15,
+    "valid_windows": 2,
+    "reference": null,
+    "saving": null,
+    "best": {
+      "start_slot": 2,
+      "end_slot": 4,
+      "cost": -0.075,
+      "grid_kwh": 0.5,
+      "solar_kwh": 0.5
+    }
+  },
+  "home_assistant": "2026.12.2",
+  "observed": {
+    "result": {
+      "slot_minutes": 15,
+      "best": {
+        "start_slot": 2,
+        "end_slot": 4,
+        "cost": -0.07500000000000001,
+        "grid_kwh": 0.5,
+        "solar_kwh": 0.5
+      },
+      "reference": null,
+      "saving": null,
+      "valid_windows": 2
+    },
+    "currency": "EUR"
+  },
+  "result": "pass"
+}

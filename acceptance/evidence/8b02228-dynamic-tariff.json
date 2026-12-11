@@ -1,0 +1,70 @@
+{
+  "candidate": {
+    "commit": "8b0222825a955209efdb8e4551f5d48e8163eb12",
+    "archive_sha256": "5f6ba0dc92fe41224cf9cc4e72327671935dea28dd8b455d3ea64d70fdd92ac8"
+  },
+  "case": "dynamic negative tariff through Home Assistant Recorder",
+  "inputs": {
+    "energy_statistic": "sensor.synthetic_grid_import",
+    "fixture": "1 kWh at 03:00 and 15:00 UTC each day",
+    "price_profile": "EUR 0.20 normally, -0.10 at 03:00, EUR 0.40 at 15:00 UTC",
+    "expected_daily_grid_cost_eur": 0.3,
+    "expected_daily_tariff_saving_eur": 0.1
+  },
+  "home_assistant": "2026.12.2",
+  "dynamic_levels": {
+    "cheap": 1796871600.0,
+    "expensive": 1796914800.0
+  },
+  "dynamic_cost_report": {
+    "start": "2026-12-09T01:00:00+01:00",
+    "end": "2026-12-10T01:00:00+01:00",
+    "total": 0.3000000000000007,
+    "complete": true,
+    "expected_days": 1,
+    "complete_days": 1,
+    "coverage_percent": 100.0,
+    "daily": [
+      {
+        "date": "2026-12-09",
+        "value": 0.3000000000000007,
+        "complete": true
+      }
+    ]
+  },
+  "dynamic_tariff_saving_report": {
+    "start": "2026-12-09T01:00:00+01:00",
+    "end": "2026-12-10T01:00:00+01:00",
+    "total": 0.09999999999999964,
+    "complete": true,
+    "expected_days": 1,
+    "complete_days": 1,
+    "coverage_percent": 100.0,
+    "daily": [
+      {
+        "date": "2026-12-09",
+        "value": 0.09999999999999964,
+        "complete": true
+      }
+    ]
+  },
+  "dynamic_result": "pass",
+  "restored_fixed_price": true,
+  "restored_fixed_cost_report": {
+    "start": "2026-12-09T01:00:00+01:00",
+    "end": "2026-12-10T01:00:00+01:00",
+    "total": 0.6000000000000014,
+    "complete": true,
+    "expected_days": 1,
+    "complete_days": 1,
+    "coverage_percent": 100.0,
+    "daily": [
+      {
+        "date": "2026-12-09",
+        "value": 0.6000000000000014,
+        "complete": true
+      }
+    ]
+  },
+  "restore_result": "pass"
+}

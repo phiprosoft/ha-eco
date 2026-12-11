@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any
+import json
+from dataclasses import replace
+from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
@@ -10,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.electricity_lens.sources import EnergyInterfaceError
+from custom_components.electricity_lens.websocket_api import async_read_analytics_batch
 
 from .conftest import (
     HEAT_PUMP_DATA,
@@ -26,6 +29,41 @@ async def _figures(hass: HomeAssistant, hass_ws_client: WebSocketGenerator) -> A
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "electricity_lens/figures"})
     return await client.receive_json()
+
+
+async def test_analytics_batch_reads_union_once() -> None:
+    start = 1_704_067_200.0
+    requested: list[str] = []
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], first: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        requested.extend(ids)
+        return {
+            statistic_id: {
+                first + hour * 3600: (2.0 if statistic_id == "energy" else 1.0)
+                for hour in range(672)
+            }
+            for statistic_id in ids
+        }
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        results = await async_read_analytics_batch(
+            cast(HomeAssistant, object()),
+            {
+                "energy": (["energy"], [], 1.0),
+                "ratio": (["ratio"], ["energy"], 2.0),
+            },
+            start,
+            start + 28 * 24 * 3600,
+        )
+
+    assert requested == ["energy", "ratio"]
+    assert results["energy"]["next_week_total"] == 336
+    assert results["ratio"]["next_week_total"] == 1
 
 
 @pytest.mark.usefixtures("energy")
@@ -122,6 +160,8 @@ async def test_figures_levels(
     assert areas["grid"]["statistics"]["cheap_saving"] == [
         "electricity_lens:grid_cheap_saving"
     ]
+    analytics_areas = {area["id"]: area for area in result["analytics_areas"]}
+    assert "cheap_saving" in analytics_areas["grid"]["figures"]
     assert areas["heat_pump"]["statistics"]["cheap_cost"] == [
         "electricity_lens:device_sensor_heat_pump_cheap_cost"
     ]
@@ -335,8 +375,22 @@ async def test_analytics(
     async def hourly(
         _hass: HomeAssistant, ids: list[str], start: float, _end: float
     ) -> dict[str, dict[float, float]]:
-        assert ids == ["electricity_lens:household_energy"]
-        return {ids[0]: {start + hour * 3600: 1.0 for hour in range(672)}}
+        assert set(ids) == {
+            "electricity_lens:household_energy",
+            "electricity_lens:grid_hours",
+            "sensor.grid_import",
+            "sensor.grid_export",
+            "sensor.solar",
+        }
+        hours = [start + hour * 3600 for hour in range(672)]
+        changed = {hour: 1.0 for hour in hours if (hour - start) % 43200 == 0}
+        return {
+            "electricity_lens:household_energy": changed,
+            "electricity_lens:grid_hours": dict.fromkeys(hours, 1.0),
+            "sensor.grid_import": dict.fromkeys(hours, 0.0) | changed,
+            "sensor.grid_export": dict.fromkeys(hours, 0.0),
+            "sensor.solar": dict.fromkeys(hours, 0.0),
+        }
 
     with patch(
         "custom_components.electricity_lens.websocket_api.async_hourly_changes",
@@ -346,10 +400,10 @@ async def test_analytics(
     assert response["success"]
     result = response["result"]
     assert result["reference"] == 100
-    assert result["reference_difference"] == 68
+    assert result["reference_difference"] == -86
     assert result["valid_hours"] == 672
-    assert result["next_week"] == [24] * 7
-    assert result["next_week_total"] == 168
+    assert result["next_week"] == [2] * 7
+    assert result["next_week_total"] == 14
     assert result["mae"] == 0
     assert result["model"] == "weekday_mean"
 
@@ -410,6 +464,47 @@ async def test_analytics_ratio(
 
 
 @pytest.mark.usefixtures("energy")
+async def test_analytics_tariff_saving_uses_existing_grid_statistic(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    entry = make_entry(("pv", PV_DATA))
+    await setup_entry(hass, entry)
+    entry.runtime_data.household_state.levels = {"cheap": 1_700_000_000.0}
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        assert set(ids) == {
+            "electricity_lens:grid_cheap_saving",
+            "electricity_lens:grid_hours",
+        }
+        tariff_saving = {start + hour * 3600: 0.1 for hour in range(672)}
+        calculated_hours = {
+            start + hour * 3600: 1.0 for hour in range(672) if hour != 2
+        }
+        return {
+            "electricity_lens:grid_cheap_saving": tariff_saving,
+            "electricity_lens:grid_hours": calculated_hours,
+        }
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await _analytics(hass, hass_ws_client, "grid", "cheap_saving")
+
+    assert response["success"]
+    result = response["result"]
+    assert result["figure"] == "cheap_saving"
+    assert result["valid_hours"] == 671
+    assert result["complete_days"] == 27
+    assert result["daily_history"][0] is None
+    assert result["recent_week"] == pytest.approx(16.8)
+    assert result["next_week_total"] == pytest.approx(16.8)
+    assert result["scenario_30_days"] == pytest.approx(72)
+
+
+@pytest.mark.usefixtures("energy")
 async def test_analytics_battery(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
@@ -464,12 +559,75 @@ async def test_decision_command(
     assert response["success"]
     assert response["result"]["result"]["best"]["start_hour"] == 1
 
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "schedule_intervals",
+            "payload": '{"prices":[0.4,0.1],"duration_slots":1,"energy":1,"slot_minutes":15,"grid_only":true}',
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["best"]["start_slot"] == 1
+
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "forecast_interval_inputs",
+            "payload": '{"start":"2026-10-25T00:15:00Z","slots":1,"prices":{"2026-10-25T00:15:00Z":0.2}}',
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["prices"] == [0.2]
+
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "forecast_interval_inputs",
+            "payload": json.dumps(
+                {
+                    "start": "2026-10-25T00:15:00Z",
+                    "slots": 1,
+                    "price_timestamp_field": "start",
+                    "price_value_field": "price",
+                    "prices": [{"start": "2026-10-25T00:15:00Z", "price": -0.1}],
+                }
+            ),
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["prices"] == [-0.1]
+
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "economics",
+            "payload": '{"investment":100,"annual_saving":110,"years":1}',
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["irr_percent"] == pytest.approx(10)
+
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
+            "mode": "match_reference",
+            "payload": '{"brand":"Beko","model":"BDIS36120Q 7671502635"}',
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["reference"]["id"] == "1288108"
+
     for mode, payload in (
         ("wrong", "{}"),
         ("schedule", "[]"),
         ("schedule", "not-json"),
         ("schedule", "{}"),
-        ("schedule", " " * 32001),
+        ("schedule", " " * 128001),
     ):
         await client.send_json_auto_id(
             {"type": "electricity_lens/decision", "mode": mode, "payload": payload}
@@ -566,6 +724,71 @@ async def test_profile_not_loaded(
 
 
 @pytest.mark.usefixtures("energy")
+async def test_registered_reference_match(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    client = await hass_ws_client(hass)
+
+    async def command(area: str) -> Any:
+        await client.send_json_auto_id(
+            {"type": "electricity_lens/reference_match", "area": area}
+        )
+        return await client.receive_json()
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.device_identity",
+        return_value=("Beko", "BDIS36120Q 7671502635"),
+    ) as identity:
+        response = await command("device_sensor_washer")
+    identity.assert_called_once_with(hass, "sensor.washer")
+    assert response["result"]["reference"]["id"] == "1288108"
+    assert response["result"]["identity_available"] is True
+    with patch(
+        "custom_components.electricity_lens.websocket_api.device_identity",
+        return_value=None,
+    ):
+        response = await command("device_sensor_washer")
+    assert response["result"] == {
+        "identity_available": False,
+        "reference": None,
+        "candidates": 0,
+    }
+    with patch(
+        "custom_components.electricity_lens.websocket_api.device_identity",
+        return_value=("x" * 201, "Model"),
+    ):
+        response = await command("device_sensor_washer")
+    assert response["result"]["identity_available"] is True
+    assert response["result"]["reference"] is None
+    assert (await command("household"))["error"]["code"] == "unknown_device"
+    with (
+        patch(
+            "custom_components.electricity_lens.websocket_api.device_area",
+            return_value="collision",
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.device_identity"
+        ) as identity,
+    ):
+        assert (await command("collision"))["error"]["code"] == "ambiguous_device"
+        identity.assert_not_called()
+
+
+async def test_registered_reference_match_not_loaded(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "electricity_lens", {})
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {"type": "electricity_lens/reference_match", "area": "device_sensor_washer"}
+    )
+    assert (await client.receive_json())["error"]["code"] == "not_loaded"
+
+
+@pytest.mark.usefixtures("energy")
 async def test_device_operation(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
@@ -600,6 +823,101 @@ async def test_device_operation(
     assert (await command("device_sensor_washer", "nan"))["error"]["code"] == (
         "invalid_input"
     )
+
+
+@pytest.mark.usefixtures("energy")
+async def test_device_operation_uses_power_history_when_available(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    coordinator = hass.config_entries.async_loaded_entries("electricity_lens")[
+        0
+    ].runtime_data
+    setup = coordinator.setup
+    assert setup is not None
+    washer = setup.device("sensor.washer")
+    assert washer is not None
+    coordinator.setup = replace(
+        setup,
+        devices=tuple(
+            replace(device, power="sensor.washer_power")
+            if device.stat == washer.stat
+            else device
+            for device in setup.devices
+        ),
+    )
+    client = await hass_ws_client(hass)
+    samples = [(0, 0), (60, 200), (120, 200), (180, 0), (240, 0)]
+    with (
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_power_changes",
+            return_value=samples,
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            side_effect=AssertionError("Power history should be preferred"),
+        ),
+    ):
+        await client.send_json_auto_id(
+            {
+                "type": "electricity_lens/operation",
+                "area": "device_sensor_washer",
+                "threshold": "100",
+            }
+        )
+        response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["method"] == "power_sensor"
+    assert response["result"]["hours"] == 168
+    assert response["result"]["valid_hours"] == pytest.approx(4 / 60)
+    assert response["result"]["periods"][0]["energy_kwh"] == pytest.approx(
+        0.0066667, abs=1e-7
+    )
+
+
+@pytest.mark.usefixtures("energy")
+async def test_device_operation_falls_back_when_power_history_is_unusable(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    coordinator = hass.config_entries.async_loaded_entries("electricity_lens")[
+        0
+    ].runtime_data
+    setup = coordinator.setup
+    assert setup is not None
+    washer = setup.device("sensor.washer")
+    assert washer is not None
+    coordinator.setup = replace(
+        setup,
+        devices=tuple(
+            replace(device, power="sensor.washer_power")
+            if device.stat == washer.stat
+            else device
+            for device in setup.devices
+        ),
+    )
+    client = await hass_ws_client(hass)
+    with (
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_power_changes",
+            return_value=[(0, None), (1, None)],
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            return_value={},
+        ),
+    ):
+        await client.send_json_auto_id(
+            {
+                "type": "electricity_lens/operation",
+                "area": "device_sensor_washer",
+                "threshold": "100",
+            }
+        )
+        response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["method"] == "hourly_statistics"
+    assert response["result"]["hours"] == 28 * 24
 
 
 @pytest.mark.usefixtures("energy")

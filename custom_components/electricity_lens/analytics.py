@@ -14,6 +14,8 @@ DAYS_PER_WEEK = 7
 HISTORY_DAYS = 28
 HOUR = 3600
 MIN_SAMPLES = 2
+MIN_INTERVAL_SAMPLES = 14
+INTERVAL_LEVEL_PERCENT = 90
 
 
 class Analytics(TypedDict):
@@ -30,6 +32,11 @@ class Analytics(TypedDict):
     mae: float | None
     rmse: float | None
     bias: float | None
+    rolling_test_windows: int
+    rolling_test_days: int
+    rolling_mae: float | None
+    rolling_rmse: float | None
+    rolling_bias: float | None
     coverage_percent: float
     complete_days: int
     daily_history: list[float | None]
@@ -37,6 +44,16 @@ class Analytics(TypedDict):
     historical_high: list[float | None]
     backtest_predictions: list[float | None]
     unusual_days: list[int]
+    range_test_days: int
+    range_test_hits: int
+    range_test_percent: float | None
+    forecast_interval_level_percent: int
+    forecast_interval_samples: int
+    forecast_low: list[float | None]
+    forecast_high: list[float | None]
+    interval_test_days: int
+    interval_test_hits: int
+    interval_test_percent: float | None
     scenario_30_days: float | None
     scenario_365_days: float | None
     adaptive: AdaptiveForecast | None
@@ -97,8 +114,70 @@ def _forecast(days: Sequence[float | None]) -> list[float | None]:
     result: list[float | None] = []
     for offset in range(DAYS_PER_WEEK):
         samples = [value for value in days[offset::DAYS_PER_WEEK] if value is not None]
-        result.append(mean(samples) if len(samples) >= MIN_SAMPLES else None)
+        value = mean(samples) if len(samples) >= MIN_SAMPLES else None
+        result.append(value if value is not None and math.isfinite(value) else None)
     return result
+
+
+def _leave_one_out_errors(days: Sequence[float | None]) -> list[float]:
+    """Return finite daily errors from forecasts that omit each observation."""
+    errors: list[float] = []
+    for index, observed in enumerate(days):
+        if observed is None:
+            continue
+        samples = [
+            value
+            for other_index, value in enumerate(days)
+            if other_index % DAYS_PER_WEEK == index % DAYS_PER_WEEK
+            and other_index != index
+            and value is not None
+        ]
+        if len(samples) < MIN_SAMPLES:
+            continue
+        error = abs(observed - mean(samples))
+        if math.isfinite(error):
+            errors.append(error)
+    return errors
+
+
+def _interval_radius(errors: Sequence[float]) -> float | None:
+    """Return a finite-sample 90% absolute-error quantile when supported."""
+    if len(errors) < MIN_INTERVAL_SAMPLES:
+        return None
+    rank = math.ceil((len(errors) + 1) * INTERVAL_LEVEL_PERCENT / 100)
+    # The 14-sample minimum guarantees the finite-sample 90% rank is present.
+    return sorted(errors)[rank - 1]
+
+
+def _interval_bounds(
+    predictions: Sequence[float | None], radius: float | None
+) -> tuple[list[float | None], list[float | None]]:
+    """Build symmetric empirical error bounds without emitting infinities."""
+    lower: list[float | None] = []
+    upper: list[float | None] = []
+    for prediction in predictions:
+        low = (
+            prediction - radius
+            if prediction is not None and radius is not None
+            else None
+        )
+        high = (
+            prediction + radius
+            if prediction is not None and radius is not None
+            else None
+        )
+        if (
+            low is not None
+            and high is not None
+            and math.isfinite(low)
+            and math.isfinite(high)
+        ):
+            lower.append(low)
+            upper.append(high)
+        else:
+            lower.append(None)
+            upper.append(None)
+    return lower, upper
 
 
 def _ratio(
@@ -134,7 +213,75 @@ def _paired(
 def _change(recent: float | None, previous: float | None) -> float | None:
     if recent is None or previous is None or previous == 0:
         return None
-    return (recent - previous) / abs(previous) * 100
+    value = (recent - previous) / abs(previous) * 100
+    return value if math.isfinite(value) else None
+
+
+def _scenario(total: float | None, days: int) -> float | None:
+    if total is None:
+        return None
+    value = total / DAYS_PER_WEEK * days
+    return value if math.isfinite(value) else None
+
+
+def _rolling_origin_windows(
+    days: Sequence[float | None],
+) -> list[tuple[Sequence[float | None], list[float | None]]]:
+    """Return week-three and week-four holdouts from expanding histories."""
+    return [
+        (days[origin : origin + DAYS_PER_WEEK], _forecast(days[:origin]))
+        for origin in (2 * DAYS_PER_WEEK, 3 * DAYS_PER_WEEK)
+    ]
+
+
+def _rolling_ratio_windows(
+    numerator: Sequence[float | None],
+    denominator: Sequence[float | None],
+    scale: float,
+) -> list[tuple[list[float | None], list[float | None]]]:
+    """Forecast ratio holdouts by dividing each expanding component forecast."""
+    result: list[tuple[list[float | None], list[float | None]]] = []
+    for origin in (2 * DAYS_PER_WEEK, 3 * DAYS_PER_WEEK):
+        actual = _ratio_series(
+            numerator[origin : origin + DAYS_PER_WEEK],
+            denominator[origin : origin + DAYS_PER_WEEK],
+            scale,
+        )
+        predicted = _ratio_series(
+            _forecast(numerator[:origin]),
+            _forecast(denominator[:origin]),
+            scale,
+        )
+        result.append((actual, predicted))
+    return result
+
+
+def _rolling_metrics(
+    windows: Sequence[tuple[Sequence[float | None], Sequence[float | None]]],
+) -> tuple[int, int, float | None, float | None, float | None]:
+    """Summarize paired errors from multiple out-of-sample forecast windows."""
+    errors: list[float] = []
+    tested_windows = 0
+    for actual, predicted in windows:
+        window_errors = [
+            forecast - observed
+            for forecast, observed in zip(predicted, actual, strict=True)
+            if forecast is not None
+            and observed is not None
+            and math.isfinite(forecast - observed)
+        ]
+        if window_errors:
+            tested_windows += 1
+            errors.extend(window_errors)
+    return (
+        tested_windows,
+        len(errors),
+        mean(abs(error) for error in errors) if errors else None,
+        math.hypot(*(error / math.sqrt(len(errors)) for error in errors))
+        if errors
+        else None,
+        mean(errors) if errors else None,
+    )
 
 
 def _summarize(
@@ -146,26 +293,44 @@ def _summarize(
     predictions: list[float | None],
     total: float | None,
     held_out: list[float | None],
+    rolling_windows: Sequence[tuple[Sequence[float | None], Sequence[float | None]]],
     additive: bool,
 ) -> Analytics:
     actual = days[-DAYS_PER_WEEK:]
     errors = [
         predicted - observed
         for predicted, observed in zip(held_out, actual, strict=True)
-        if predicted is not None and observed is not None
+        if predicted is not None
+        and observed is not None
+        and math.isfinite(predicted - observed)
     ]
     bounds = [_sample_bounds(days, offset) for offset in range(DAYS_PER_WEEK)]
     unusual: list[int] = []
+    range_test_days = 0
     for offset, observed in enumerate(actual):
         low, high = _sample_bounds(days[:-DAYS_PER_WEEK], offset)
-        if (
-            observed is not None
-            and low is not None
-            and high is not None
-            and not low <= observed <= high
-        ):
-            unusual.append(offset)
+        if observed is not None and low is not None and high is not None:
+            range_test_days += 1
+            if not low <= observed <= high:
+                unusual.append(offset)
     expected_hours = HISTORY_DAYS * HOURS_PER_DAY
+    interval_errors = _leave_one_out_errors(days)
+    interval_radius = _interval_radius(interval_errors)
+    forecast_low, forecast_high = _interval_bounds(predictions, interval_radius)
+    test_errors = _leave_one_out_errors(days[:-DAYS_PER_WEEK])
+    test_radius = _interval_radius(test_errors)
+    test_low, test_high = _interval_bounds(held_out, test_radius)
+    interval_test_pairs = [
+        (observed, low, high)
+        for observed, low, high in zip(actual, test_low, test_high, strict=True)
+        if observed is not None and low is not None and high is not None
+    ]
+    interval_test_hits = sum(
+        low <= observed <= high for observed, low, high in interval_test_pairs
+    )
+    rolling_windows_tested, rolling_days, rolling_mae, rolling_rmse, rolling_bias = (
+        _rolling_metrics(rolling_windows)
+    )
     return {
         "valid_hours": valid_hours,
         "expected_hours": expected_hours,
@@ -176,8 +341,15 @@ def _summarize(
         "next_week_total": total,
         "backtest_days": len(errors),
         "mae": mean(abs(error) for error in errors) if errors else None,
-        "rmse": math.hypot(*errors) / math.sqrt(len(errors)) if errors else None,
+        "rmse": math.hypot(*(error / math.sqrt(len(errors)) for error in errors))
+        if errors
+        else None,
         "bias": mean(errors) if errors else None,
+        "rolling_test_windows": rolling_windows_tested,
+        "rolling_test_days": rolling_days,
+        "rolling_mae": rolling_mae,
+        "rolling_rmse": rolling_rmse,
+        "rolling_bias": rolling_bias,
         "coverage_percent": valid_hours / expected_hours * 100,
         "complete_days": sum(value is not None for value in days),
         "daily_history": days,
@@ -185,12 +357,22 @@ def _summarize(
         "historical_high": [high for _, high in bounds],
         "backtest_predictions": held_out,
         "unusual_days": unusual,
-        "scenario_30_days": total / DAYS_PER_WEEK * 30
-        if additive and total is not None
+        "range_test_days": range_test_days,
+        "range_test_hits": range_test_days - len(unusual),
+        "range_test_percent": (range_test_days - len(unusual)) / range_test_days * 100
+        if range_test_days
         else None,
-        "scenario_365_days": total / DAYS_PER_WEEK * 365
-        if additive and total is not None
+        "forecast_interval_level_percent": INTERVAL_LEVEL_PERCENT,
+        "forecast_interval_samples": len(interval_errors),
+        "forecast_low": forecast_low,
+        "forecast_high": forecast_high,
+        "interval_test_days": len(interval_test_pairs),
+        "interval_test_hits": interval_test_hits,
+        "interval_test_percent": interval_test_hits / len(interval_test_pairs) * 100
+        if interval_test_pairs
         else None,
+        "scenario_30_days": _scenario(total, 30) if additive else None,
+        "scenario_365_days": _scenario(total, 365) if additive else None,
         "adaptive": adaptive_forecast(days) if additive else None,
     }
 
@@ -199,7 +381,9 @@ def analyze(hours: Sequence[float | None]) -> Analytics:
     """Compare complete weeks and backtest a seven-day seasonal baseline.
 
     The 28 consecutive UTC days end at midnight. Backtesting withholds the
-    final week. Longer scenarios assume the weekly rate stays unchanged.
+    final week. Empirical interval calibration uses weekday leave-one-out
+    errors; its test coverage uses only the first three weeks. Longer scenarios
+    assume the weekly rate stays unchanged.
 
     Raises:
         ValueError: The history does not contain exactly 28 days of hours.
@@ -215,6 +399,7 @@ def analyze(hours: Sequence[float | None]) -> Analytics:
         predictions=predictions,
         total=_complete_sum(predictions),
         held_out=_forecast(days[:-DAYS_PER_WEEK]),
+        rolling_windows=_rolling_origin_windows(days),
         additive=True,
     )
 
@@ -230,7 +415,8 @@ def analyze_ratio(
     Only matching complete hours count. Weekly forecasts divide the predicted
     numerator by the predicted denominator. No ratio is reported for zero or
     negative denominators. Historical ranges are observed daily ratios, not
-    calibrated confidence intervals.
+    prediction intervals. The empirical error band uses leave-one-out errors
+    over these daily ratios.
 
     Raises:
         ValueError: Either history has a length other than 28 days.
@@ -261,5 +447,6 @@ def analyze_ratio(
             _forecast(bottom_days[:-DAYS_PER_WEEK]),
             scale,
         ),
+        rolling_windows=_rolling_ratio_windows(top_days, bottom_days, scale),
         additive=False,
     )

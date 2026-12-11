@@ -8,6 +8,7 @@ EnergyInterfaceError instead of producing wrong numbers.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -26,8 +27,9 @@ from homeassistant.components.recorder.statistics import (
     get_metadata,
     statistics_during_period,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 from homeassistant.util import dt as dt_util, slugify
 
@@ -84,6 +86,23 @@ class DeviceMeter:
     included_in: str | None
     power: str | None = None
     """The sensor of its power right now, if the energy dashboard knows one."""
+
+
+def device_identity(hass: HomeAssistant, statistic_id: str) -> tuple[str, str] | None:
+    """Read complete manufacturer/model metadata for a registered meter.
+
+    External statistics and entities without a linked device have no identity.
+    Registry association alone does not prove which appliance a meter measures.
+    """
+    entity = er.async_get(hass).async_get(statistic_id)
+    if entity is None or entity.device_id is None:
+        return None
+    device = dr.async_get(hass).async_get(
+        entity.device_id, include_child_devices=False, include_composite_devices=False
+    )
+    if device is None or not device.manufacturer or not device.model:
+        return None
+    return device.manufacturer, device.model
 
 
 @dataclass(frozen=True, slots=True)
@@ -385,6 +404,96 @@ async def async_hourly_changes(
         {"change"},
     )
     return _rows_to_series(rows, "change")
+
+
+async def async_power_changes(
+    hass: HomeAssistant, entity_id: str, start: float, end: float
+) -> list[tuple[float, float | None]]:
+    """Return recorded power samples in watts for a registered sensor.
+
+    Unsupported or excessively dense histories return no samples so callers
+    can fall back to bounded hourly statistics.
+    """
+    if (
+        not entity_id.startswith("sensor.")
+        or er.async_get(hass).async_get(entity_id) is None
+    ):
+        return []
+    states = await get_instance(hass).async_add_executor_job(
+        lambda: state_changes_during_period(
+            hass,
+            dt_util.utc_from_timestamp(start),
+            dt_util.utc_from_timestamp(end),
+            entity_id,
+            no_attributes=False,
+            limit=100_001,
+        )
+    )
+    changes = states.get(entity_id, [])
+    if not changes or len(changes) > 100_000:
+        return []
+    ordered = sorted(changes, key=lambda item: item.last_changed)
+    start_state = next(
+        (
+            state
+            for state in reversed(ordered)
+            if state.last_changed.timestamp() <= start
+        ),
+        None,
+    )
+    next_change = next(
+        (
+            state.last_changed.timestamp()
+            for state in ordered
+            if state.last_changed.timestamp() > start
+        ),
+        end,
+    )
+    samples: list[tuple[float, float | None]] = [
+        (
+            start,
+            _state_power_watts(start_state)
+            if start_state is not None
+            and min(next_change, end) - start_state.last_changed.timestamp() <= 900
+            else None,
+        )
+    ]
+    end_sample: tuple[float, float | None] | None = None
+    for state in ordered:
+        timestamp = state.last_changed.timestamp()
+        if start < timestamp < end:
+            sample = (timestamp, _state_power_watts(state))
+            if samples[-1][0] == timestamp:
+                samples[-1] = sample
+            else:
+                samples.append(sample)
+        elif timestamp == end:
+            end_sample = (end, _state_power_watts(state))
+    if end_sample is not None:
+        if samples[-1][0] == end:
+            samples[-1] = end_sample
+        else:
+            samples.append(end_sample)
+    if samples[-1][0] < end:
+        samples.append((end, samples[-1][1]))
+    return samples
+
+
+def _state_power_watts(state: State) -> float | None:
+    """Return a Home Assistant power state in watts when its unit is known."""
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None
+    unit = state.attributes.get("unit_of_measurement")
+    if unit == "W":
+        scale = 1.0
+    elif unit == "kW":
+        scale = 1000.0
+    else:
+        return None
+    watts = value * scale
+    return watts if math.isfinite(watts) and 0 <= watts <= 1e6 else None
 
 
 async def async_hourly_values(

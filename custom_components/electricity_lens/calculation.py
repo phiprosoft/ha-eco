@@ -10,7 +10,7 @@ from bisect import bisect_right
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, tzinfo
-from math import log1p
+from math import expm1, isclose, isfinite, log1p
 
 from .const import (
     CATEGORY_HEAT_PUMP,
@@ -34,6 +34,7 @@ from .const import (
 
 HOUR = 3600.0
 DAY = 24 * HOUR
+MIN_PROJECTION_DAYS = 90
 YEAR = 365.25 * DAY
 # Below this an hour's import is too small to derive a price from its costs.
 MIN_PRICED_ENERGY = 0.01
@@ -537,13 +538,18 @@ def normal_price(prices: Iterable[float]) -> float | None:
 def price_level(price: float, normal: float | None) -> str | None:
     """Return the level of a price against the normal price, None for normal.
 
-    A flat tariff has no levels: every hour costs the normal price.
+    The ten-percent span uses the magnitude of the normal price, so negative
+    tariffs retain the same ordering: more-negative hours are cheap, and
+    less-negative hours are expensive. A zero or flat tariff has no levels.
     """
-    if normal is None or normal <= 0:
+    if normal is None or normal == 0:
         return None
-    if price <= normal * (1 - LEVEL_SPAN):
+    span = abs(normal) * LEVEL_SPAN
+    cheap_boundary = normal - span
+    expensive_boundary = normal + span
+    if price <= cheap_boundary or isclose(price, cheap_boundary, rel_tol=1e-12):
         return LEVEL_CHEAP
-    if price >= normal * (1 + LEVEL_SPAN):
+    if price >= expensive_boundary or isclose(price, expensive_boundary, rel_tol=1e-12):
         return LEVEL_EXPENSIVE
     return None
 
@@ -701,6 +707,10 @@ class Summary:
     """Share of the investment the savings have covered, in percent."""
     per_year: float | None
     """Average saving per year, once there are twelve months of data."""
+    projected_per_year: float | None
+    """Annualized recent saving after a minimum measured period."""
+    projection_days: int | None
+    """Days of computed category history behind the annualized estimate."""
     yearly_from: float
     """When the yearly average becomes available."""
     years_left: float | None
@@ -716,20 +726,29 @@ def internal_rate_of_return(
 
     The investment at the start, the saving evenly over the years since, and no
     value left at the end: zero when the saving has just covered the investment.
-    None before that.
+    None before that, for non-finite inputs, or when the return exceeds 500%.
     """
-    if investment <= 0 or saving < investment or years < 0.1:
+    if (
+        not all(isfinite(value) for value in (investment, saving, years))
+        or investment <= 0
+        or saving < investment
+        or years < 0.1
+    ):
         return None
+
+    def worth_now(rate: float) -> float:
+        growth = log1p(rate)
+        period_growth = growth * years
+        factor = -expm1(-period_growth) / period_growth if period_growth > 0 else 1.0
+        return saving * factor
+
     low, high = 0.0, 5.0
+    # Do not silently report the 500% search ceiling as the actual return.
+    if worth_now(high) > investment:
+        return None
     for _ in range(30):
         rate = (low + high) / 2
-        growth = log1p(rate)
-        worth_now = (
-            saving / years * ((1 - (1 + rate) ** -years) / growth)
-            if growth > 1e-9
-            else saving
-        )
-        if worth_now > investment:
+        if worth_now(rate) > investment:
             low = rate
         else:
             high = rate
@@ -742,26 +761,52 @@ def summarize(
     counting_since: float,
     until: float,
     investment: float | None,
+    projection_saving: float | None = None,
+    projection_counting_since: float | None = None,
 ) -> Summary:
     """Return payback figures, leaving out what the data cannot support."""
     yearly_from = counting_since + YEAR
     years = (until - counting_since) / YEAR
     per_year = None
     if until >= yearly_from:
-        per_year = saving / years
+        yearly_saving = saving / years
+        if isfinite(yearly_saving):
+            per_year = yearly_saving
+    projected_per_year = None
+    projection_days = None
+    projection_duration = (
+        until - projection_counting_since
+        if projection_saving is not None and projection_counting_since is not None
+        else 0.0
+    )
+    if (
+        projection_saving is not None
+        and projection_counting_since is not None
+        and MIN_PROJECTION_DAYS * DAY <= projection_duration < YEAR
+    ):
+        projected = projection_saving / (projection_duration / YEAR)
+        if isfinite(projected):
+            projected_per_year = projected
+            projection_days = int(projection_duration / DAY)
     payback = None
     years_left = None
     annual_return = None
-    if investment is not None and investment > 0:
-        payback = saving / investment * 100
+    if investment is not None and isfinite(investment) and investment > 0:
+        percentage = saving / investment * 100
+        if isfinite(percentage):
+            payback = percentage
         if saving < investment and per_year is not None and per_year > 0:
-            years_left = (investment - saving) / per_year
+            remaining = (investment - saving) / per_year
+            if isfinite(remaining):
+                years_left = remaining
         annual_return = internal_rate_of_return(
             investment=investment, saving=saving, years=years
         )
     return Summary(
         payback=payback,
         per_year=per_year,
+        projected_per_year=projected_per_year,
+        projection_days=projection_days,
         yearly_from=yearly_from,
         years_left=years_left,
         annual_return=annual_return,

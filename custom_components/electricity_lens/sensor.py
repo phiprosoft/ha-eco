@@ -20,17 +20,30 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .analytics import HISTORY_DAYS
+from .analytics import DAYS_PER_WEEK, HISTORY_DAYS
 from .const import DOMAIN
-from .coordinator import ElectricityLensConfigEntry, ElectricityLensCoordinator
+from .coordinator import (
+    AnalyticsSensorCache,
+    ElectricityLensConfigEntry,
+    ElectricityLensCoordinator,
+)
 from .entity import ElectricityLensEntity
 from .models import CategoryResult
 from .sources import EnergyInterfaceError, async_get_energy_setup, saving_statistic_id
-from .websocket_api import analytics_selection, async_figures, async_read_analytics
+from .websocket_api import (
+    analytics_selection,
+    async_figures,
+    async_read_analytics_batch,
+)
 
 # Sensors only read the coordinator's data.
 PARALLEL_UPDATES = 0
 SCAN_INTERVAL = timedelta(hours=1)
+
+
+def _analytics_cache(coordinator: ElectricityLensCoordinator) -> AnalyticsSensorCache:
+    """Return the cache owned by this config entry's coordinator."""
+    return coordinator.analytics_sensor_cache
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -49,6 +62,14 @@ def _surplus(result: CategoryResult) -> dict[str, Any]:
     return {
         "surplus": (result.saving or 0.0) - (result.investment or 0.0),
         "surplus_percent": result.payback - 100,
+    }
+
+
+def _projection(result: CategoryResult) -> dict[str, Any]:
+    """Return the basis and data-quality context for an annualized estimate."""
+    return {
+        "basis_days": result.projection_days,
+        "heat_estimated": result.heat_estimated,
     }
 
 
@@ -91,6 +112,15 @@ CATEGORY_SENSORS: tuple[CategorySensorDescription, ...] = (
         suggested_display_precision=0,
         value_fn=lambda result: result.per_year,
         unit_fn=lambda currency: f"{currency}/a",
+    ),
+    CategorySensorDescription(
+        key="projected_saving_per_year",
+        translation_key="projected_saving_per_year",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_fn=lambda result: result.projected_per_year,
+        unit_fn=lambda currency: f"{currency}/a",
+        attributes_fn=_projection,
     ),
 )
 
@@ -190,7 +220,15 @@ class BalanceSensor(ElectricityLensEntity, SensorEntity):  # pyright: ignore[rep
 
     # The card reads these. The recorder skips them, as the categories' attributes.
     _unrecorded_attributes = frozenset(
-        {"saved", "invested", "per_year", "payback", "years_left", "progress"}
+        {
+            "saved",
+            "invested",
+            "per_year",
+            "projected_per_year",
+            "payback",
+            "years_left",
+            "progress",
+        }
     )
 
     def __init__(self, coordinator: ElectricityLensCoordinator, entry_id: str) -> None:
@@ -211,6 +249,7 @@ class BalanceSensor(ElectricityLensEntity, SensorEntity):  # pyright: ignore[rep
             "saved": data.saved,
             "invested": data.invested,
             "per_year": data.per_year,
+            "projected_per_year": data.projected_per_year,
             "payback": data.payback,
             "years_left": data.years_left,
             "progress": self.coordinator.progress(),
@@ -262,6 +301,7 @@ class CategorySensor(ElectricityLensEntity, SensorEntity):  # pyright: ignore[re
             "counting_since",
             "investment",
             "yearly_from",
+            "basis_days",
             "price",
             "heating",
             "heat_estimated",
@@ -446,32 +486,79 @@ class AnalyticsSensor(SensorEntity):
             or None
         )
 
+    async def async_added_to_hass(self) -> None:
+        """Include this enabled entity in the shared analytics refresh."""
+        await super().async_added_to_hass()
+        cache = _analytics_cache(self._coordinator)
+        cache.entities[(self._area_id, self._figure)] = self
+        cache.updated_at = None
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Drop this entity from future shared analytics refreshes."""
+        cache = _analytics_cache(self._coordinator)
+        cache.entities.pop((self._area_id, self._figure), None)
+        cache.updated_at = None
+        await super().async_will_remove_from_hass()
+
     async def async_update(self) -> None:
-        """Read the forecast from the same calculation used by the dashboard."""
+        """Read this figure from the shared hourly analytics calculation."""
         self._attr_native_value = None
         self._attr_extra_state_attributes = {}
         coordinator = self._coordinator
-        try:
-            figures = await async_figures(coordinator.hass, coordinator)
-        except EnergyInterfaceError:
-            return
-        if figures["calculating"]:
-            return
-        selection = analytics_selection(
-            coordinator, figures, self._area_id, self._figure
-        )
-        if selection is None:
-            return
-        ids, denominator_ids, scale = selection
-        end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+        cache = _analytics_cache(coordinator)
+        key = f"{self._area_id}:{self._figure}"
+        now = dt_util.utcnow()
+        end = now.replace(hour=0, minute=0, second=0, microsecond=0)
         start = end - timedelta(days=HISTORY_DAYS)
-        result = await async_read_analytics(
-            coordinator.hass,
-            ids,
-            denominator_ids,
-            start.timestamp(),
-            end.timestamp(),
-            scale=scale,
+        async with cache.lock:
+            if (
+                cache.updated_at is None
+                or cache.updated_at.date() != now.date()
+                or now - cache.updated_at >= SCAN_INTERVAL
+            ):
+                cache.results = {}
+                try:
+                    figures = await async_figures(coordinator.hass, coordinator)
+                except EnergyInterfaceError:
+                    cache.updated_at = now
+                    return
+                if figures["calculating"]:
+                    cache.updated_at = now
+                    return
+                sensors = {
+                    (self._area_id, self._figure): self,
+                    **cache.entities,
+                }
+                selections: dict[str, tuple[list[str], list[str], float]] = {}
+                for (area_id, figure), sensor in sensors.items():
+                    selection = analytics_selection(
+                        coordinator, figures, area_id, figure
+                    )
+                    if selection is None:
+                        sensor._attr_native_value = None
+                        sensor._attr_extra_state_attributes = {}
+                        continue
+                    selections[f"{area_id}:{figure}"] = selection
+                cache.results = await async_read_analytics_batch(
+                    coordinator.hass,
+                    selections,
+                    start.timestamp(),
+                    end.timestamp(),
+                    coordinator=coordinator,
+                )
+                cache.updated_at = now
+            result = cache.results.get(key)
+        if result is None:
+            return
+        out_of_range_dates = (
+            [
+                (start + timedelta(days=HISTORY_DAYS - DAYS_PER_WEEK + offset))
+                .date()
+                .isoformat()
+                for offset in result["unusual_days"]
+            ]
+            if result["range_test_days"]
+            else None
         )
         self._attr_native_value = result["next_week_total"]
         self._attr_extra_state_attributes = {
@@ -480,6 +567,26 @@ class AnalyticsSensor(SensorEntity):
             "backtest_days": result["backtest_days"],
             "mae": result["mae"],
             "rmse": result["rmse"],
+            "bias": result["bias"],
+            "range_test_days": result["range_test_days"],
+            "range_test_hits": result["range_test_hits"],
+            "range_test_percent": result["range_test_percent"],
+            "forecast_interval_level_percent": result[
+                "forecast_interval_level_percent"
+            ],
+            "forecast_interval_samples": result["forecast_interval_samples"],
+            "forecast_low": result["forecast_low"],
+            "forecast_high": result["forecast_high"],
+            "interval_test_days": result["interval_test_days"],
+            "interval_test_hits": result["interval_test_hits"],
+            "interval_test_percent": result["interval_test_percent"],
+            "out_of_range_dates": out_of_range_dates,
+            "out_of_range_days": (
+                len(out_of_range_dates) if out_of_range_dates is not None else None
+            ),
+            "has_out_of_range_days": (
+                bool(out_of_range_dates) if out_of_range_dates is not None else None
+            ),
             "recent_week": result["recent_week"],
             "previous_week": result["previous_week"],
             "change_percent": result["change_percent"],
@@ -487,3 +594,19 @@ class AnalyticsSensor(SensorEntity):
             "scenario_365_days": result["scenario_365_days"],
             "adaptive": result["adaptive"],
         }
+        if self._figure in {"cost", "import_cost"}:
+            profile = await coordinator.profiles.async_get(
+                f"{self._area_id}:{self._figure}"
+            )
+            budget = profile["budget"] if profile is not None else None
+            projected = result["scenario_30_days"]
+            self._attr_extra_state_attributes.update(
+                {
+                    "budget": budget,
+                    "budget_exceeded": (
+                        projected > budget
+                        if projected is not None and budget is not None
+                        else None
+                    ),
+                }
+            )

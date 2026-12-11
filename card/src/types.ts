@@ -53,6 +53,8 @@ export interface BalanceFigures {
   invested: number;
   /** All yearly savings; null until every category has one. */
   perYear: number | null;
+  /** All estimated yearly savings; null until every category has one. */
+  projectedPerYear: number | null;
   /** The share of all investments the savings have covered, in percent;
    * null without an investment. */
   payback: number | null;
@@ -77,6 +79,7 @@ export interface CategoryFigures {
   /** Saving minus investment; null while the saving is not known. */
   balance: number | null;
   perYear: number | null;
+  projectedPerYear: number | null;
   countingSince: Date | null;
   entityId: string;
   heating: Heating | null;

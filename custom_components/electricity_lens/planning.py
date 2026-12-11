@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from itertools import pairwise
 from typing import TypedDict, cast
 
 MAX_HOURS = 168
+MAX_QUARTER_HOURS = MAX_HOURS * 4
 MAX_YEARS = 50
 MAX_AMOUNT = 1_000_000_000.0
 
@@ -33,14 +35,42 @@ class Schedule(TypedDict):
     valid_windows: int
 
 
-class Economics(TypedDict):
-    """Nominal and discounted cash flows of an explicitly entered scenario."""
+class IntervalWindow(TypedDict):
+    """One operating window, in offsets from the first price interval."""
 
+    start_slot: int
+    end_slot: int
+    cost: float
+    grid_kwh: float
+    solar_kwh: float
+
+
+class IntervalSchedule(TypedDict):
+    """A schedule with explicit interval duration."""
+
+    slot_minutes: int
+    best: IntervalWindow | None
+    reference: IntervalWindow | None
+    saving: float | None
+    valid_windows: int
+
+
+class EconomicsCase(TypedDict):
+    """Cash-flow results for one annual-saving assumption."""
+
+    annual_saving: float
     nominal_balance: list[float]
     discounted_balance: list[float]
     cash_flow: list[float]
     payback_year: int | None
     discounted_payback_year: int | None
+    irr_percent: float | None
+
+
+class Economics(EconomicsCase):
+    """Nominal, discounted and optional sensitivity case results."""
+
+    scenarios: dict[str, EconomicsCase] | None
 
 
 class Tariffs(TypedDict):
@@ -76,12 +106,15 @@ def _integer(value: object, *, minimum: int, maximum: int) -> int:
     return int(number)
 
 
-def _series(value: object, *, minimum: float = -MAX_AMOUNT) -> list[float | None]:
+def _series(
+    value: object, *, minimum: float = -MAX_AMOUNT, max_slots: int = MAX_HOURS
+) -> list[float | None]:
     if not isinstance(value, list):
         raise InputError("Expected an hourly list")
     items = cast(list[object], value)
-    if not 1 <= len(items) <= MAX_HOURS:
-        raise InputError("Expected between 1 and 168 hourly values")
+    if not 1 <= len(items) <= max_slots:
+        unit = " hourly" if max_slots == MAX_HOURS else ""
+        raise InputError(f"Expected between 1 and {max_slots}{unit} values")
     return [None if item is None else _number(item, minimum=minimum) for item in items]
 
 
@@ -113,32 +146,60 @@ def schedule(data: Mapping[str, object]) -> Schedule:
     Raises:
         InputError: The inputs are missing, malformed or outside the bounds.
     """
-    prices = _series(data.get("prices"))
+    has_surplus = "surplus" in data
+    grid_only = data.get("grid_only")
+    if "grid_only" in data and not isinstance(grid_only, bool):
+        raise InputError("Grid-only choice must be a boolean")
+    if grid_only is True and has_surplus:
+        raise InputError("Choose PV surplus or grid-only, not both")
+    if grid_only is False and not has_surplus:
+        raise InputError("Supply PV surplus or explicitly select grid-only")
+    return _schedule(data, max_slots=MAX_HOURS)
+
+
+def _schedule(
+    data: Mapping[str, object],
+    *,
+    max_slots: int,
+    earliest: object = 0,
+    latest: object = None,
+    profile: list[float] | None = None,
+) -> Schedule:
+    prices = _series(data.get("prices"), max_slots=max_slots)
     duration = _integer(data.get("duration"), minimum=1, maximum=len(prices))
+    first = _integer(earliest, minimum=0, maximum=len(prices) - 1)
+    end = _integer(
+        len(prices) if latest is None else latest, minimum=1, maximum=len(prices)
+    )
+    if first >= end:
+        raise InputError("Operating window must end after it starts")
     energy = _number(data.get("energy"), minimum=0)
     feed_in = _number(data.get("feed_in", 0))
     reference_index = _integer(
         data.get("reference_start", 0), minimum=0, maximum=len(prices) - duration
     )
     solar = (
-        _series(data["surplus"], minimum=0)
+        _series(data["surplus"], minimum=0, max_slots=max_slots)
         if "surplus" in data
         else [0.0] * len(prices)
     )
     if len(solar) != len(prices):
         raise InputError("Price and surplus lists must have equal lengths")
     hourly = energy / duration
+    if profile is not None and len(profile) != duration:
+        raise InputError("Load profile must match the operating duration")
     windows: list[Window] = []
-    for start in range(len(prices) - duration + 1):
+    for start in range(first, end - duration + 1):
         cost = grid = pv = 0.0
         for offset in range(start, start + duration):
             price, surplus = prices[offset], solar[offset]
             if price is None or surplus is None:
                 break
-            used = min(hourly, surplus)
+            demand = profile[offset - start] if profile is not None else hourly
+            used = min(demand, surplus)
             pv += used
-            grid += hourly - used
-            cost += (hourly - used) * price + used * feed_in
+            grid += demand - used
+            cost += (demand - used) * price + used * feed_in
         else:
             windows.append(
                 {
@@ -159,6 +220,146 @@ def schedule(data: Mapping[str, object]) -> Schedule:
         "reference": reference,
         "saving": reference["cost"] - best["cost"] if reference and best else None,
         "valid_windows": len(windows),
+    }
+
+
+def schedule_intervals(data: Mapping[str, object]) -> IntervalSchedule:
+    """Plan operation in 15- or 60-minute intervals.
+
+    Each surplus value is energy in kWh during that interval. Omitting the
+    surplus series requires an explicit grid-only assumption. The maximum is
+    seven days, or 672 quarter-hourly intervals. Optional earliest and latest
+    offsets bound the whole operation; the latest boundary is exclusive.
+    Supply either total energy for constant power or a complete nonnegative
+    per-slot load profile matching the duration.
+
+    Raises:
+        InputError: The inputs or the grid-only assumption are invalid.
+    """
+    minutes = _integer(data.get("slot_minutes"), minimum=15, maximum=60)
+    if minutes not in (15, 60):
+        raise InputError("Expected 15- or 60-minute intervals")
+    has_surplus = "surplus" in data
+    grid_only = data.get("grid_only", False)
+    if not isinstance(grid_only, bool) or (not has_surplus and not grid_only):
+        raise InputError("Supply surplus or explicitly select grid-only")
+    if has_surplus and grid_only:
+        raise InputError("Choose surplus or grid-only, not both")
+    profile: list[float] | None = None
+    if "load_profile" in data:
+        if "energy" in data:
+            raise InputError("Choose total energy or a load profile, not both")
+        raw_profile = _series(
+            data["load_profile"], minimum=0, max_slots=MAX_HOURS * 60 // minutes
+        )
+        if any(value is None for value in raw_profile):
+            raise InputError("Load profile must be complete")
+        profile = [value for value in raw_profile if value is not None]
+        total_energy: object = _number(sum(profile), minimum=0)
+    else:
+        total_energy = data.get("energy")
+    inputs: dict[str, object] = {
+        "prices": data.get("prices"),
+        "duration": data.get("duration_slots"),
+        "energy": total_energy,
+        "feed_in": data.get("feed_in", 0),
+        "reference_start": data.get("reference_start_slot", 0),
+    }
+    if has_surplus:
+        inputs["surplus"] = data["surplus"]
+    result = _schedule(
+        inputs,
+        max_slots=MAX_HOURS * 60 // minutes,
+        earliest=data.get("earliest_slot", 0),
+        latest=data.get("latest_slot"),
+        profile=profile,
+    )
+
+    def convert(window: Window | None) -> IntervalWindow | None:
+        if window is None:
+            return None
+        return {
+            "start_slot": window["start_hour"],
+            "end_slot": window["end_hour"],
+            "cost": window["cost"],
+            "grid_kwh": window["grid_kwh"],
+            "solar_kwh": window["solar_kwh"],
+        }
+
+    return {
+        "slot_minutes": minutes,
+        "best": convert(result["best"]),
+        "reference": convert(result["reference"]),
+        "saving": result["saving"],
+        "valid_windows": result["valid_windows"],
+    }
+
+
+def _irr(cash_flow: list[float]) -> float | None:
+    """Return the unique IRR within -99.9% to 1000%, if bracketed."""
+    signs = [value > 0 for value in cash_flow if value != 0]
+    if sum(left != right for left, right in pairwise(signs)) != 1:
+        return None
+
+    def net_present_value(rate: float) -> float:
+        return sum(value / (1 + rate) ** year for year, value in enumerate(cash_flow))
+
+    lower, upper = -0.999, 10.0
+    lower_value, upper_value = net_present_value(lower), net_present_value(upper)
+    if lower_value == 0:
+        return lower * 100
+    if upper_value == 0:
+        return upper * 100
+    if (lower_value > 0) == (upper_value > 0):
+        return None
+    for _ in range(80):
+        middle = (lower + upper) / 2
+        value = net_present_value(middle)
+        if (value > 0) == (lower_value > 0):
+            lower = middle
+        else:
+            upper = middle
+    return (lower + upper) * 50
+
+
+def _economics_case(
+    *,
+    investment: float,
+    grants: float,
+    annual_saving: float,
+    annual_cost: float,
+    growth: float,
+    degradation: float,
+    discount: float,
+    years: int,
+    replacement_year: int,
+    replacement_cost: float,
+) -> EconomicsCase:
+    """Project cash flows for one annual saving assumption."""
+    initial_balance = grants - investment
+    nominal = [initial_balance]
+    discounted = [initial_balance]
+    cash_flow = [initial_balance]
+    for year in range(1, years + 1):
+        saving = annual_saving * ((1 + growth) * (1 - degradation)) ** (year - 1)
+        flow = saving - annual_cost
+        if year == replacement_year:
+            flow -= replacement_cost
+        cash_flow.append(flow)
+        nominal.append(nominal[-1] + flow)
+        discounted.append(discounted[-1] + flow / (1 + discount) ** year)
+    return {
+        "annual_saving": annual_saving,
+        "nominal_balance": nominal,
+        "discounted_balance": discounted,
+        "cash_flow": cash_flow,
+        "irr_percent": _irr(cash_flow),
+        "payback_year": next(
+            (year for year, value in enumerate(nominal) if value >= 0), None
+        ),
+        "discounted_payback_year": next(
+            (year for year, value in enumerate(discounted) if value >= 0), None
+        ),
     }
 
 
@@ -185,28 +386,58 @@ def economics(data: Mapping[str, object]) -> Economics:
     replacement_cost = _number(data.get("replacement_cost", 0), minimum=0)
     if replacement_cost and not replacement_year:
         raise InputError("A replacement cost needs a replacement year")
-    nominal = [grants - investment]
-    discounted = nominal.copy()
-    cash_flow = nominal.copy()
-    for year in range(1, years + 1):
-        saving = annual_saving * ((1 + growth) * (1 - degradation)) ** (year - 1)
-        flow = saving - annual_cost
-        if year == replacement_year:
-            flow -= replacement_cost
-        cash_flow.append(flow)
-        nominal.append(nominal[-1] + flow)
-        discounted.append(discounted[-1] + flow / (1 + discount) ** year)
-    return {
-        "nominal_balance": nominal,
-        "discounted_balance": discounted,
-        "cash_flow": cash_flow,
-        "payback_year": next(
-            (year for year, value in enumerate(nominal) if value >= 0), None
-        ),
-        "discounted_payback_year": next(
-            (year for year, value in enumerate(discounted) if value >= 0), None
-        ),
-    }
+    base = _economics_case(
+        investment=investment,
+        grants=grants,
+        annual_saving=annual_saving,
+        annual_cost=annual_cost,
+        growth=growth,
+        degradation=degradation,
+        discount=discount,
+        years=years,
+        replacement_year=replacement_year,
+        replacement_cost=replacement_cost,
+    )
+    has_pessimistic = "pessimistic_annual_saving" in data
+    has_optimistic = "optimistic_annual_saving" in data
+    if has_pessimistic != has_optimistic:
+        raise InputError("Supply both pessimistic and optimistic annual savings")
+    scenarios: dict[str, EconomicsCase] | None = None
+    if has_pessimistic and has_optimistic:
+        pessimistic = _number(data["pessimistic_annual_saving"])
+        optimistic = _number(data["optimistic_annual_saving"])
+        if pessimistic > annual_saving or optimistic < annual_saving:
+            raise InputError(
+                "Annual savings must satisfy pessimistic <= realistic <= optimistic"
+            )
+        scenarios = {
+            "pessimistic": _economics_case(
+                investment=investment,
+                grants=grants,
+                annual_saving=pessimistic,
+                annual_cost=annual_cost,
+                growth=growth,
+                degradation=degradation,
+                discount=discount,
+                years=years,
+                replacement_year=replacement_year,
+                replacement_cost=replacement_cost,
+            ),
+            "realistic": base,
+            "optimistic": _economics_case(
+                investment=investment,
+                grants=grants,
+                annual_saving=optimistic,
+                annual_cost=annual_cost,
+                growth=growth,
+                degradation=degradation,
+                discount=discount,
+                years=years,
+                replacement_year=replacement_year,
+                replacement_cost=replacement_cost,
+            ),
+        }
+    return {**base, "scenarios": scenarios}
 
 
 def tariffs(data: Mapping[str, object]) -> Tariffs:

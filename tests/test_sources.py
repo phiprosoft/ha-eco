@@ -28,6 +28,7 @@ from custom_components.electricity_lens.sources import (
     async_hourly_changes,
     async_hourly_values,
     async_listen_energy_updates,
+    async_power_changes,
     async_solar_forecast,
     async_solar_hourly_maps,
     cost_stat,
@@ -35,6 +36,96 @@ from custom_components.electricity_lens.sources import (
 )
 
 from .conftest import PREFS, import_hourly, import_hourly_mean
+
+
+@pytest.mark.usefixtures("energy")
+async def test_power_changes_normalize_units_and_invalid_samples(
+    hass: HomeAssistant, data_start: datetime
+) -> None:
+    entity_id = "sensor.washer_power"
+    change_time = data_start + timedelta(days=1)
+    states = {
+        entity_id: [
+            SimpleNamespace(
+                state="400",
+                attributes={"unit_of_measurement": "W"},
+                last_changed=change_time + timedelta(minutes=2),
+            ),
+            SimpleNamespace(
+                state="unknown",
+                attributes={"unit_of_measurement": "W"},
+                last_changed=change_time + timedelta(minutes=1),
+            ),
+            SimpleNamespace(
+                state="0.5",
+                attributes={"unit_of_measurement": "kW"},
+                last_changed=change_time,
+            ),
+        ]
+    }
+    registry = SimpleNamespace(async_get=lambda _entity_id: object())
+    with (
+        patch(
+            "custom_components.electricity_lens.sources.er.async_get",
+            return_value=registry,
+        ),
+        patch(
+            "custom_components.electricity_lens.sources.state_changes_during_period",
+            return_value=states,
+        ) as history_query,
+    ):
+        samples = await async_power_changes(
+            hass,
+            entity_id,
+            change_time.timestamp(),
+            (change_time + timedelta(minutes=2)).timestamp(),
+        )
+    history_query.assert_called_once()
+    assert history_query.call_args.kwargs["limit"] == 100_001
+    assert samples == [
+        (change_time.timestamp(), 500),
+        ((change_time + timedelta(minutes=1)).timestamp(), None),
+        ((change_time + timedelta(minutes=2)).timestamp(), 400),
+    ]
+
+
+@pytest.mark.usefixtures("energy")
+async def test_power_changes_reject_stale_start_state(
+    hass: HomeAssistant, data_start: datetime
+) -> None:
+    entity_id = "sensor.washer_power"
+    states = {
+        entity_id: [
+            SimpleNamespace(
+                state="100",
+                attributes={"unit_of_measurement": "W"},
+                last_changed=data_start - timedelta(minutes=14),
+            ),
+            SimpleNamespace(
+                state="200",
+                attributes={"unit_of_measurement": "W"},
+                last_changed=data_start + timedelta(minutes=2),
+            ),
+        ]
+    }
+    with (
+        patch(
+            "custom_components.electricity_lens.sources.er.async_get",
+            return_value=SimpleNamespace(async_get=lambda _: object()),
+        ),
+        patch(
+            "custom_components.electricity_lens.sources.state_changes_during_period",
+            return_value=states,
+        ),
+    ):
+        samples = await async_power_changes(
+            hass,
+            entity_id,
+            data_start.timestamp(),
+            (data_start + timedelta(minutes=3)).timestamp(),
+        )
+    assert samples[0] == (data_start.timestamp(), None)
+    assert samples[1][1] == 200
 
 
 def test_parse_unified_grid() -> None:

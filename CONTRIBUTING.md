@@ -43,12 +43,23 @@ from the repository root:
 python -m scripts.benchmark_analytics
 ```
 
-It evaluates synthetic 28-day hourly histories for 10, 50, 100 and 250
-devices. The JSON reports median wall-clock time over three repeats, peak
-Python allocations from a separate traced run, and a forecast checksum.
-Compare revisions on the same machine and Python version. This is a
-calculation-only benchmark, not a recorder, network, frontend or whole-system
-measurement. It does not impose hardware-dependent CI timing thresholds.
+By default it evaluates synthetic 28-day hourly histories for 10, 50, 100, 250
+and 500 devices. Select longer histories with `--years 1,5,10`; select a
+smaller subset of device counts with `--devices 10,50` when needed. For example:
+
+```bash
+python -m scripts.benchmark_analytics --years 1,5,10 --devices 10,50
+```
+
+Each long-history case builds a full synthetic hourly map per device and runs
+the existing analytics over its latest 28 days. It does not simulate recorder
+queries or prove that longer periods improve forecasts. The JSON reports the
+synthetic history size, median wall-clock time over three repeats, peak Python
+allocations from a separate traced run, and a forecast checksum. Compare
+revisions on the same machine and Python version. This is a calculation-only
+benchmark, not a recorder, network, frontend or whole-system measurement. It
+does not impose hardware-dependent CI timing thresholds; Raspberry Pi results
+and real update-interval measurements remain separate work.
 
 ## Generated Files
 

@@ -205,6 +205,44 @@ def test_summarize() -> None:
     assert later.payback is None
 
 
+def test_summarize_annualized_saving_after_90_days() -> None:
+    """Keep the measured annual average separate from an early projection."""
+    early = summarize(
+        saving=90,
+        counting_since=0,
+        until=89 * DAY,
+        investment=1000,
+        projection_saving=90,
+        projection_counting_since=0,
+    )
+    assert early.per_year is None
+    assert early.projected_per_year is None
+    assert early.projection_days is None
+
+    projected = summarize(
+        saving=90,
+        counting_since=0,
+        until=90 * DAY,
+        investment=1000,
+        projection_saving=90,
+        projection_counting_since=0,
+    )
+    assert projected.per_year is None
+    assert projected.projected_per_year == pytest.approx(YEAR / DAY)
+    assert projected.projection_days == 90
+
+    yearly = summarize(
+        saving=YEAR / DAY,
+        counting_since=0,
+        until=YEAR,
+        investment=1000,
+        projection_saving=YEAR / DAY,
+        projection_counting_since=0,
+    )
+    assert yearly.per_year == pytest.approx(YEAR / DAY)
+    assert yearly.projected_per_year is None
+
+
 def test_payback_figures() -> None:
     """Years left until paid back, the return from then on."""
     paying = summarize(saving=2000, counting_since=0, until=2 * YEAR, investment=5000)
@@ -237,6 +275,21 @@ def test_internal_rate_of_return() -> None:
     assert rate(investment=1000, saving=999, years=5) is None
     assert rate(investment=0, saving=999, years=5) is None
     assert rate(investment=1000, saving=2000, years=0.05) is None
+    # A return above the solver's supported range is unavailable, not 500%.
+    assert rate(investment=1000, saving=20000, years=1) is None
+
+
+def test_summarize_suppresses_unrepresentable_financial_metrics() -> None:
+    result = summarize(
+        saving=1e308,
+        counting_since=0,
+        until=YEAR,
+        investment=1e-308,
+    )
+    assert result.per_year == 1e308
+    assert result.payback is None
+    assert result.years_left is None
+    assert result.annual_return is None
 
 
 def test_normal_price() -> None:
@@ -248,7 +301,7 @@ def test_normal_price() -> None:
 
 
 def test_price_level() -> None:
-    """Ten percent below or above the normal price; a flat tariff has none."""
+    """Ten percent below or above the normal price, including negative rates."""
     assert price_level(0.182, 0.318) == "cheap"
     assert price_level(0.318, 0.318) is None
     assert price_level(0.378, 0.318) == "expensive"
@@ -256,6 +309,13 @@ def test_price_level() -> None:
     assert price_level(0.29, 0.30) is None
     assert price_level(0.27, 0.27) is None
     assert price_level(0.20, None) is None
+    assert price_level(-0.23, -0.20) == "cheap"
+    assert price_level(-0.22, -0.20) == "cheap"
+    assert price_level(-0.20, -0.20) is None
+    assert price_level(-0.18, -0.20) == "expensive"
+    assert price_level(-0.17, -0.20) == "expensive"
+    assert price_level(-0.19, -0.20) is None
+    assert price_level(0.0, 0.0) is None
 
 
 def _hour(**changes: object) -> dict[str, float]:
@@ -320,6 +380,9 @@ def test_household_hour_levels() -> None:
     assert hour["household_cheap"] == pytest.approx(0.75)
     assert "grid_cheap_hours" not in hour
     assert hour["grid_hours"] == 1.0
+    negative = _hour(price=-0.23, normal=-0.20)
+    assert negative["grid_import_cost"] == pytest.approx(-0.23)
+    assert negative["grid_cheap_saving"] > 0.0
 
 
 def test_household_hour_costs_by_source() -> None:
@@ -417,12 +480,30 @@ def test_balance_figures() -> None:
     assert data.saved == pytest.approx(13000)
     assert data.invested == pytest.approx(19000)
     assert data.per_year == pytest.approx(2500)
+    assert data.projected_per_year is None
     # All together: 13000 of 19000 paid back, 6000 to go at 2500 a year.
     assert data.payback == pytest.approx(13000 / 19000 * 100)
     assert data.years_left == pytest.approx(2.4)
     assert PaybackData({"a": paid}).years_left is None
-
     young = CategoryResult(category="wallbox", calculating=False, saving=10)
+
+    projected = CategoryResult(
+        category="pv",
+        calculating=False,
+        saving=12000,
+        investment=10000,
+        projected_per_year=1800,
+    )
+    projected_area = CategoryResult(
+        category="heat_pump",
+        calculating=False,
+        saving=1000,
+        investment=9000,
+        projected_per_year=600,
+    )
+    assert PaybackData({"a": projected, "b": projected_area}).projected_per_year == 2400
+    assert PaybackData({"a": projected, "c": young}).projected_per_year is None
+
     assert PaybackData({"a": paid, "c": young}).per_year is None
     assert PaybackData({"b": paying, "c": young}).years_left is None
     assert PaybackData({"c": young}).payback is None

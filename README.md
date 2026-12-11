@@ -229,7 +229,11 @@ reference: 100
 
 The card offers the areas and figures actually configured in Home Assistant,
 a manual reference, historical comparisons, forecast days and observed weekday
-ranges, data coverage, backtest errors, rate scenarios and CSV export.
+ranges, data coverage, backtest errors, rate scenarios and CSV or JSON export.
+JSON exports the selected backend analysis, including its quality indicators,
+and any completed weather, battery, operating-period or reference comparison
+shown for that selection. Supplied scenario inputs accompany the relevant
+supplements; absent supplements are omitted rather than represented as zero.
 The reference is optional and is in the same unit as the weekly figure.
 For an additive figure, an optional `quantity` divides the observed weekly
 total by a user-supplied reference quantity (for example installed kWp, number
@@ -254,9 +258,82 @@ keeps its stored layout; only strategy-managed views receive the new layout.
 Each available analysis figure also registers an optional seven-day forecast
 sensor. Enable the desired entities on the HA Eco integration page to use
 them in automations. They are disabled by default, poll at most hourly when
-enabled, and expose coverage, backtest errors, recent and prior weekly
-figures, and rate scenarios as attributes. Reload the integration after
-changing the energy dashboard's available devices to refresh the sensor list.
+enabled, and expose coverage, backtest errors, the held-out range check,
+the empirical interval level, calibration sample count, daily forecast_low
+and forecast_high lists, final-week interval test coverage, recent and prior
+weekly figures, and rate scenarios as attributes. Cost
+forecast sensors also expose the saved 30-day `budget` and a `budget_exceeded`
+boolean. Automations can notify when that attribute changes to `true`; it is
+unknown when either the forecast or the saved budget is unavailable. Reload the
+integration after changing the energy dashboard's available devices to refresh
+the sensor list.
+The sensors also expose `has_out_of_range_days`, `out_of_range_days` and
+`out_of_range_dates`. They compare the latest seven complete daily figures
+with the observed minimum and maximum of up to three earlier matching weekdays.
+The flag is unknown if no days are comparable. This is a descriptive check, not
+a calibrated alert probability; automations can use it to notify when it is
+true and choose their own notification service.
+
+For scheduled day, week, month or year reports, create an HA automation and call
+the response-only `electricity_lens.report` action. Supply an `area` and
+`figure` from `electricity_lens/figures` and choose the period; store its result
+with `response_variable`. The response contains current and preceding complete
+local calendar periods, daily values, coverage and a stable `report_id` for
+deduplication, plus daily CSV text with blank values for missing data. A period
+total is `null` if any required hourly statistics are missing. A daily or period
+value is also `null` when its ratio is undefined or the result is outside the
+finite numeric range, even when coverage is complete. For `cost` and
+`import_cost`, the response also includes the saved
+30-day budget scaled by the number of calendar days in the report period and a
+`budget_exceeded` flag. The flag is unknown if the budget or complete cost total
+is unavailable. HA Eco does not schedule reports or send notifications:
+configure the schedule and notification service in your automation. The
+[scheduled report blueprint](blueprints/automation/ha_eco/scheduled_report.yaml)
+creates that automation: import it from Home Assistant's **Settings ›
+Automations & scenes › Blueprints**, then choose the report period, local run
+time, area, figure and optional notification actions. The notification mode can
+run those actions for every report, only on a budget exceedance, only when the
+change from the previous period reaches a chosen percentage in the increase or
+decrease direction, only for statistically unusual daily values, only for a
+run of at least three unusual decreases, only when an
+optional 30-day cost scenario exceeds budget, or on any alert. An unavailable
+budget, comparison, or anomaly history does not trigger an alert. Daily
+anomalies compare each complete report day with up to eight
+earlier occurrences of the same weekday. At least six complete reference days
+are required. Earlier complete days within the report also enter the rolling
+reference for later days; future days never enter that reference. The detector
+uses the median and median absolute deviation (MAD),
+with a modified z-score threshold of 3.5. When MAD is zero, a difference above
+1% marks an unusual value to avoid division by zero. The response includes the
+method, thresholds, counts of compared and uncomparable days, anomalous dates, baseline values and
+directions. It also lists runs of at least three consecutive anomalous days in
+the same direction within the report period. Missing or ordinary days break a
+run. The report lists runs within its period and separately identifies newly
+reached three-day runs using the preceding three days, including across period
+boundaries. Only newly reached runs trigger the dedicated alert. This statistical rule is an initial screening signal; it has not
+been calibrated against field data and does not establish a cause or a sustained
+efficiency trend. The automation checks daily at the chosen time
+and runs only at the cadence you selected. In notification action templates,
+use `ha_eco_report.current`,
+`ha_eco_report.previous`, `ha_eco_report.budget_exceeded` and
+`ha_eco_report.report_id`.
+
+To suppress repeated notifications for the same scheduled report, create a
+dedicated `input_text` helper for that automation and select it in the
+blueprint. It stores the most recently notified report ID. Leave the selector
+empty to allow every matching scheduled run.
+
+For a forecast-based budget warning, enable the optional `cost` or
+`import_cost` analytics sensor for the area and select it as the blueprint's
+forecast sensor. The `forecast_budget` mode compares its 30-day rate scenario
+(`scenario_30_days`) with the saved 30-day budget (`budget_exceeded`). The
+scenario extrapolates the recent weekly forecast at an unchanged rate; it is
+not a calibrated monthly forecast. Missing forecast data or budget remains
+unknown and does not alert. Notification actions can read
+`ha_eco_forecast_budget.entity_id`, `.projected_30_day`, `.budget_30_day` and
+`.exceeded`. A separate optional `input_text` helper suppresses repeats until
+the sensor reports that the scenario is back within budget. Without that
+helper, an over-budget scenario can notify at each scheduled report run.
 
 
 The experimental, read-only WebSocket command `electricity_lens/analytics`
@@ -285,9 +362,28 @@ energy affect it. Estimated car distances are still estimates.
 
 The result includes daily history, observation coverage, the historical
 minimum and maximum for each weekday, and days outside the earlier observed
-range. Those ranges are descriptive, not calibrated confidence intervals.
+range. Those ranges are descriptive, not prediction intervals.
+The independent final week is also checked against the preceding weekday
+ranges, reporting the number of comparable days and their fraction inside the
+range.
+The dashboard also reports an empirical 90% daily error band for the weekday
+mean when at least 14 finite leave-one-out errors are available. Each error
+compares a day with the mean of other complete days for the same weekday; the
+finite-sample quantile sets a symmetric radius. The final week's interval test
+uses only errors from the first 21 days, then reports its hit count and
+coverage. Ratio figures use the leave-one-out errors of their daily ratios.
+It has at most seven test days. Week-to-week dependence and changing
+consumption patterns mean this short check is not a calibrated guarantee or a
+basis for uncertainty in the 30- and 365-day rate scenarios. The card shows the
+empirical band in its chart and daily table; CSV exports preserve the forecast
+bounds separately from observed weekday ranges.
 For additive figures, 30- and 365-day scenarios hold the weekly forecast rate
 constant; they are not seasonally adjusted annual predictions.
+The grid also offers `cheap_saving` when tariff price levels exist. It shows
+the recorded price-level effect against the normal price: cheap hours add
+savings and expensive hours can subtract from them. Its rate scenario simply
+extends the recent weekly result; it does not forecast future prices or model
+behavior changes.
 An optional `reference` numeric string compares the last complete week
 (or weekly ratio) against an independently supplied target in the same unit.
 No external reference values are assumed.
@@ -298,11 +394,26 @@ train candidates, the third selects on at least five common observed days,
 and the fourth independently evaluates the selected and baseline models on
 identical days. With too little validation data it retains the mean. It then
 predicts using all four weeks. The dashboard and sensor attributes expose
-this alternative alongside the unchanged standard forecast. Its errors do
-not constitute calibrated uncertainty intervals.
+this alternative alongside the unchanged standard forecast. Its errors are
+separate from the standard forecast's empirical band and are not calibrated
+intervals. MAE, RMSE and signed bias
+(forecast minus observation) compare both models on the same available test
+days. These metrics describe the short holdout, not long-term forecast quality.
+Days whose prediction errors cannot be represented as finite numbers are
+excluded from both sides of the adaptive comparison.
 
 The historical baseline never modifies recorded statistics or controls
 devices. Manufacturer reference datasets are not included.
+
+In addition to the final-week holdout, the standard weekday-mean forecast is
+evaluated with two expanding-history, out-of-sample windows: week three is
+predicted from the first two weeks, then week four from the first three. The
+analysis reports the number of comparable windows and days plus MAE, RMSE and
+signed bias across their paired days. Week three becomes training data in the
+second window, so these short rolling-origin metrics are diagnostic evidence,
+not independent long-term validation or a guarantee of future accuracy. Ratio
+figures forecast each component separately and divide the results, matching the
+production forecast method.
 
 ### Weather-dependent heating forecast
 
@@ -316,16 +427,25 @@ to the read-only `decision` mode `weather_estimate`. YAML defaults are
 The model fits nonnegative heating sensitivity to hourly degree-days, trains
 on the first 21 days and compares the independent final seven days against
 a constant-demand baseline. At least 14 valid training days, sufficient
-temperature variation and positive sensitivity are required. The model refits
-on all 28 days for the next seven UTC days. Missing hourly values invalidate
-a day; partial future days remain unavailable. Extrapolation is flagged.
+temperature variation and positive sensitivity are required. The weather model
+is shown only when at least five of the seven test days are complete and its
+test-week MAE is no worse than the constant-demand baseline; otherwise its
+forecast is unavailable and both sets of test errors remain visible. MAE,
+RMSE and signed bias use the same complete test days; bias is forecast minus
+observed, so a positive value indicates overestimation. When it qualifies,
+the model refits on all 28 days for the next seven
+UTC days. If its fitted base demand would be
+negative, it fits the sensitivity again with the base constrained to zero.
+Missing hourly values invalidate a day; partial future days remain
+unavailable. Extrapolation is flagged.
 The alternative estimate does not replace the ordinary forecast, use weather
 for cooling, or provide calibrated confidence intervals.
 
 ### Source-checked energy-label references
 
-Individual device energy analysis offers a small offline EPREL starter
-catalogue of five exact models (washing machines, dishwashers and a fridge).
+Individual device energy analysis offers an offline EPREL catalogue snapshot
+of 54 exact models (14 washing machines, 10 dishwashers, 11 tumble dryers and
+19 fridges).
 Each record includes the original supplier-declared value, model, capacity,
 test basis, class, source document and verification date. The backend decision
 modes `reference_catalog` (optional search `query`) and `compare_reference`
@@ -333,10 +453,27 @@ modes `reference_catalog` (optional search `query`) and `compare_reference`
 for cycle-based labels) expose the catalogue and comparable weekly estimates.
 The fridge annual label is scaled by 7/365. Cycle-based comparisons require
 the actual number of comparable eco cycles, not estimated operating periods.
+Washer declarations combine full and partial loads under standardized test
+conditions; they are not a measured value for each individual wash. Dryer
+declarations are weighted per drying cycle under standardized test
+conditions. Refrigerator annual values are evenly distributed references, not
+measured or seasonally adjusted weekly forecasts.
 Select the exact model explicitly; names and device classes are not proof
-of model identity. The comparison can populate the existing weekly reference
+of model identity. When loading references, HA Eco also checks whether the
+energy meter's registered device has a unique exact manufacturer/model match
+and proposes it. Confirm the model and that the meter measures that appliance;
+smart-plug metadata may describe the plug instead. External statistics and
+unlinked or ambiguous registry entries yield no proposal. Manual selection
+remains available, with a filter for brand, model or EPREL registration number.
+The selected model remains visible while filtering. The comparison can populate the existing weekly reference
 and source fields, then be saved as a local profile. No automatic market-wide
 ranking, independent lab verification, or live EPREL synchronization.
+The `match_reference` decision mode accepts explicit `brand` and `model`
+strings and returns a candidate only for a unique exact catalogue match
+(case and repeated whitespace are ignored; punctuation and suffixes matter).
+The caller must still verify that the meter belongs to that appliance. The
+separate `reference_match` command reads the configured meter's registry
+association locally; it does not apply or save a comparison automatically.
 
 ### Battery energy accounting
 
@@ -365,15 +502,27 @@ supply aggregate usable capacity and representative aggregate SOC.
 
 ### Device operating periods
 
-For individual energy-dashboard devices, the analytics card can analyze the
-last 28 complete UTC days using an adjustable average-power threshold (W).
-The read-only `electricity_lens/operation` command takes `area` and a numeric
-string `threshold`. It detects consecutive above-threshold hourly energy
-slots bounded by observed idle slots, reports average energy and duration,
-idle-hour average power and excluded periods. Missing, negative and invalid
-slots censor a run. This is hourly operating-period analysis, not exact
-appliance-cycle recognition; short cycles and recorder gaps cannot be
-resolved. No device controls are invoked.
+For individual energy-dashboard devices, the analytics card can analyze
+operating periods with an adjustable power threshold (W). If the energy
+dashboard has a registered power sensor for the device, HA Eco examines its
+last seven days of recorded changes, converts W or kW to watts, and weights
+each reading by the time until the next sample. Gaps over 15 minutes, invalid
+samples and periods touching the history boundary are excluded. For a reading
+before the window, the gap is measured from its actual timestamp. This assumes a
+reading holds until the next change; it identifies operating periods, not
+verified appliance cycles. Coverage uses the full requested seven-day window,
+including time outside the first and last recorded samples. Unsupported power histories and histories with more
+than 100,000 state changes fall back to hourly statistics for the last 28
+complete UTC days, which cannot resolve short cycles. The read-only
+`electricity_lens/operation` command takes
+`area` and a numeric string `threshold`. It reports average energy and
+duration, idle average power, observed idle energy and excluded fragments.
+Several fragments may belong to one physical run when measurements have gaps.
+Idle
+energy covers measured intervals only. Idle means below the selected threshold
+and can include actual device activity; it is not necessarily avoidable standby
+use, an annual projection, or a verified saving. No device controls are
+invoked.
 
 ### Explicit decision scenarios
 
@@ -390,11 +539,40 @@ a JSON-encoded `payload` string. Supported scenarios:
   `reference_start` (hour offset). The result identifies the best contiguous
   constant-power window, its cost and the difference to the reference.
   Missing hours are excluded, negative prices are allowed, and PV consumption
-  includes the opportunity cost of forgone feed-in.
+  includes the opportunity cost of forgone feed-in. New clients should supply
+  a `surplus` list (use null for unknown hours) or explicitly set
+  `grid_only: true`. If `grid_only` is supplied as false without a surplus
+  list, the request is rejected. Requests that omit both fields retain the
+  previous zero-surplus behavior for compatibility.
+- `schedule_intervals`: a separate API mode for 15- or 60-minute prices.
+  Supply `slot_minutes`, `duration_slots`, `energy`, and `prices`; optional
+  `reference_start_slot` and `feed_in` work as above. Supply per-interval
+  `surplus` in kWh, including null for unknown intervals, or explicitly set
+  `grid_only` to true. Start and end are returned as slot offsets, with an
+  exclusive end. Optional `earliest_slot` and `latest_slot` constrain the
+  whole operation, with an exclusive latest boundary; a reference outside
+  that window is unavailable. The limit is seven days: 672 quarter-hour or
+  168 hourly slots. Supply either total `energy` for constant power or a
+  complete nonnegative `load_profile` containing one kWh value per operating
+  slot; the profile length must match `duration_slots`. The card uses the
+  profile instead of total energy when the profile field is filled.
+  The planning card also offers a 15-minute window scenario with manual
+  interval lists or timestamped sensor attributes as described below.
 - `economics`: `investment`, optional `grants`, `annual_saving`,
   optional `annual_cost`, `growth_pct`, `degradation_pct`, `discount_pct`,
   `years`, `replacement_year` and `replacement_cost`. Returns nominal and
-  discounted cash flows and payback years for that scenario.
+  discounted cash flows, payback years and the internal rate of return (IRR)
+  for that scenario. IRR is available only with exactly one cash-flow sign
+  change and a solution between −99.9% and 1000% per year; otherwise it is
+  unavailable. Optional `pessimistic_annual_saving` and
+  `optimistic_annual_saving` inputs add pessimistic, realistic (the existing
+  `annual_saving`) and optimistic cases using the same cost, growth, degradation,
+  replacement and discount assumptions. Supply both optional bounds and keep
+  pessimistic ≤ realistic ≤ optimistic. All three are explicit user-entered
+  annual-saving assumptions, not measured savings or calibrated probabilities.
+  Existing calls without the optional inputs preserve their original result
+  fields and return `scenarios: null`. This is not a measured return or a
+  guarantee.
 - `tariffs`: hourly grid `energy` and `prices`, `fixed_price`, and optional
   `dynamic_fee` and `fixed_fee` for exactly that period.
 - `emissions`: hourly grid `energy` (kWh) and `intensity` (kg CO2/kWh).
@@ -417,7 +595,15 @@ ISO hourly timestamps to numeric values, for example
 per-kWh charges. Supply forecast *surplus*, not gross PV production.
 The backend `decision` mode `forecast_inputs` aligns the maps to UTC hours,
 normalizes units and leaves missing, invalid and duplicate hours unavailable.
-Quarter-hourly and provider-specific list formats are not yet supported.
+The 15-minute scenario can also load timestamp-to-value mappings via
+`forecast_interval_inputs`, with up to 672 slots. Values must describe the
+corresponding 15-minute interval; surplus is energy per interval, not power.
+Duplicate, missing and off-grid timestamps are unavailable. Provider-specific
+list entries can also be supplied with explicit `price_timestamp_field` and
+`price_value_field`, and separate `surplus_timestamp_field` and
+`surplus_value_field` for surplus. The values must describe 15-minute slots;
+the integration does not infer a provider's interval length or convert power
+to energy. Nested fields and provider-specific adapters are not supported.
 The load is on demand. Alternatively, leave the surplus sensor blank and
 enter `base_load` (W) to query the solar forecast providers already configured
 in the energy dashboard via `electricity_lens/pv_forecast`. Gross production
@@ -425,7 +611,7 @@ is aligned across all configured providers, requiring every provider to
 report a value for an hour. Estimated surplus subtracts the explicit constant
 base load, excluding the planned device, and does not model batteries,
 curtailment or other variable consumption. It is an estimate, not measured
-surplus. Weather-dependent demand forecasts are not implemented.
+surplus. This planning calculation does not use weather-dependent demand.
 
 ## The dashboard
 
@@ -542,6 +728,16 @@ paid back and, once there are yearly savings, in about how long everything is
 in the plus. Below solar a quieter row shows its battery's part. Without any
 investment only the savings appear. A row opens its sensor, which also says
 since when it counts. The card can be used with keyboard and screen reader.
+
+Before a full year is available, `Annual saving estimate` stays unavailable
+for the first 90 tracked days. From 90 through 364 days it annualizes the
+hourly savings HA Eco computed over that period, excluding separately entered
+aggregate historical totals. The economics card marks it as an estimate and
+shows a total only when every area has one. Its `basis_days` attribute shows
+the period used; heat-pump estimates are identified separately. This
+straight-rate projection assumes the observed rate continues unchanged; it is
+not seasonally adjusted, a measured annual result, or a calibrated forecast.
+After twelve months, `Saving per year` reports the full-history average instead.
 
 ### Savings
 
@@ -730,7 +926,9 @@ Price levels follow the grid price on their own; there is nothing to set.
 - The **normal price** is the price of most hours of the last 7 days (their
   median), such as the high rate beside a cheap night window.
 - Grid power is **cheap** at a price at least 10 % below it and **expensive**
-  at least 10 % above, judged by what a kWh cost in its hour.
+  at least 10 % above, judged by what a kWh cost in its hour. With a negative
+  normal price, the threshold is 10 % of its magnitude: a more-negative price
+  is cheap, and a less-negative price is expensive.
 - So a flat tariff has no levels, a tariff with a cheap window has cheap hours,
   a tariff with three stages or a dynamic one has both, and windows of supplier
   and grid fees that overlap are simply their price. After a change of tariff

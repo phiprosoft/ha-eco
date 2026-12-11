@@ -54,6 +54,9 @@ export function readCategories(hass: HomeAssistant): CategoryFigures[] {
       investment: number(attributes.investment),
       balance: number(attributes.balance),
       perYear: value(siblings(entry.device_id, "saving_per_year")?.entity_id),
+      projectedPerYear: value(
+        siblings(entry.device_id, "projected_saving_per_year")?.entity_id
+      ),
       countingSince: date(attributes.counting_since),
       entityId: entry.entity_id,
       heating: HEATINGS.includes(attributes.heating as Heating) ? (attributes.heating as Heating) : null,
@@ -118,6 +121,7 @@ export function readBalance(hass: HomeAssistant): BalanceFigures | null {
     saved: number(state.attributes.saved) ?? 0,
     invested: number(state.attributes.invested) ?? 0,
     perYear: number(state.attributes.per_year),
+    projectedPerYear: number(state.attributes.projected_per_year),
     payback: number(state.attributes.payback),
     yearsLeft: number(state.attributes.years_left),
     progress: number(state.attributes.progress),

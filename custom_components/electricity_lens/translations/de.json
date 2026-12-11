@@ -1513,8 +1513,14 @@
           },
           "historical_until": {
             "name": "Historische Daten bis"
+          },
+          "basis_days": {
+            "name": "Tage in der Berechnungsgrundlage"
           }
         }
+      },
+      "projected_saving_per_year": {
+        "name": "Hochgerechnete Jahresersparnis"
       },
       "saving_per_year": {
         "name": "Ersparnis pro Jahr"
@@ -1629,6 +1635,15 @@
   "exceptions": {
     "energy_interface": {
       "message": "Das Energie-Dashboard kann nicht gelesen werden: {error}"
+    },
+    "not_loaded": {
+      "message": "HA Eco ist nicht geladen"
+    },
+    "invalid_report_selection": {
+      "message": "Der Bereich oder die Kennzahl ist nicht verfügbar"
+    },
+    "invalid_report_period": {
+      "message": "Der Berichtszeitraum wird nicht unterstützt"
     }
   },
   "issues": {
@@ -1651,6 +1666,12 @@
     "invalid_price_entity": {
       "title": "{category}: Preis-Sensor hat eine unpassende Einheit",
       "description": "Die Einheit {unit} von {entity} passt nicht zu {expected}. Verwende diese Einheit, Cent je Brennstoffeinheit oder einen numerischen Helfer ohne Einheit. Bis zur Korrektur gilt der letzte gültige Preis oder der eingetragene Durchschnitt."
+    }
+  },
+  "services": {
+    "report": {
+      "name": "Energiebericht erstellen",
+      "description": "Gibt einen abgeschlossenen lokalen Zeitraum mit Vergleich zurück."
     }
   },
   "selector": {
@@ -1706,6 +1727,14 @@
         "solar_saving": "Ersparnis durch PV-Strom",
         "battery_saving": "Batterie-Ersparnis",
         "saving": "Ersparnis"
+      }
+    },
+    "report_period": {
+      "options": {
+        "day": "Tag",
+        "week": "Woche",
+        "month": "Monat",
+        "year": "Jahr"
       }
     }
   }

@@ -4,11 +4,98 @@ import pytest
 
 from custom_components.electricity_lens.forecast_inputs import (
     forecast_inputs,
+    forecast_interval_inputs,
     solar_estimate,
 )
 from custom_components.electricity_lens.planning import InputError
 
 START = "2026-10-25T00:00:00+00:00"
+
+
+def test_quarter_hour_alignment_across_dst_with_duplicates_and_gaps() -> None:
+    result = forecast_interval_inputs(
+        {
+            "start": "2026-10-25T00:45:00Z",
+            "slots": 4,
+            "price_unit": "cent",
+            "surplus_unit": "Wh",
+            "prices": {
+                "2026-10-25T02:45:00+02:00": 20,
+                "2026-10-25T02:00:00+01:00": -5,
+                "2026-10-25T01:00:00Z": 10,
+                "2026-10-25T01:31:00Z": 3,
+            },
+            "surplus": {"2026-10-25T01:15:00Z": 250},
+        }
+    )
+    assert result["prices"] == [0.2, None, None, None]
+    assert result["surplus"] == [None, None, 0.25, None]
+    assert result["price_slots"] == result["surplus_slots"] == 1
+
+
+def test_quarter_hour_input_validation() -> None:
+    with pytest.raises(InputError, match="quarter-hour"):
+        forecast_interval_inputs({"start": "2026-10-25T00:10:00Z", "prices": {}})
+    with pytest.raises(InputError, match="forecast intervals"):
+        forecast_interval_inputs({"start": START, "slots": 673, "prices": {}})
+    with pytest.raises(InputError, match="Unsupported forecast unit"):
+        forecast_interval_inputs(
+            {"start": START, "price_unit": "EUR/MWh", "prices": {}}
+        )
+    with pytest.raises(InputError, match="outside supported dates"):
+        forecast_interval_inputs(
+            {"start": "9999-12-31T23:45:00Z", "slots": 2, "prices": {}}
+        )
+
+
+def test_quarter_hour_price_without_surplus() -> None:
+    result = forecast_interval_inputs(
+        {"start": START, "slots": 1, "prices": {START: 0}}
+    )
+    assert result["prices"] == [0]
+    assert result["surplus"] is None
+    assert result["surplus_slots"] is None
+
+
+def test_quarter_hour_lists_use_explicit_fields_and_keep_duplicates_missing() -> None:
+    result = forecast_interval_inputs(
+        {
+            "start": START,
+            "slots": 3,
+            "price_timestamp_field": "from",
+            "price_value_field": "amount",
+            "surplus_timestamp_field": "time",
+            "surplus_value_field": "energy",
+            "prices": [
+                {"from": START, "amount": -0.1},
+                {"from": "2026-10-25T00:15:00Z", "amount": 0.2},
+                {"from": "2026-10-25T00:15:00Z", "amount": 0.3},
+                {"from": "2026-10-25T00:30:00Z"},
+                "invalid",
+            ],
+            "surplus": [{"time": "2026-10-25T00:30:00Z", "energy": 0.5}],
+        }
+    )
+    assert result["prices"] == [-0.1, None, None]
+    assert result["surplus"] == [None, None, 0.5]
+    assert result["price_slots"] == result["surplus_slots"] == 1
+    with pytest.raises(InputError, match="Select timestamp and value"):
+        forecast_interval_inputs({"start": START, "prices": []})
+    with pytest.raises(InputError, match="Too many forecast"):
+        forecast_interval_inputs(
+            {
+                "start": START,
+                "prices": [None] * 1001,
+                "price_timestamp_field": "time",
+                "price_value_field": "value",
+            }
+        )
+
+
+def test_quarter_hour_forecast_accepts_a_full_week() -> None:
+    result = forecast_interval_inputs({"start": START, "slots": 672, "prices": {}})
+    assert len(result["prices"]) == 672
+    assert result["price_slots"] == 0
 
 
 def test_alignment_across_dst_and_units() -> None:

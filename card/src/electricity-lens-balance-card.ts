@@ -25,6 +25,7 @@ interface RowFigures {
   name: string;
   entityId: string;
   perYear: number | null;
+  projected: boolean;
   saving: number | null;
   investment?: number;
   balance: number | null;
@@ -126,7 +127,10 @@ export class ElectricityLensBalanceCard extends LensCard {
     const known = this._info ? consumerColors(this._info, palette(this)) : undefined;
     const calculating = categories.some((category) => category.calculating);
     const columns: Columns = {
-      perYear: categories.some((category) => category.perYear !== null),
+      perYear: categories.some(
+        (category) =>
+          category.perYear !== null || category.projectedPerYear !== null
+      ),
       invested: balance.invested > 0,
     };
     const rows: TableRow[] = categories.flatMap((category) => {
@@ -134,7 +138,8 @@ export class ElectricityLensBalanceCard extends LensCard {
         {
           name: t(`category.${category.category}`),
           entityId: category.entityId,
-          perYear: category.perYear,
+          perYear: category.perYear ?? category.projectedPerYear,
+          projected: category.perYear === null && category.projectedPerYear !== null,
           saving: category.calculating ? null : category.saving,
           investment: category.investment ?? undefined,
           balance: category.balance,
@@ -152,6 +157,7 @@ export class ElectricityLensBalanceCard extends LensCard {
             name: t("battery_part"),
             entityId: category.entityId,
             perYear: battery.perYear,
+            projected: false,
             saving: battery.saving,
             investment: battery.investment ?? undefined,
             balance: battery.saving - (battery.investment ?? 0),
@@ -165,7 +171,8 @@ export class ElectricityLensBalanceCard extends LensCard {
       {
         name: t("total"),
         entityId: balance.entityId,
-        perYear: balance.perYear,
+        perYear: balance.perYear ?? balance.projectedPerYear,
+        projected: balance.perYear === null && balance.projectedPerYear !== null,
         saving: calculating ? null : balance.saved,
         investment: balance.invested,
         balance: balance.balance,
@@ -216,11 +223,16 @@ export class ElectricityLensBalanceCard extends LensCard {
   }
 
   private _row(figures: RowFigures, columns: Columns, known?: Map<string, string>): TableRow {
-    const { name, entityId, perYear, saving, investment, balance, category, part } = figures;
+    const { name, entityId, perYear, projected, saving, investment, balance, category, part } = figures;
     const cells: Cell[] = [];
     if (columns.perYear) {
       cells.push({
-        text: perYear === null ? "–" : this._localize("average", { amount: this._money(perYear) }),
+        text:
+          perYear === null
+            ? "–"
+            : this._localize(projected ? "projected_amount" : "average", {
+                amount: this._money(perYear),
+              }),
         class: "per-year",
       });
     }

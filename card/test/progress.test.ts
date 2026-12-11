@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { calculatingText, durationText, localizer } from "../src/localize";
-import { readCategories, readProgress } from "../src/model";
+import { readBalance, readCategories, readProgress } from "../src/model";
 import type { FiguresInfo, HomeAssistant } from "../src/types";
 
 const hass = (progress: unknown): HomeAssistant =>
@@ -47,6 +47,57 @@ test("the time still to go is months below a year, else years", () => {
   assert.equal(durationText(t, 0.72), "9 Monate");
   assert.equal(durationText(t, 0.01), "1 Monat");
   assert.equal(durationText(t, 2.4), "2 Jahre");
+});
+
+test("the economics figures read the separate early annual estimate", () => {
+  const projection = {
+    entities: {
+      "sensor.solar_saving": {
+        entity_id: "sensor.solar_saving",
+        platform: "electricity_lens",
+        translation_key: "saving",
+        device_id: "solar",
+      },
+      "sensor.solar_projection": {
+        entity_id: "sensor.solar_projection",
+        platform: "electricity_lens",
+        translation_key: "projected_saving_per_year",
+        device_id: "solar",
+      },
+      "sensor.balance": {
+        entity_id: "sensor.balance",
+        platform: "electricity_lens",
+        translation_key: "balance",
+      },
+    },
+    states: {
+      "sensor.solar_saving": {
+        state: "100",
+        attributes: { category: "pv", statistic_id: "electricity_lens:pv_saving" },
+      },
+      "sensor.solar_projection": { state: "365.25", attributes: { basis_days: 90 } },
+      "sensor.balance": {
+        state: "10",
+        attributes: {
+          saved: 100,
+          invested: 90,
+          per_year: null,
+          projected_per_year: 365.25,
+          payback: 111.1,
+          years_left: null,
+          progress: null,
+        },
+      },
+    },
+  } as unknown as HomeAssistant;
+
+  assert.equal(readCategories(projection)[0].projectedPerYear, 365.25);
+  assert.equal(readBalance(projection)?.projectedPerYear, 365.25);
+  assert.equal(localizer("en")("projected_amount", { amount: "€365" }), "est. €365");
+  assert.equal(
+    localizer("de")("projected_amount", { amount: "365 €" }),
+    "geschätzt 365 €"
+  );
 });
 
 test("the PV plant's battery is read from its saving sensor", () => {

@@ -12,6 +12,9 @@
       },
       "saving_per_year": {
         "default": "mdi:calendar-sync"
+      },
+      "projected_saving_per_year": {
+        "default": "mdi:chart-line"
       }
     }
   }

@@ -72,6 +72,7 @@ const EN = {
   portfolioDischargeTable: "Planned battery discharge", portfolioInterval: "Interval start",
   portfolioPowerLimit: "Limit for planned devices (kW, optional)", portfolioPeak: "Peak planned device power", portfolioNoFeasible: "No plan within the device power limit was found. Adjust the limit or device windows.", portfolioReferenceOver: "The reference exceeds the device power limit; a cost difference is unavailable.", portfolioPowerNote: "The limit applies to average power of the planned devices per interval. It excludes other household loads and is not an instantaneous safety limit.",
   generationEntity: "Solar generation forecast sensor", demandEntity: "Base demand forecast sensor", generationAttribute: "Generation attribute", demandAttribute: "Demand attribute", generationUnit: "Generation unit: kWh or Wh", demandUnit: "Demand unit: kWh or Wh", derivedSurplusNote: "Alternatively select both generation and base demand forecasts. They must be energy per interval; base demand excludes planned devices. Missing values remain unavailable.",
+  nordpoolArea: "Nord Pool area (optional)", nordpoolMultiplier: "Spot price factor", nordpoolFee: "Additional price per kWh", nordpoolNote: "Select the response area. Spot prices are currency/MWh; the factor applies to spot only, then the per-kWh fee is added. Set both for your contract and currency. Hourly rates cover four intervals.",
   portfolioAdd: "Add device", portfolioRemove: "Remove device", portfolioName: "Device name", portfolioProfile: "Energy per interval (kWh)", portfolioUseStorage: "Include battery", portfolioCapacity: "Usable capacity (kWh)", portfolioInitial: "Initial stored energy (kWh)", portfolioReserve: "Reserve (kWh)", portfolioChargePower: "Maximum charge power (kW)", portfolioDischargePower: "Maximum discharge power (kW)", portfolioEfficiency: "Round-trip efficiency (0.5–1)",
   loadForecast: "Load sensor forecasts", priceEntity: "Price sensor", priceAttribute: "Price attribute", priceUnit: "Price unit: currency or cent",
   surplusEntity: "PV surplus sensor (optional)", surplusAttribute: "Surplus attribute", surplusUnit: "Surplus unit: kWh or Wh", forecastHours: "Forecast hours",
@@ -180,6 +181,7 @@ const DE = {
   portfolioDischargeTable: "Geplante Batterieentladung", portfolioInterval: "Intervallbeginn",
   portfolioPowerLimit: "Grenze für geplante Geräte (kW, optional)", portfolioPeak: "Höchste Leistung geplanter Geräte", portfolioNoFeasible: "Kein Plan innerhalb der Geräteleistungsgrenze gefunden. Grenze oder Gerätezeitfenster anpassen.", portfolioReferenceOver: "Der Vergleichsplan überschreitet die Geräteleistungsgrenze; ein Kostenunterschied ist nicht verfügbar.", portfolioPowerNote: "Die Grenze gilt für die mittlere Leistung der geplanten Geräte je Intervall. Andere Hauslasten sind nicht enthalten; sie ist keine momentane Sicherheitsgrenze.",
   generationEntity: "Sensor für PV-Erzeugungsprognose", demandEntity: "Sensor für Grundbedarfsprognose", generationAttribute: "Erzeugungsattribut", demandAttribute: "Bedarfsattribut", generationUnit: "Erzeugungseinheit: kWh oder Wh", demandUnit: "Bedarfseinheit: kWh oder Wh", derivedSurplusNote: "Alternativ beide Prognosen für Erzeugung und Grundbedarf auswählen. Die Werte müssen Energie je Intervall sein; der Grundbedarf enthält die geplanten Geräte nicht. Fehlende Werte bleiben unbekannt.",
+  nordpoolArea: "Nord-Pool-Gebiet (optional)", nordpoolMultiplier: "Faktor für Spotpreis", nordpoolFee: "Aufschlag je kWh", nordpoolNote: "Gebiet der Antwort auswählen. Spotpreise sind Währung/MWh; der Faktor gilt nur für den Spotpreis, danach kommt der Aufschlag je kWh dazu. Beides passend zu Vertrag und Währung einstellen. Stundenpreise gelten für vier Intervalle.",
   portfolioAdd: "Gerät hinzufügen", portfolioRemove: "Gerät entfernen", portfolioName: "Gerätename", portfolioProfile: "Energie je Intervall (kWh)", portfolioUseStorage: "Batteriespeicher einbeziehen", portfolioCapacity: "Nutzbare Kapazität (kWh)", portfolioInitial: "Gespeicherte Energie zu Beginn (kWh)", portfolioReserve: "Reserve (kWh)", portfolioChargePower: "Maximale Ladeleistung (kW)", portfolioDischargePower: "Maximale Entladeleistung (kW)", portfolioEfficiency: "Gesamtwirkungsgrad (0.5–1)",
   portfolioDevices: "Gerätezeitpläne (JSON)", portfolioStorage: "Speichergrenzen (JSON, optional)", portfolioNote: "Jedes Gerät läuft einmal innerhalb seines erlaubten Startfensters. Der begrenzte Suchlauf garantiert kein globales Optimum. Höchstens 192 15-Minuten-Intervalle (48 Stunden). Der Speicher lädt mit verbleibendem PV-Überschuss. Zwei Entladestrategien werden verglichen; der Vergleichsplan entlädt sofort. Geräte werden nicht gesteuert.", portfolioStorageNote: "Felder: capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw und round_trip_efficiency (0.5–1). Energie in kWh, Leistung in kW.", portfolioBatteryCharge: "Batterieladung", portfolioBatteryDischarge: "Batterieentladung", portfolioLoss: "Speicherverluste", portfolioReference: "Vergleichsplan", portfolioSuggested: "Empfohlener Start", portfolioFinalSoc: "Speicher am Ende",
   intervalNote: "Aufeinanderfolgende 15-Minuten-Werte mit Komma oder Zeilenumbruch trennen. Leere Werte sind unbekannt. PV-Überschuss angeben oder ausdrücklich keinen annehmen. Höchstens 672 Intervalle (7 Tage). Die Simulation steuert keine Geräte.",
@@ -1362,6 +1364,7 @@ function register() {
         price_entity: "", price_attribute: "forecast", price_unit: "currency",
         surplus_entity: "", surplus_attribute: "forecast", surplus_unit: "kWh", forecast_hours: "48", base_load: "",
         generation_entity: "", generation_attribute: "forecast", generation_unit: "kWh", demand_entity: "", demand_attribute: "forecast", demand_unit: "kWh",
+        nordpool_area: "", nordpool_multiplier: "1", nordpool_fee: "0",
       };
       this._generation = 0;
       this._gridOnly = false;
@@ -1414,6 +1417,18 @@ function register() {
           payload.slots = Number(v.interval_slots);
           if (!Number.isInteger(payload.slots) || payload.slots < 1 ||
               payload.slots > (this._mode === "portfolio" ? 192 : 672)) throw new Error("Invalid interval count");
+          if (v.nordpool_area.trim()) {
+            const fee = Number(v.nordpool_fee);
+            if (!v.nordpool_fee.trim() || !Number.isFinite(fee)) throw new Error("Invalid tariff fee");
+            const multiplier = Number(v.nordpool_multiplier);
+            if (!v.nordpool_multiplier.trim() || !Number.isFinite(multiplier)) throw new Error("Invalid spot price factor");
+            const normalized = await this._hass.callWS({ type: DOMAIN + "/decision", mode: "nordpool_inputs", payload: JSON.stringify({
+              start, slots: payload.slots, area: v.nordpool_area.trim(), response: payload.prices, per_kwh_fee: fee, price_multiplier: multiplier,
+            }) });
+            if (generation !== this._generation) return;
+            payload.prices = Object.fromEntries(normalized.result.prices.map((price, index) => [new Date(Date.parse(start) + index * 900000).toISOString(), price]));
+            payload.price_unit = "currency";
+          }
           payload.price_timestamp_field = v.price_time_field.trim(); payload.price_value_field = v.price_value_field.trim();
           payload.surplus_timestamp_field = v.surplus_time_field.trim(); payload.surplus_value_field = v.surplus_value_field.trim();
         }
@@ -1579,6 +1594,7 @@ function register() {
         target = sourceFields;
         field("price_entity", "priceEntity", "text"); field("price_attribute", "priceAttribute", "text");
         field("price_unit", "priceUnit", "text"); field("interval_slots", "intervalSlots");
+        field("nordpool_area", "nordpoolArea", "text"); field("nordpool_multiplier", "nordpoolMultiplier"); field("nordpool_fee", "nordpoolFee");
         field("surplus_entity", "surplusEntity", "text"); field("surplus_attribute", "surplusAttribute", "text");
         field("surplus_unit", "surplusUnit", "text");
         field("generation_entity", "generationEntity", "text"); field("generation_attribute", "generationAttribute", "text");
@@ -1671,6 +1687,7 @@ function register() {
         sources.append(sourceFields, el("p", this._mode !== "schedule" ? t.intervalForecastNote : t.forecastNote));
         if (this._mode !== "schedule") sources.append(el("p", t.listFieldsNote));
         if (this._mode !== "schedule") sources.append(el("p", t.derivedSurplusNote));
+        if (this._mode !== "schedule") sources.append(el("p", t.nordpoolNote));
         if (this._mode === "schedule") sources.append(el("p", t.nativePVNote));
         const load = el("button", t.loadForecast);
         load.disabled = this._busy || !this._hass;

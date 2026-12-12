@@ -47,7 +47,12 @@ from .coordinator import (
     computed_hourly_query,
     restore_computed_zeros,
 )
-from .forecast_inputs import forecast_inputs, forecast_interval_inputs, solar_estimate
+from .forecast_inputs import (
+    forecast_inputs,
+    forecast_interval_inputs,
+    nordpool_inputs,
+    solar_estimate,
+)
 from .operation import analyze_operation, analyze_power_operation
 from .planning import (
     InputError,
@@ -604,6 +609,7 @@ _DECISIONS = {
     "emissions": emissions,
     "forecast_inputs": forecast_inputs,
     "forecast_interval_inputs": forecast_interval_inputs,
+    "nordpool_inputs": nordpool_inputs,
     "weather_estimate": weather_estimate,
     "battery_analysis": battery_analysis,
     "reference_catalog": reference_catalog,

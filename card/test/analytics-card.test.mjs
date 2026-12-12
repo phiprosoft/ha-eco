@@ -21,12 +21,13 @@ test("planning sends an unknown single-hour surplus to the backend", async () =>
     PlanningCard.prototype._render = () => {};
     const card = new PlanningCard();
     card.setConfig({ price_entity: "sensor.price", surplus_entity: "sensor.pv", forecast_hours: 1 });
-    let submitted, submittedMode, forecastPayload;
+    let submitted, submittedMode, forecastPayload, nordpoolPayload;
     card.hass = {
       language: "en",
       states: { "sensor.price": { attributes: { forecast: {} } }, "sensor.pv": { attributes: { forecast: {} } } },
       callWS: async (request) => {
         if (request.mode === "forecast_inputs") return { result: { start: "2026-12-09T12:00:00+00:00", prices: [0.2], surplus: [null], price_hours: 1, surplus_hours: 0 } };
+        if (request.mode === "nordpool_inputs") { nordpoolPayload = JSON.parse(request.payload); return { result: { prices: [0.25, null] } }; }
         if (request.mode === "forecast_interval_inputs") { forecastPayload = JSON.parse(request.payload); return { result: { start: "2026-12-09T12:15:00+00:00", prices: [0.1, null], surplus: [null, 0.3], price_slots: 1, surplus_slots: 1 } }; }
         submittedMode = request.mode;
         submitted = JSON.parse(request.payload);
@@ -97,6 +98,14 @@ test("planning sends an unknown single-hour surplus to the backend", async () =>
     assert.deepEqual(forecastPayload.base_demand, { "2026-12-09T12:15:00Z": 0.2 });
     assert.equal(forecastPayload.generation_unit, "Wh");
     assert.equal(forecastPayload.base_demand_unit, "kWh");
+    card._hass.states["sensor.price"].attributes.forecast = { SE3: [] };
+    card.setConfig({ mode: "portfolio", price_entity: "sensor.price", nordpool_area: "SE3", nordpool_multiplier: 1.2, nordpool_fee: 0.02,
+      generation_entity: "", demand_entity: "", surplus_entity: "", interval_slots: 2 });
+    await card._loadForecast();
+    assert.deepEqual(Object.values(forecastPayload.prices), [0.25, null]);
+    assert.equal(forecastPayload.price_unit, "currency");
+    assert.equal(nordpoolPayload.price_multiplier, 1.2);
+    assert.equal(nordpoolPayload.per_kwh_fee, 0.02);
     card.setConfig({ mode: "economics", investment: 1000, annual_saving: 150,
       pessimistic_annual_saving: 120, optimistic_annual_saving: 225, years: 10 });
     await card._calculate();

@@ -1,0 +1,191 @@
+{
+  "schema": "ha-eco-analytics-performance-v1",
+  "fixture": {
+    "interval": "hourly",
+    "synthetic": true,
+    "energy_kwh_per_hour_per_source": 0.1,
+    "sha256": "ef43c66d72ea8e8d678281cfb65ebc021c3c8deca2af38b1638236e30b86f96c",
+    "rows_per_source": 840,
+    "statistic_ids": 500,
+    "rows_total": 420000
+  },
+  "home_assistant": {
+    "runtime": "isolated QEMU, one virtual CPU",
+    "core": "2026.12.2",
+    "os": "18.4"
+  },
+  "matrix": [
+    {
+      "individual": {
+        "p95_ms": 8.3256,
+        "next_week_total_kwh": 16.8,
+        "median_ms": 7.7792,
+        "expected_kwh": 16.8,
+        "samples_ms": [
+          8.3256,
+          7.7792,
+          7.5785
+        ],
+        "valid_hours": 672
+      },
+      "aggregate": {
+        "p95_ms": 10.4823,
+        "next_week_total_kwh": 33.6,
+        "median_ms": 10.3986,
+        "expected_kwh": 33.6,
+        "samples_ms": [
+          10.3986,
+          10.1777,
+          10.4823
+        ],
+        "valid_hours": 672
+      },
+      "source_count": 2
+    },
+    {
+      "individual": {
+        "p95_ms": 8.7508,
+        "next_week_total_kwh": 16.8,
+        "median_ms": 7.9092,
+        "expected_kwh": 16.8,
+        "samples_ms": [
+          8.7508,
+          7.9092,
+          7.6461
+        ],
+        "valid_hours": 672
+      },
+      "aggregate": {
+        "p95_ms": 24.2239,
+        "next_week_total_kwh": 168.00000000000003,
+        "median_ms": 24.1204,
+        "expected_kwh": 168,
+        "samples_ms": [
+          24.2239,
+          23.9679,
+          24.1204
+        ],
+        "valid_hours": 672
+      },
+      "source_count": 10
+    },
+    {
+      "individual": {
+        "p95_ms": 11.2505,
+        "next_week_total_kwh": 16.8,
+        "median_ms": 10.6495,
+        "expected_kwh": 16.8,
+        "samples_ms": [
+          10.6495,
+          10.4455,
+          11.2505
+        ],
+        "valid_hours": 672
+      },
+      "aggregate": {
+        "p95_ms": 91.4372,
+        "next_week_total_kwh": 840.0000000000001,
+        "median_ms": 91.3256,
+        "expected_kwh": 840,
+        "samples_ms": [
+          91.3256,
+          85.9712,
+          91.4372
+        ],
+        "valid_hours": 672
+      },
+      "source_count": 50
+    },
+    {
+      "individual": {
+        "p95_ms": 15.6524,
+        "next_week_total_kwh": 16.8,
+        "median_ms": 12.7082,
+        "expected_kwh": 16.8,
+        "samples_ms": [
+          15.6524,
+          12.7082,
+          12.3918
+        ],
+        "valid_hours": 672
+      },
+      "aggregate": {
+        "p95_ms": 395.3427,
+        "next_week_total_kwh": 1680.0000000000002,
+        "median_ms": 169.3103,
+        "expected_kwh": 1680,
+        "samples_ms": [
+          169.3103,
+          165.3514,
+          395.3427
+        ],
+        "valid_hours": 672
+      },
+      "source_count": 100
+    },
+    {
+      "individual": {
+        "p95_ms": 17.2731,
+        "next_week_total_kwh": 16.8,
+        "median_ms": 16.936,
+        "expected_kwh": 16.8,
+        "samples_ms": [
+          11.0988,
+          17.2731,
+          16.936
+        ],
+        "valid_hours": 672
+      },
+      "aggregate": {
+        "p95_ms": 968.9089,
+        "next_week_total_kwh": 4200.000000000001,
+        "median_ms": 711.5622,
+        "expected_kwh": 4200,
+        "samples_ms": [
+          576.7083,
+          711.5622,
+          968.9089
+        ],
+        "valid_hours": 672
+      },
+      "source_count": 250
+    },
+    {
+      "individual": {
+        "p95_ms": 29.3371,
+        "next_week_total_kwh": 16.8,
+        "median_ms": 28.1108,
+        "expected_kwh": 16.8,
+        "samples_ms": [
+          28.1108,
+          29.3371,
+          28.0587
+        ],
+        "valid_hours": 672
+      },
+      "aggregate": {
+        "p95_ms": 1545.8478,
+        "next_week_total_kwh": 8400.000000000002,
+        "median_ms": 1421.9558,
+        "expected_kwh": 8400,
+        "samples_ms": [
+          1421.9558,
+          1363.3862,
+          1545.8478
+        ],
+        "valid_hours": 672
+      },
+      "source_count": 500
+    }
+  ],
+  "candidate": {
+    "manifest_version": "0.38.2",
+    "package_sha256": "5ecf747c3eeb43350f583bc4286bb73d2d3ebb38688ec396350eb303a7bde0f6",
+    "commit": "9a293d8922b98a4403b231a2e4a2ec631ce03fb0"
+  },
+  "cleanup": {
+    "energy_preferences_restored_exactly": true,
+    "unique_test_statistics_cleared": 500
+  },
+  "scope": "Live electricity_lens/analytics WebSocket round-trip on synthetic Recorder data; no browser rendering or real household data"
+}

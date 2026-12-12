@@ -19,6 +19,16 @@ It measures Recorder query latency only. It does not measure HA Eco's analytics
 computation, UI rendering, or full-system behavior, and its one-vCPU QEMU
 latencies are not a hardware-independent performance target.
 
+The live integration probe `analytics-performance.mjs` measures the aggregate
+and an individual PV forecast at 2, 10, 50, 100, 250 and 500 configured sources.
+It imports 35 days of synthetic hourly production per source, waits for HA Eco
+to adopt each Energy preference change, checks the 672-hour forecast window and
+expected kWh, then restores the original Energy preferences and clears the test
+statistics. To run it, use the same environment variables as above; optionally
+set `HA_PERFORMANCE_SOURCE_COUNTS=2,10` for a smaller diagnostic run. The exact
+500-source isolated run is recorded in
+[`v046-analytics-performance-9a293d8-ha.json`](evidence/v046-analytics-performance-9a293d8-ha.json).
+
 ## v0.45 multi-PV candidate installation
 
 The exact PR #41 code at commit `9a293d8922b98a4403b231a2e4a2ec631ce03fb0`

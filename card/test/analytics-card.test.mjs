@@ -345,6 +345,18 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
 
     card._render();
     let nodes = descendants(card.shadowRoot);
+    const analysis = nodes.find((node) => node.className === "body analysis-content");
+    assert.ok(analysis);
+    const hero = descendants(analysis).find((node) => node.className === "stats hero");
+    assert.equal(hero.childNodes.length, 3);
+    const technical = nodes.find((node) => node.tag === "details" && node.childNodes[0]?.textContent === "Technical forecast metrics");
+    assert.equal(technical.open, false);
+    assert.ok(descendants(technical).some((node) => node.className === "diagnostic-row"));
+    assert.ok(!descendants(technical).some((node) => node.className === "stat"));
+    const outlook = nodes.find((node) => node.className === "disclosure outlook-panel");
+    assert.equal(outlook.open, false);
+    assert.ok(nodes.some((node) => node.textContent === "Mean absolute daily error"));
+    assert.ok(nodes.some((node) => node.textContent === "Based on 6 test days, not a guarantee of future accuracy."));
     const selection = nodes.find((node) => node.tag === "details" && node.childNodes[0]?.textContent === "Model validation scores");
     assert.ok(selection);
     assert.deepEqual(selection.childNodes[1].childNodes[1].childNodes.map((row) => row.childNodes.map((cell) => cell.textContent)), [

@@ -1,5 +1,24 @@
 # Home Assistant acceptance for v0.38
 
+## v0.45 multi-PV candidate installation
+
+The exact PR #41 code at commit `9a293d8922b98a4403b231a2e4a2ec631ce03fb0`
+was packaged with SHA-256
+`5ecf747c3eeb43350f583bc4286bb73d2d3ebb38688ec396350eb303a7bde0f6` and
+installed in isolated HA OS 18.4 / Core 2026.12.2. The QA archive retains the
+repository manifest version 0.38.2; it is not a published release. The frontend
+bundle hash matched, and HA Eco loaded after the Core restart.
+
+Two named synthetic solar sources appeared as separate analytics areas beside
+the existing aggregate. Their production statistics were
+`sensor.synthetic_pv_east` and `sensor.synthetic_pv_garage`; the aggregate and
+both source areas were returned by the live `electricity_lens/figures`
+WebSocket command. The original Energy preferences were restored and compared
+exactly after the check. The sources had no Recorder readings, so this runtime
+check validates HA configuration parsing and area exposure, not numeric totals;
+those are covered by the Linux Recorder tests. Browser rendering remains open.
+See [`v045-9a293d8-ha.json`](evidence/v045-9a293d8-ha.json).
+
 ## v0.43 multi-system candidate installation
 
 The QA-only archive for candidate `6b93003` (SHA-256

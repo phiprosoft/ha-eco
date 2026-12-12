@@ -445,9 +445,10 @@ for cooling, or provide calibrated confidence intervals.
 
 ### Source-checked energy-label references
 
-Individual device energy analysis offers an offline EPREL catalogue snapshot
-of 57 exact models (14 washing machines, 3 washer-dryers, 10 dishwashers,
-11 tumble dryers and 19 fridges).
+Individual device energy analysis offers an offline catalogue snapshot of 63
+references: 57 EPREL manufacturer declarations and six independent laboratory
+measurements across five washer model identities (20 washing-machine
+references, 3 washer-dryers, 10 dishwashers, 11 tumble dryers and 19 fridges).
 The versioned snapshot lives in `custom_components/electricity_lens/data/`;
 `references.schema.json` defines its record format. The current snapshot
 contains manufacturer declarations; the schema also supports independent
@@ -476,9 +477,14 @@ smart-plug metadata may describe the plug instead. External statistics and
 unlinked or ambiguous registry entries yield no proposal. Manual selection
 remains available, with a filter for brand, model or reference ID.
 The selected model remains visible while filtering. The comparison can populate the existing weekly reference
-and source fields, then be saved as a local profile. Current catalogue entries
-have not been independently measured; there is no automatic market-wide
-ranking or live EPREL synchronization.
+and source fields, then be saved as a local profile. Independent washer values
+come from the LARCO v6 dataset and its accompanying article; they are weighted
+Eco 40–60 measurements calculated from full and partial loads. The rated-load
+test used capacity minus 1 kg, and measurements were made at 16 ±2 °C and
+31 ±2 °C, rather than the regulation's 20 ±2 °C condition. Two KUBO units share
+one model identity and therefore remain ambiguous for automatic matching.
+Dataset attribution and license details are in [NOTICE](NOTICE.md). There is
+no automatic market-wide ranking or live EPREL synchronization.
 The `match_reference` decision mode accepts explicit `brand` and `model`
 strings and returns a candidate only for a unique exact catalogue match
 (case and repeated whitespace are ignored; punctuation and suffixes matter).

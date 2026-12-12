@@ -250,11 +250,21 @@ test("editing analysis inputs removes stale results and disables export", async 
     nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent?.includes("Complete wash-and-dry cycle (full and half loads)")));
     card._catalog[0].basis = "eco_40_60_cycle";
-    card._catalog.push({ id: "2", brand: "Other", model: "B", capacity: "7 kg", basis: "eco_40_60_cycle", value: 1, energy_class: "A", source: "https://example.com", checked: "2026-01-01" });
+    card._catalog.push({ id: "2", brand: "Other", model: "B", capacity: "7 kg", basis: "eco_40_60_cycle", value: 1, energy_class: null, source_kind: "independent_measurement", test_conditions: "Measured at 16 °C", source: "https://example.com", checked: "2026-01-01" });
     card._render();
     nodes = descendants(card.shadowRoot);
-    const filter = nodes.find((node) => node.tag === "label" && node.textContent === "Filter by brand, model or reference ID").childNodes[0];
-    const options = nodes.find((node) => node.tag === "label" && node.textContent === "Select exact model").childNodes[0].childNodes;
+    let filter = nodes.find((node) => node.tag === "label" && node.textContent === "Filter by brand, model or reference ID").childNodes[0];
+    let options = nodes.find((node) => node.tag === "label" && node.textContent === "Select exact model").childNodes[0].childNodes;
+    assert.ok(options[2].textContent.includes("Independent measurement"));
+    card._catalogId = "2";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent === "Test conditions: Measured at 16 °C"));
+    card._catalogId = "1";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    filter = nodes.find((node) => node.tag === "label" && node.textContent === "Filter by brand, model or reference ID").childNodes[0];
+    options = nodes.find((node) => node.tag === "label" && node.textContent === "Select exact model").childNodes[0].childNodes;
     filter.value = "2"; filter.listeners.input();
     assert.equal(options[1].hidden, false); // The selected model remains visible.
     assert.equal(options[2].hidden, false);

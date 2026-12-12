@@ -1198,6 +1198,132 @@
         "valid_from": null,
         "valid_through": null
       }
+    },
+    {
+      "id": "larco-v6-becken-bwm5379ix",
+      "brand": "Becken",
+      "model": "BWM5379 IX",
+      "category": "washer",
+      "capacity": "8 kg",
+      "value": 0.345,
+      "basis": "eco_40_60_cycle",
+      "energy_class": null,
+      "source": "https://doi.org/10.1038/s41597-026-07361-6",
+      "checked": "2026-12-12",
+      "test_conditions": "LARCO laboratory weighted Eco 40–60 energy; calculated using EU Regulation 2019/2023 factors from rated, half and quarter loads. The rated-load test used capacity minus 1 kg. Measurements were made at 16 ±2 °C and 31 ±2 °C, not the regulation’s 20 ±2 °C ambient condition.",
+      "test_standard": null,
+      "unit": "kWh/cycle",
+      "source_kind": "independent_measurement",
+      "validity": {
+        "status": "unknown",
+        "valid_from": null,
+        "valid_through": null
+      }
+    },
+    {
+      "id": "larco-v6-becken-bwm5381ix",
+      "brand": "Becken",
+      "model": "BWM5381 IX",
+      "category": "washer",
+      "capacity": "12 kg",
+      "value": 0.563,
+      "basis": "eco_40_60_cycle",
+      "energy_class": null,
+      "source": "https://doi.org/10.1038/s41597-026-07361-6",
+      "checked": "2026-12-12",
+      "test_conditions": "LARCO laboratory weighted Eco 40–60 energy; calculated using EU Regulation 2019/2023 factors from rated, half and quarter loads. The rated-load test used capacity minus 1 kg. Measurements were made at 16 ±2 °C and 31 ±2 °C, not the regulation’s 20 ±2 °C ambient condition.",
+      "test_standard": null,
+      "unit": "kWh/cycle",
+      "source_kind": "independent_measurement",
+      "validity": {
+        "status": "unknown",
+        "valid_from": null,
+        "valid_through": null
+      }
+    },
+    {
+      "id": "larco-v6-kubo1-kbwm8321",
+      "brand": "KUBO",
+      "model": "KBWM8321",
+      "category": "washer",
+      "capacity": "6 kg",
+      "value": 0.659,
+      "basis": "eco_40_60_cycle",
+      "energy_class": null,
+      "source": "https://doi.org/10.1038/s41597-026-07361-6",
+      "checked": "2026-12-12",
+      "test_conditions": "LARCO laboratory weighted Eco 40–60 energy; calculated using EU Regulation 2019/2023 factors from rated, half and quarter loads. The rated-load test used capacity minus 1 kg. Measurements were made at 16 ±2 °C and 31 ±2 °C, not the regulation’s 20 ±2 °C ambient condition.",
+      "test_standard": null,
+      "unit": "kWh/cycle",
+      "source_kind": "independent_measurement",
+      "validity": {
+        "status": "unknown",
+        "valid_from": null,
+        "valid_through": null
+      }
+    },
+    {
+      "id": "larco-v6-kubo2-kbwm8321",
+      "brand": "KUBO",
+      "model": "KBWM8321",
+      "category": "washer",
+      "capacity": "6 kg",
+      "value": 0.954,
+      "basis": "eco_40_60_cycle",
+      "energy_class": null,
+      "source": "https://doi.org/10.1038/s41597-026-07361-6",
+      "checked": "2026-12-12",
+      "test_conditions": "LARCO laboratory weighted Eco 40–60 energy; calculated using EU Regulation 2019/2023 factors from rated, half and quarter loads. The rated-load test used capacity minus 1 kg. Measurements were made at 16 ±2 °C and 31 ±2 °C, not the regulation’s 20 ±2 °C ambient condition.",
+      "test_standard": null,
+      "unit": "kWh/cycle",
+      "source_kind": "independent_measurement",
+      "validity": {
+        "status": "unknown",
+        "valid_from": null,
+        "valid_through": null
+      }
+    },
+    {
+      "id": "larco-v6-kunft-kwm5317",
+      "brand": "Kunft",
+      "model": "KWM5317",
+      "category": "washer",
+      "capacity": "8 kg",
+      "value": 0.908,
+      "basis": "eco_40_60_cycle",
+      "energy_class": null,
+      "source": "https://doi.org/10.1038/s41597-026-07361-6",
+      "checked": "2026-12-12",
+      "test_conditions": "LARCO laboratory weighted Eco 40–60 energy; calculated using EU Regulation 2019/2023 factors from rated, half and quarter loads. The rated-load test used capacity minus 1 kg. Measurements were made at 16 ±2 °C and 31 ±2 °C, not the regulation’s 20 ±2 °C ambient condition.",
+      "test_standard": null,
+      "unit": "kWh/cycle",
+      "source_kind": "independent_measurement",
+      "validity": {
+        "status": "unknown",
+        "valid_from": null,
+        "valid_through": null
+      }
+    },
+    {
+      "id": "larco-v6-kunft-kwm5316",
+      "brand": "Kunft",
+      "model": "KWM5316",
+      "category": "washer",
+      "capacity": "7 kg",
+      "value": 0.853,
+      "basis": "eco_40_60_cycle",
+      "energy_class": null,
+      "source": "https://doi.org/10.1038/s41597-026-07361-6",
+      "checked": "2026-12-12",
+      "test_conditions": "LARCO laboratory weighted Eco 40–60 energy; calculated using EU Regulation 2019/2023 factors from rated, half and quarter loads. The rated-load test used capacity minus 1 kg. Measurements were made at 16 ±2 °C and 31 ±2 °C, not the regulation’s 20 ±2 °C ambient condition.",
+      "test_standard": null,
+      "unit": "kWh/cycle",
+      "source_kind": "independent_measurement",
+      "validity": {
+        "status": "unknown",
+        "valid_from": null,
+        "valid_through": null
+      }
     }
   ]
 }

@@ -1,7 +1,7 @@
-"""Curated, source-checked EU energy-label reference catalogue.
+"""Curated appliance reference catalogue with explicit source types.
 
-Values are supplier declarations in EPREL, not independent laboratory
-measurements. The catalogue is a dated snapshot, not a market ranking.
+Records distinguish manufacturer declarations from independent measurements.
+The catalogue is a dated snapshot, not a market ranking.
 """
 
 from __future__ import annotations

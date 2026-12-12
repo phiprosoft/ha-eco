@@ -29,6 +29,7 @@ const EN = {
   operationIdleEnergy: "Observed idle energy",
   catalogSearch: "Filter by brand, model or reference ID",
   catalogIndependent: "Independent measurement",
+  catalogConditions: "Test conditions",
   catalogSearchNote: "The selected model remains visible while filtering.",
   catalogSearchNone: "No models match the filter.",
   labelAnnual: "Annual label value", labelWasher: "Eco 40–60 programme, weighted loads", labelWasherDryer: "Complete wash-and-dry cycle (full and half loads)", labelDishwasher: "Eco programme, cold water", labelDryer: "Weighted drying cycle", labelCycleUnit: "kWh/cycle",
@@ -123,6 +124,7 @@ const DE = {
   operationIdleEnergy: "Erfasster Ruheverbrauch",
   catalogSearch: "Nach Hersteller, Modell oder Referenz-ID filtern",
   catalogIndependent: "Unabhängige Messung",
+  catalogConditions: "Prüfbedingungen",
   catalogSearchNote: "Das ausgewählte Modell bleibt beim Filtern sichtbar.",
   catalogSearchNone: "Kein Modell entspricht dem Filter.",
   labelAnnual: "Jahreswert laut Energielabel", labelWasher: "Eco-40–60-Programm, gewichtete Beladungen", labelWasherDryer: "Vollständiger Wasch- und Trockenzyklus (volle und halbe Beladung)", labelDishwasher: "Eco-Programm, Kaltwasseranschluss", labelDryer: "Gewichteter Trocknungszyklus", labelCycleUnit: "kWh/Zyklus",
@@ -1047,7 +1049,8 @@ function register() {
           const empty = el("option", "—"); empty.value = ""; select.append(empty);
           const filterable = [];
           for (const reference of this._catalog) {
-            const option = el("option", reference.brand + " " + reference.model + " · " + reference.capacity);
+            const provenance = reference.source_kind === "independent_measurement" ? " · " + t.catalogIndependent : "";
+            const option = el("option", reference.brand + " " + reference.model + " · " + reference.capacity + provenance);
             option.value = reference.id; select.append(option);
             filterable.push({ option, text: (reference.brand + " " + reference.model + " " + reference.id).toLocaleLowerCase() });
           }
@@ -1068,6 +1071,7 @@ function register() {
             source.href = chosen.source; source.target = "_blank"; source.rel = "noopener noreferrer";
             const basis = { annual_kwh: t.labelAnnual, eco_40_60_cycle: t.labelWasher, eco_cold_fill_cycle: t.labelDishwasher, weighted_drying_cycle: t.labelDryer, wash_dry_cycle: t.labelWasherDryer }[chosen.basis] || t.missing;
             settings.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " " + t.labelCycleUnit) + " · " + basis + (chosen.energy_class ? " · " + chosen.energy_class : "")), source);
+            if (chosen.source_kind === "independent_measurement" && chosen.test_conditions) settings.append(el("p", t.catalogConditions + ": " + chosen.test_conditions));
             if (chosen.basis !== "annual_kwh") {
               const cycleLabel = el("label", t.catalogCycles);
               const cycles = el("input"); cycles.type = "number"; cycles.min = "1"; cycles.step = "1";

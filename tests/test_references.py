@@ -19,15 +19,15 @@ from custom_components.electricity_lens.references import (
 
 def test_catalogue() -> None:
     entries = reference_catalog({})["references"]
-    assert len(entries) == 57
-    assert len({entry["id"] for entry in entries}) == 57
-    assert sum(entry["category"] == "washer" for entry in entries) == 14
+    assert len(entries) == 63
+    assert len({entry["id"] for entry in entries}) == 63
+    assert sum(entry["category"] == "washer" for entry in entries) == 20
     assert sum(entry["category"] == "dishwasher" for entry in entries) == 10
     assert sum(entry["category"] == "refrigerator" for entry in entries) == 19
     assert sum(entry["category"] == "tumble_dryer" for entry in entries) == 11
     assert sum(entry["category"] == "washer_dryer" for entry in entries) == 3
-    assert all(
-        entry["source"].startswith("https://eprel.ec.europa.eu/") for entry in entries
+    assert (
+        sum(entry["source_kind"] == "independent_measurement" for entry in entries) == 6
     )
     assert reference_catalog({})["catalog_version"] == "2026.12.12"
     assert CATALOG_VERSION == "2026.12.12"
@@ -101,15 +101,51 @@ def test_catalogue_snapshot_provenance_and_units() -> None:
         assert entry["unit"] == (
             "kWh/year" if entry["basis"] == "annual_kwh" else "kWh/cycle"
         )
-        assert entry["source_kind"] == "manufacturer_declaration"
         assert entry["test_conditions"]
-        assert f"/{regulations[entry['category']]}/oj" in entry["test_standard"]
+        if entry["source_kind"] == "manufacturer_declaration":
+            assert entry["source"].startswith("https://eprel.ec.europa.eu/")
+            assert f"/{regulations[entry['category']]}/oj" in entry["test_standard"]
+        else:
+            assert entry["source"].startswith("https://doi.org/")
+            assert entry["energy_class"] is None
+            assert entry["test_standard"] is None
         assert date.fromisoformat(entry["checked"]).isoformat() == entry["checked"]
         assert entry["validity"] == {
             "status": "unknown",
             "valid_from": None,
             "valid_through": None,
         }
+
+
+def test_independent_larco_washer_measurements() -> None:
+    expected = {
+        "larco-v6-becken-bwm5379ix": ("Becken", "BWM5379 IX", 0.345),
+        "larco-v6-becken-bwm5381ix": ("Becken", "BWM5381 IX", 0.563),
+        "larco-v6-kubo1-kbwm8321": ("KUBO", "KBWM8321", 0.659),
+        "larco-v6-kubo2-kbwm8321": ("KUBO", "KBWM8321", 0.954),
+        "larco-v6-kunft-kwm5317": ("Kunft", "KWM5317", 0.908),
+        "larco-v6-kunft-kwm5316": ("Kunft", "KWM5316", 0.853),
+    }
+    for reference_id, (brand, model, value) in expected.items():
+        entry = reference_catalog({"query": reference_id})["references"][0]
+        assert (entry["brand"], entry["model"], entry["value"]) == (
+            brand,
+            model,
+            value,
+        )
+        assert entry["source_kind"] == "independent_measurement"
+        assert entry["basis"] == "eco_40_60_cycle"
+        assert entry["unit"] == "kWh/cycle"
+        assert "16 ±2 °C" in entry["test_conditions"]
+        assert compare_reference({"id": reference_id, "cycles": 2})[
+            "expected_week_kwh"
+        ] == pytest.approx(value * 2)
+
+    assert match_reference({"brand": "KUBO", "model": "KBWM8321"}) == {
+        "catalog_version": CATALOG_VERSION,
+        "reference": None,
+        "candidates": 2,
+    }
 
 
 @pytest.mark.parametrize(

@@ -11,7 +11,7 @@ clean-install run and complete the normal integration setup.
 
 ## Leakage-free weather model check
 
-The exact package at commit `d60f5b296b6d02045acf23317219041c4aa539ec`
+The server package at commit `d60f5b296b6d02045acf23317219041c4aa539ec`
 (SHA-256 `12e0735faf05c85627debda8f49b319c775fb1fa7ef4f0e82be53da63abe3f6c`)
 was installed in isolated HA OS 18.4 / Core 2026.12.2. The authenticated
 `weather_estimate` WebSocket decision returned 38 kWh/day and 266 kWh for a
@@ -22,10 +22,14 @@ validation days were also insufficient. Inputs and exact responses are in
 [`result.json`](evidence/v0.40-weather-validation/result.json).
 
 The returned forecast was rendered in the actual analytics card at 390, 768
-and 1280 px in both themes. All six captures had no horizontal overflow or
-page errors ([layout evidence](evidence/v0.40-weather-validation/layout.json)).
+and 1280 px in both themes using frontend bundle SHA-256
+`ebb701b78045755f7b6297bdc17de27ccb83eb9174985e82999b7485eb5ee102`. The
+card is a named region; no axe findings targeted it in either theme. The full
+HA page scan reported four findings outside the card. All six captures had no
+horizontal overflow or page errors ([layout evidence](evidence/v0.40-weather-validation/layout.json)).
 Those captures display synthetic API output to check presentation; they do not
-validate retrieval from a live weather entity. That path remains untested.
+validate retrieval from a live weather entity. Keyboard and screen-reader
+review also remain open.
 
 ## Dynamic and negative tariffs
 

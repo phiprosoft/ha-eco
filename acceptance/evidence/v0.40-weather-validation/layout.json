@@ -1,6 +1,7 @@
 {
   "commit": "d60f5b296b6d02045acf23317219041c4aa539ec",
-  "package_sha256": "12e0735faf05c85627debda8f49b319c775fb1fa7ef4f0e82be53da63abe3f6c",
+  "server_package_sha256": "12e0735faf05c85627debda8f49b319c775fb1fa7ef4f0e82be53da63abe3f6c",
+  "frontend_sha256": "ebb701b78045755f7b6297bdc17de27ccb83eb9174985e82999b7485eb5ee102",
   "core": "2026.12.2",
   "view": "Home Assistant analytics strategy; synthetic WebSocket result displayed for rendering validation",
   "figures_available": [
@@ -20,7 +21,8 @@
   "checks": [
     "validation/test labels rendered",
     "no page errors",
-    "card and document have no horizontal overflow"
+    "card and document have no horizontal overflow",
+    "axe page scan in light and dark themes with findings filtered to card targets"
   ],
   "observations": [
     {
@@ -82,6 +84,18 @@
       "cardScrollWidth": 1024,
       "documentWidth": 1280,
       "overflow": false
+    }
+  ],
+  "axe_results": [
+    {
+      "colorScheme": "light",
+      "cardScopedViolations": [],
+      "pageViolationCount": 4
+    },
+    {
+      "colorScheme": "dark",
+      "cardScopedViolations": [],
+      "pageViolationCount": 4
     }
   ],
   "page_errors": []

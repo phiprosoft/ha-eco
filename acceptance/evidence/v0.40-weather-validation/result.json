@@ -1,7 +1,7 @@
 {
   "commit": "d60f5b296b6d02045acf23317219041c4aa539ec",
   "package_sha256": "12e0735faf05c85627debda8f49b319c775fb1fa7ef4f0e82be53da63abe3f6c",
-  "frontend_sha256": "205a85d0cc7a6d850cf82d4b2fd9f55358c10149076368f6d7756ce0cffffd59",
+  "frontend_sha256": "ebb701b78045755f7b6297bdc17de27ccb83eb9174985e82999b7485eb5ee102",
   "environment": {
     "home_assistant_os": "18.4",
     "core": "2026.12.2",
@@ -64,7 +64,7 @@
     },
     {
       "name": "minimum complete validation days",
-      "input": "same as linear scenario, but hourly temperatures are missing on validation days 14\u201316.",
+      "input": "same as linear scenario, but hourly temperatures are missing on validation days 14–16.",
       "expected": "four validation days are insufficient; model unavailable; final test remains separately reported.",
       "actual": {
         "selection_days": 4,

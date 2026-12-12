@@ -856,6 +856,8 @@ function register() {
       const style = el("style");
       style.textContent = DASHBOARD_STYLE + ANALYTICS_STYLE;
       const card = el("ha-card");
+      card.setAttribute("role", "region");
+      card.setAttribute("aria-label", this._config.title || t.title);
       const body = el("div", undefined, "body dashboard");
       const analysisOutput = el("div", undefined, "body"); analysisOutput.style.padding = "0";
       const additional = el("div", undefined, "body"); additional.style.padding = "0";

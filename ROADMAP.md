@@ -2,9 +2,9 @@
 
 ## v0.38.0 Advanced Analytics
 
-**Status: candidate ready; release approval pending.** PR #29 contains the
-versioned package at commit `b0736ec`. Manifest, Python package and card are
-aligned at 0.38.0.
+**Status: released at v0.38.0; latest maintenance release v0.38.2 (PR #32).**
+PR #29 contains the versioned package at commit `b0736ec`. Manifest, Python
+package and card were aligned at 0.38.0.
 
 **Release gates passed:** Linux quality gate, HACS, hassfest, exact-package
 install in isolated Home Assistant, and grouped smoke checks for loaded
@@ -28,8 +28,11 @@ These are not claimed as tested.
 | Milestone | Priority | Status | Acceptance and next step |
 | --- | --- | --- | --- |
 | v0.38.x | Next | Open | Use field reports to prioritize stability, dashboard usability, sensor management and measurable performance. |
-| v0.39.0 | Next feature release | Open | Compare simulated cross-device plans with a reference strategy using real tariff and forecast formats. Include storage limits, losses, comfort and cost. |
-| v0.40 and later | Planned | Open | Validate longer forecasts on identical independent windows, broaden versioned device references, support independent systems and preserve historical IDs through migrations. Measure actual HA resource use and latency across device and history sizes. |
+| v0.39.0 | PR #34 draft | Automated and isolated HA/UI checks passed | Simulated cross-device planning, tariff inputs and storage constraints. Merge/release approval remains separate. |
+| v0.40 | PR #35 draft | Automated and synthetic HA checks passed | Weather-model selection uses a validation week separate from its final test week; live weather retrieval remains open. |
+| v0.41 | PR #36 draft | Automated gates passed | Compare 28/90/180/365-day weather histories; live Recorder/weather retrieval and browser review remain open. |
+| v0.42 | In development | Open | Version the device-reference snapshot with units, provenance and explicit validity status; then broaden verified datasets. |
+| v0.43+ | Planned | Open | Support independent systems, preserve historical IDs through migrations, and measure real HA resource use and latency. |
 | v1.0.0 | Goal | Open | Demonstrate validated core features, accessible layouts, stable migrations and measured operational performance. Any real control requires separate approval and tested limits, override and fallback. |
 
 Earlier implementation and test records are in [ROADMAP-HISTORY.md](ROADMAP-HISTORY.md).

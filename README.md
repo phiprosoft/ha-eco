@@ -448,10 +448,13 @@ for cooling, or provide calibrated confidence intervals.
 Individual device energy analysis offers an offline EPREL catalogue snapshot
 of 54 exact models (14 washing machines, 10 dishwashers, 11 tumble dryers and
 19 fridges).
-Each record includes the original supplier-declared value, model, capacity,
-test basis, class, source document and verification date. The backend decision
-modes `reference_catalog` (optional search `query`) and `compare_reference`
-(exact `id`, optional `observed` complete-week kWh and confirmed `cycles`
+The versioned snapshot lives in `custom_components/electricity_lens/data/`;
+`references.schema.json` defines its record format. Each record includes the
+original declared value, unit, model, capacity, test basis, class, source,
+source type and verification date. Validity dates remain explicitly unknown
+unless the source establishes them. The backend decision
+mode `reference_catalog` (optional search `query`, returns `catalog_version`)
+and `compare_reference` (exact `id`, optional `observed` complete-week kWh and confirmed `cycles`
 for cycle-based labels) expose the catalogue and comparable weekly estimates.
 The fridge annual label is scaled by 7/365. Cycle-based comparisons require
 the actual number of comparable eco cycles, not estimated operating periods.

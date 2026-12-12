@@ -17,10 +17,64 @@
     ]
   },
   "multi_system_runtime": {
-    "result": "not_exercised",
-    "reason": "The isolated instance has only a synthetic grid-import source and no individual device-consumption meters; HA Eco reports no available heat-pump or wallbox category, so separate systems cannot be configured in this fixture.",
-    "observed_entry_subentries": 0,
-    "observed_areas": ["household", "grid", "other"]
+    "result": "passed_with_synthetic_meters",
+    "core_version": "2026.12.2",
+    "qa_manifest_version": "0.43.0",
+    "synthetic_device_meters": [
+      "sensor.synthetic_heat_pump_1",
+      "sensor.synthetic_heat_pump_2",
+      "sensor.synthetic_wallbox_1",
+      "sensor.synthetic_wallbox_2"
+    ],
+    "entry_state": "loaded",
+    "observed_entry_subentries": 4,
+    "subentries": [
+      {
+        "type": "heat_pump",
+        "unique_id": "heat_pump"
+      },
+      {
+        "type": "heat_pump",
+        "unique_id": "heat_pump_74e75236"
+      },
+      {
+        "type": "wallbox",
+        "unique_id": "wallbox"
+      },
+      {
+        "type": "wallbox",
+        "unique_id": "wallbox_d2348e6b"
+      }
+    ],
+    "observed_category_areas": [
+      {
+        "id": "heat_pump",
+        "meter": "sensor.synthetic_heat_pump_1",
+        "saving_statistic_id": "electricity_lens:heat_pump_saving"
+      },
+      {
+        "id": "heat_pump_74e75236",
+        "meter": "sensor.synthetic_heat_pump_2",
+        "saving_statistic_id": "electricity_lens:heat_pump_74e75236_saving"
+      },
+      {
+        "id": "wallbox",
+        "meter": "sensor.synthetic_wallbox_1",
+        "saving_statistic_id": "electricity_lens:wallbox_saving"
+      },
+      {
+        "id": "wallbox_d2348e6b",
+        "meter": "sensor.synthetic_wallbox_2",
+        "saving_statistic_id": "electricity_lens:wallbox_d2348e6b_saving"
+      }
+    ],
+    "saving_statistic_ids_unique": true,
+    "assigned_meters_excluded_from_another_heat_pump_flow": true,
+    "cleanup": "Passed: temporary subentries and Energy dashboard device meters removed; the original grid source remained configured.",
+    "limits": [
+      "Synthetic meters had no energy statistics, so calculated results were not validated.",
+      "Browser card rendering and real household device behavior were not tested."
+    ]
   },
   "limitations": [
     "This is a QA-only package with a manifest-version cache bust; repository release version files remain 0.38.2.",

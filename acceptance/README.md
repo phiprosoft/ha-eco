@@ -9,12 +9,16 @@ bundle hashes were verified in the guest; Core restarted and the HA Eco entry
 loaded. The previous integration directory is preserved at
 `/mnt/data/ha-eco-acceptance/integration-before-v043`.
 
-This instance has only a synthetic grid-import source and no individual device
-meters. The live multi-heat-pump/wallbox flow and resulting areas could not be
-exercised there. The exact observed state and limitation are recorded in
-[`v043-6b93003-ha.json`](evidence/v043-6b93003-ha.json). Automated Linux CI
-passed the multi-system tests; this installation smoke is not reported as a
-practical multi-system acceptance.
+For the live check, four synthetic device meters were temporarily added to the
+Energy dashboard. The actual HA subentry flows created two heat pumps and two
+wallboxes; all four category areas and saving statistic IDs were distinct, and
+used meters were excluded from another heat-pump flow. The integration stayed
+loaded. The temporary meters and subentries were then removed and the original
+grid source was verified restored. Exact results are in
+[`v043-6b93003-ha.json`](evidence/v043-6b93003-ha.json). This verifies HA flow
+and registry behavior with synthetic configuration; the meters had no energy
+statistics, so calculations, browser rendering and real household behavior
+remain unverified.
 
 Use a disposable Home Assistant instance with the Energy dashboard configured.
 Record its Core version and the package SHA-256 and commit before installation.

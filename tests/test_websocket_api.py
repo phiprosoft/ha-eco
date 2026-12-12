@@ -356,6 +356,135 @@ async def _analytics(
     return await client.receive_json()
 
 
+async def _weather_history(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    area: str = "household",
+    figure: str = "energy",
+) -> Any:
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/weather_history",
+            "area": area,
+            "figure": figure,
+        }
+    )
+    return await client.receive_json()
+
+
+@pytest.mark.usefixtures("energy")
+async def test_weather_history_returns_complete_utc_days(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    requested: dict[str, Any] = {}
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, end: float
+    ) -> dict[str, dict[float, float]]:
+        requested.update(ids=ids, start=start, end=end)
+        return {
+            "sensor.energy": {
+                start + index * 3600: 1.0 for index in range(379 * 24) if index != 24
+            }
+        }
+
+    with (
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_figures",
+            return_value={"calculating": False},
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.analytics_selection",
+            return_value=(["sensor.energy"], [], 1.0),
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.computed_hourly_query",
+            side_effect=lambda ids, _coordinator: (ids, {}),
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            side_effect=hourly,
+        ),
+    ):
+        response = await _weather_history(hass, hass_ws_client)
+
+    assert response["success"]
+    result = response["result"]
+    assert requested["ids"] == ["sensor.energy"]
+    assert requested["end"] - requested["start"] == 379 * 24 * 3600
+    assert result["expected_days"] == 379
+    assert result["complete_days"] == 378
+    assert len(result["daily_demand"]) == 379
+    assert result["daily_demand"][:3] == [24, None, 24]
+
+
+@pytest.mark.usefixtures("energy")
+async def test_weather_history_rejects_ratio_figures(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    with (
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_figures",
+            return_value={"calculating": False},
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.analytics_selection",
+            return_value=(["sensor.cost"], ["sensor.energy"], 1.0),
+        ),
+    ):
+        response = await _weather_history(hass, hass_ws_client, figure="cost_per_kwh")
+
+    assert response["error"]["code"] == "unsupported_figure"
+
+
+async def test_weather_history_not_loaded(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    from homeassistant.setup import async_setup_component  # noqa: PLC0415
+
+    assert await async_setup_component(hass, "electricity_lens", {})
+    response = await _weather_history(hass, hass_ws_client)
+
+    assert response["error"]["code"] == "not_loaded"
+
+
+@pytest.mark.usefixtures("energy")
+@pytest.mark.parametrize(
+    ("figure_error", "is_calculating", "error_code"),
+    [
+        (True, False, "energy_interface"),
+        (False, True, "calculating"),
+    ],
+)
+async def test_weather_history_reports_unavailable_inputs(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    figure_error: bool,
+    is_calculating: bool,
+    error_code: str,
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+    with (
+        patch(
+            "custom_components.electricity_lens.websocket_api.async_figures",
+            side_effect=EnergyInterfaceError("Energy preferences unavailable")
+            if figure_error
+            else None,
+            return_value={"calculating": is_calculating},
+        ),
+        patch(
+            "custom_components.electricity_lens.websocket_api.analytics_selection",
+            return_value=(["sensor.energy"], [], 1.0),
+        ),
+    ):
+        response = await _weather_history(hass, hass_ws_client)
+
+    assert response["error"]["code"] == error_code
+
+
 async def test_analytics_not_loaded(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:

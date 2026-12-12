@@ -39,6 +39,22 @@ def test_recent_28_day_model_wins_a_rising_trend() -> None:
     assert result["test_days"] == 28
 
 
+def test_recorder_rounding_noise_does_not_select_a_longer_model() -> None:
+    history = [
+        sum(
+            round((hour + 1) * 0.1, 8) - round(hour * 0.1, 8)
+            for hour in range(day * 24, (day + 1) * 24)
+        )
+        for day in range(757)
+    ]
+
+    result = long_term_forecast(history)
+
+    assert result is not None
+    assert result["selection_mae"]["180_day"] < result["selection_mae"]["28_day"]
+    assert result["model"] == "28_day"
+
+
 def test_final_holdout_does_not_change_model_selection() -> None:
     history = _annual_history()
     changed_holdout = [*history[:-28], *([500.0] * 28)]

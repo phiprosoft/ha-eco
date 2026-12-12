@@ -17,6 +17,7 @@ FORECAST_DAYS = 7
 MIN_HISTORY_DAYS = 365 + VALIDATION_WEEKS * DAYS_PER_WEEK + TEST_DAYS
 MIN_WEEKDAY_SAMPLES = 2
 MIN_RELATIVE_IMPROVEMENT = 0.05
+ROUNDING_NOISE_ULPS = 128
 
 ForecastModel = Literal["28_day", "90_day", "180_day", "365_day", "52_week_adjusted"]
 MODELS: tuple[ForecastModel, ...] = (
@@ -167,7 +168,12 @@ def long_term_forecast(days: Sequence[float | None]) -> LongTermForecast | None:
     if baseline is not None and baseline > 0:
         best: ForecastModel = min(selection_mae, key=selection_mae.__getitem__)
         best_score = selection_mae[best]
-        if best != "28_day" and best_score <= baseline * (1 - MIN_RELATIVE_IMPROVEMENT):
+        typical_value = mean(abs(value) for value in clean if value is not None)
+        minimum_gain = max(
+            baseline * MIN_RELATIVE_IMPROVEMENT,
+            ROUNDING_NOISE_ULPS * math.ulp(typical_value),
+        )
+        if best != "28_day" and baseline - best_score >= minimum_gain:
             model = best
 
     test_actual = clean[holdout_start:]

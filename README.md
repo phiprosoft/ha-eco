@@ -445,18 +445,27 @@ for cooling, or provide calibrated confidence intervals.
 
 ### Source-checked energy-label references
 
-Individual device energy analysis offers an offline EPREL catalogue snapshot
-of 54 exact models (14 washing machines, 10 dishwashers, 11 tumble dryers and
-19 fridges).
-Each record includes the original supplier-declared value, model, capacity,
-test basis, class, source document and verification date. The backend decision
-modes `reference_catalog` (optional search `query`) and `compare_reference`
-(exact `id`, optional `observed` complete-week kWh and confirmed `cycles`
+Individual device energy analysis offers an offline catalogue snapshot of 63
+references: 57 EPREL manufacturer declarations and six independent laboratory
+measurements across five washer model identities (20 washing-machine
+references, 3 washer-dryers, 10 dishwashers, 11 tumble dryers and 19 fridges).
+The versioned snapshot lives in `custom_components/electricity_lens/data/`;
+`references.schema.json` defines its record format. The current snapshot
+contains manufacturer declarations; the schema also supports independent
+measurements with their own source and test conditions. Each record includes
+the value, unit, model, capacity, test basis and conditions, source type,
+source link and verification date. Manufacturer declarations also include the
+applicable EU regulation and class. Validity dates remain explicitly unknown
+unless the source establishes them. The backend decision
+mode `reference_catalog` (optional search `query`, returns `catalog_version`)
+and `compare_reference` (exact `id`, optional `observed` complete-week kWh and confirmed `cycles`
 for cycle-based labels) expose the catalogue and comparable weekly estimates.
 The fridge annual label is scaled by 7/365. Cycle-based comparisons require
 the actual number of comparable eco cycles, not estimated operating periods.
 Washer declarations combine full and partial loads under standardized test
-conditions; they are not a measured value for each individual wash. Dryer
+conditions; they are not a measured value for each individual wash.
+Washer-dryer values represent one complete wash-and-dry cycle at the declared
+full/half load combination; confirm that the monitored cycle matches. Dryer
 declarations are weighted per drying cycle under standardized test
 conditions. Refrigerator annual values are evenly distributed references, not
 measured or seasonally adjusted weekly forecasts.
@@ -466,10 +475,16 @@ energy meter's registered device has a unique exact manufacturer/model match
 and proposes it. Confirm the model and that the meter measures that appliance;
 smart-plug metadata may describe the plug instead. External statistics and
 unlinked or ambiguous registry entries yield no proposal. Manual selection
-remains available, with a filter for brand, model or EPREL registration number.
+remains available, with a filter for brand, model or reference ID.
 The selected model remains visible while filtering. The comparison can populate the existing weekly reference
-and source fields, then be saved as a local profile. No automatic market-wide
-ranking, independent lab verification, or live EPREL synchronization.
+and source fields, then be saved as a local profile. Independent washer values
+come from the LARCO v6 dataset and its accompanying article; they are weighted
+Eco 40–60 measurements calculated from full and partial loads. The rated-load
+test used capacity minus 1 kg, and measurements were made at 16 ±2 °C and
+31 ±2 °C, rather than the regulation's 20 ±2 °C condition. Two KUBO units share
+one model identity and therefore remain ambiguous for automatic matching.
+Dataset attribution and license details are in [NOTICE](NOTICE.md). There is
+no automatic market-wide ranking or live EPREL synchronization.
 The `match_reference` decision mode accepts explicit `brand` and `model`
 strings and returns a candidate only for a unique exact catalogue match
 (case and repeated whitespace are ignored; punctuation and suffixes matter).

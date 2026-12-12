@@ -298,3 +298,9 @@ A third exact-candidate check used 60-minute slots, a 1/2 kWh variable load,
 and a bounded window. HA returned two valid windows and selected slots 1–3 at
 EUR 0.25, matching the independent calculation. Its full request and response
 are in [`planning-hourly-3763610.json`](evidence/planning-hourly-3763610.json).
+
+## v0.42 isolated acceptance
+
+The v0.42 source commit `011ba0e7505d3f879e963a3a49d39531896c6236` was installed in the isolated HA OS 18.4 / Core 2026.12.2 VM using a QA-only archive (manifest version override to 0.42.0; package SHA-256 `599b440d7974ff0fcf7ee3f6068b1eb23c9db891d3f53d4374a5f6c96e6cc73f`). The HA Eco entry loaded after installation, and its 13 entity IDs, seven statistic IDs and synthetic Energy source matched the pre-install snapshot. The prior integration remains in the VM's separate rollback backup.
+
+The live catalogue returned all six LARCO v6 independent washer measurements with the expected IDs, values, units, weighted-cycle basis and test conditions. Matching KUBO KBWM8321 returned two candidates and selected neither. Browser screenshots, theme rendering and 390/768/1280 px layouts were not checked because the available computer-use session could not activate Edge and had no in-app browser. This was an isolated QA install, not a published release or a production HA install. Details: [`v042-011ba0e-ha.json`](evidence/v042-011ba0e-ha.json).

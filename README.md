@@ -648,14 +648,16 @@ each interval; base demand must exclude the planned devices. The backend
 subtracts base demand from generation, floors negative results at zero, and
 leaves a slot unknown if either input is missing. For list attributes, the
 selected surplus timestamp and value field names apply to both sources.
-For a [Nord Pool action response](https://www.home-assistant.io/actions/nordpool.get_prices_for_date/)
-stored as a sensor attribute, enter its area in the 15-minute card. The
-`nordpool_inputs` mode accepts one area's 15- or 60-minute intervals and
-converts currency/MWh to currency/kWh. It multiplies the spot price by the
-configured factor, then adds the per-kWh fee. Set these to reflect the contract,
-including taxes where applicable; no contract-specific tax or charge is inferred.
-The response currency must match Home Assistant's currency. Overlapping,
-invalid and missing intervals are unavailable.
+For [Nord Pool](https://www.home-assistant.io/actions/nordpool.get_prices_for_date/),
+select a loaded Nord Pool setup and area to request prices directly, or select
+a sensor attribute containing that action's response. Direct requests cover
+today and, when needed, tomorrow; tomorrow's prices may not be published yet,
+and later dates are unavailable. The card accepts 15- or 60-minute intervals,
+converts currency/MWh to currency/kWh, multiplies the spot price by the chosen
+factor and adds the per-kWh fee. Set the adjustments to match the contract;
+contract charges and taxes are not inferred. The response currency must match
+Home Assistant's currency. Overlapping, invalid and missing intervals remain
+unavailable.
 The load is on demand. Alternatively, leave the surplus sensor blank and
 enter `base_load` (W) to query the solar forecast providers already configured
 in the energy dashboard via `electricity_lens/pv_forecast`. Gross production

@@ -120,6 +120,74 @@ test("planning sends an unknown single-hour surplus to the backend", async () =>
   }
 });
 
+test("Nord Pool setup loads action prices through a response service call", async () => {
+  const definitions = new Map();
+  const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
+  globalThis.HTMLElement = class { attachShadow() { return {}; } };
+  globalThis.customElements = registry;
+  globalThis.window = { customElements: registry, setInterval: () => 1 };
+  globalThis.document = { documentElement: { lang: "en" } };
+  try {
+    await import("../src/ha-eco-analytics.mjs?nordpool-action-test");
+    const PlanningCard = definitions.get("ha-eco-planning-card");
+    PlanningCard.prototype._render = () => {};
+    const card = new PlanningCard();
+    let serviceCall, serviceCalls = 0, normalizedPayload, forecastPayload;
+    card._hass = {
+      language: "en", config: { time_zone: "Europe/Berlin", currency: "EUR" }, states: {},
+      callWS: async (request) => {
+        if (request.type === "config_entries/get") return [
+          { entry_id: "nordpool-entry", domain: "nordpool", title: "Home market", state: "loaded" },
+          { entry_id: "unloaded-entry", domain: "nordpool", title: "Unavailable", state: "not_loaded" },
+        ];
+        if (request.type === "call_service") {
+          serviceCalls += 1;
+          serviceCall = request;
+          const date = request.service_data.date;
+          return { response: { SE3: [{ start: `${date}T00:00:00Z`, end: `${date}T01:00:00Z`, price: 250 }] } };
+        }
+        if (request.mode === "nordpool_inputs") {
+          normalizedPayload = JSON.parse(request.payload);
+          return { result: { prices: [0.32, 0.32] } };
+        }
+        if (request.mode === "forecast_interval_inputs") {
+          forecastPayload = JSON.parse(request.payload);
+          return { result: { start: forecastPayload.start, prices: [0.32, 0.32], surplus: null, price_slots: 2, surplus_slots: null } };
+        }
+        throw new Error("Unexpected request");
+      },
+    };
+    await card._loadNordPoolEntries();
+    assert.deepEqual(card._nordPoolEntries, [{ id: "nordpool-entry", title: "Home market" }]);
+    card.setConfig({ mode: "portfolio", nordpool_config_entry: "nordpool-entry", nordpool_area: "SE3",
+      nordpool_multiplier: 1.2, nordpool_fee: 0.02, interval_slots: 2 });
+    await card._loadForecast();
+    assert.equal(card._error, false);
+    assert.equal(serviceCall.domain, "nordpool");
+    assert.equal(serviceCall.service, "get_prices_for_date");
+    assert.equal(serviceCall.return_response, true);
+    assert.equal(serviceCall.service_data.config_entry, "nordpool-entry");
+    assert.equal(serviceCall.service_data.areas[0], "SE3");
+    assert.equal(serviceCall.service_data.currency, "EUR");
+    assert.match(serviceCall.service_data.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.deepEqual(normalizedPayload.response.SE3[0], {
+      start: `${serviceCall.service_data.date}T00:00:00Z`,
+      end: `${serviceCall.service_data.date}T01:00:00Z`, price: 250,
+    });
+    assert.deepEqual(Object.values(forecastPayload.prices), [0.32, 0.32]);
+    card.setConfig({ mode: "portfolio", nordpool_config_entry: "nordpool-entry", nordpool_area: "SE3",
+      nordpool_multiplier: 11, nordpool_fee: 0.02, interval_slots: 2 });
+    await card._loadForecast();
+    assert.equal(card._error, true);
+    assert.equal(serviceCalls, 1);
+  } finally {
+    delete globalThis.HTMLElement;
+    delete globalThis.customElements;
+    delete globalThis.window;
+    delete globalThis.document;
+  }
+});
+
 test("editing a planning input removes stale results and no-window messages", async () => {
   class Element {
     constructor(tag) { this.tag = tag; this.childNodes = []; this.style = {}; this.listeners = {}; this.attributes = {}; }

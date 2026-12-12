@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HA Eco reference catalogue",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "catalog_version", "references"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "catalog_version": {"type": "string", "pattern": "^\\d{4}\\.\\d{2}\\.\\d{2}$"},
+    "references": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/reference"}
+    }
+  },
+  "$defs": {
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "brand", "model", "category", "capacity", "value", "basis", "energy_class", "source", "checked", "test_conditions", "test_standard", "unit", "source_kind", "validity"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "brand": {"type": "string", "minLength": 1},
+        "model": {"type": "string", "minLength": 1},
+        "category": {"enum": ["washer", "dishwasher", "refrigerator", "tumble_dryer", "washer_dryer"]},
+        "capacity": {"type": "string", "minLength": 1},
+        "value": {"type": "number", "exclusiveMinimum": 0},
+        "basis": {"enum": ["annual_kwh", "eco_40_60_cycle", "eco_cold_fill_cycle", "weighted_drying_cycle", "wash_dry_cycle"]},
+        "energy_class": {"type": "string", "minLength": 1},
+        "source": {"type": "string", "format": "uri", "pattern": "^https://eprel\\.ec\\.europa\\.eu/"},
+        "checked": {"type": "string", "format": "date"},
+        "test_conditions": {"type": "string", "minLength": 1},
+        "test_standard": {"type": "string", "format": "uri", "pattern": "^https://eur-lex\\.europa\\.eu/eli/reg_del/"},
+        "unit": {"enum": ["kWh/year", "kWh/cycle"]},
+        "source_kind": {"enum": ["manufacturer_declaration", "independent_measurement"]},
+        "validity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "valid_from", "valid_through"],
+          "properties": {
+            "status": {"enum": ["known", "unknown"]},
+            "valid_from": {"type": ["string", "null"], "format": "date"},
+            "valid_through": {"type": ["string", "null"], "format": "date"}
+          },
+          "allOf": [
+            {
+              "if": {"properties": {"status": {"const": "unknown"}}},
+              "then": {"properties": {"valid_from": {"type": "null"}, "valid_through": {"type": "null"}}}
+            },
+            {
+              "if": {"properties": {"status": {"const": "known"}}},
+              "then": {"properties": {"valid_from": {"type": "string"}, "valid_through": {"type": "string"}}}
+            }
+          ]
+        }
+      }
+    }
+  }
+}

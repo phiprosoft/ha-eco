@@ -1036,9 +1036,7 @@ class CategorySubentryFlow(ConfigSubentryFlow):
             meter_names: list[str] = []
             meters = saved.get(CONF_METERS, [])
             if isinstance(meters, list):
-                for meter in cast(list[object], meters):
-                    if not isinstance(meter, str):
-                        continue
+                for meter in cast(list[str], meters):
                     device = self._setup.device(meter)
                     state = self.hass.states.get(meter)
                     meter_names.append(
@@ -1050,8 +1048,6 @@ class CategorySubentryFlow(ConfigSubentryFlow):
                     )
             if meter_names:
                 title = f"{title} · {', '.join(meter_names[:2])}"
-            else:
-                title = f"{title} {len(existing) + 1}"
         return self.async_create_entry(
             title=title,
             data={CONF_SETUP_AT: next_full_hour(), **saved},

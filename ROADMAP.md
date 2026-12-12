@@ -2,9 +2,9 @@
 
 ## v0.38.0 Advanced Analytics
 
-**Status: candidate ready; release approval pending.** PR #29 contains the
-versioned package at commit `b0736ec`. Manifest, Python package and card are
-aligned at 0.38.0.
+**Status: released 2026-12-11.** PR #29 merged at `590e90e`; the
+[v0.38.0 GitHub release](https://github.com/phiprosoft/ha-eco/releases/tag/v0.38.0)
+is published. Subsequent releases v0.38.1 and v0.38.2 are on main.
 
 **Release gates passed:** Linux quality gate, HACS, hassfest, exact-package
 install in isolated Home Assistant, and grouped smoke checks for loaded
@@ -27,8 +27,8 @@ These are not claimed as tested.
 
 | Milestone | Priority | Status | Acceptance and next step |
 | --- | --- | --- | --- |
-| v0.38.x | Next | Open | Use field reports to prioritize stability, dashboard usability, sensor management and measurable performance. |
-| v0.39.0 | Next feature release | Open | Compare simulated cross-device plans with a reference strategy using real tariff and forecast formats. Include storage limits, losses, comfort and cost. |
+| v0.38.x | Maintenance | Open | Use field reports to prioritize stability, dashboard usability, sensor management and measurable performance. |
+| v0.39.0 | Next feature release | In progress | Compare simulated cross-device plans with a reference strategy using real tariff and forecast formats. Include storage limits, losses, comfort and cost. Current package adds bounded portfolio scheduling and PV-backed storage simulation; validate cost accounting, input gaps and HA presentation before closing. |
 | v0.40 and later | Planned | Open | Validate longer forecasts on identical independent windows, broaden versioned device references, support independent systems and preserve historical IDs through migrations. Measure actual HA resource use and latency across device and history sizes. |
 | v1.0.0 | Goal | Open | Demonstrate validated core features, accessible layouts, stable migrations and measured operational performance. Any real control requires separate approval and tested limits, override and fallback. |
 

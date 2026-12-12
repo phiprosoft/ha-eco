@@ -7,6 +7,7 @@ const URL = "https://github.com/phiprosoft/ha-eco";
 const EN = {
   overview: "Overview", chartTitle: "History and forecast", chartNote: "Daily values · UTC", settings: "Reference and analysis settings", diagnostics: "Data quality and details", dailyTable: "Daily values table", dataType: "Data type", valueColumn: "Value", notApplicable: "Not applicable", missingDay: "Missing data", sources: "Forecast sources", results: "Results", cashflow: "Discounted balance over time", year: "Year", planningNote: "Choose a scenario and enter its assumptions.",
   analysisSubtitle: "Compare consumption, costs and efficiency", areaNavigation: "Quick access", selectedMetric: "Selected figure", weekAhead: "Daily outlook", qualityTitle: "Data quality", fullDays: "Complete days", periodLabel: "Analysis period (UTC)", moreTools: "Specialist analyses", referenceSettings: "References and profiles", downloads: "Export data", chartScroll: "Daily history and forecast chart", forecastMissing: "No complete forecast", coverageMissing: "Coverage unavailable",
+  forecastQuality: "Forecast check", forecastError: "Mean absolute daily error", forecastTestNote: "Based on {count} test days, not a guarantee of future accuracy.", forecastTestMissing: "Not enough data for a forecast check.", comparisonTitle: "Reference comparison", backtestTitle: "Forecast errors", rollingTitle: "Rolling validation", rangeTitle: "Ranges and intervals", scenariosTitle: "Rate scenarios", scenarioNote: "Extrapolation at the recent rate, not a seasonal forecast.", versusPrevious: "vs. previous week", previousValue: "Previous week", technicalDetails: "Technical forecast metrics",
   title: "HA Eco Analytics", area: "Area", figure: "Figure", reference: "Weekly reference",
   refresh: "Update", export: "Export CSV", loading: "Loading…", missing: "Not available",
   exportJson: "Export JSON", exportError: "Export unavailable: the analysis contains invalid data.",
@@ -21,20 +22,22 @@ const EN = {
   rmse: "RMSE per day", bias: "Bias per day", unusual: "Days outside earlier range",
   scenario30: "30-day rate scenario", scenario365: "365-day rate scenario",
   batteryTitle: "Battery energy accounting", batteryRun: "Analyze battery", batteryCapacity: "Usable capacity (kWh)", batteryStartSoc: "SOC at period start (%)", batteryEndSoc: "SOC at period end (%)", batterySaving: "Net saving over 28 days", batteryInvestment: "Investment", batteryAnnualCost: "Annual maintenance cost", batteryMatched: "Matched complete days", batteryBalance: "Charge minus discharge", batteryThroughput: "Energy throughput", batteryCycles: "Equivalent discharge cycles", batteryAnnualCycles: "Annual cycle scenario", batteryDelta: "Estimated stored energy change", batteryLoss: "Estimated energy losses", batteryEfficiency: "Equal-SOC efficiency estimate", batteryAnnualSaving: "Annual net saving scenario", batteryPayback: "Simple payback (years)", batterySavingUnit: "Saving per discharged kWh", batteryNote: "Matched daily totals only. Capacity and boundary SOC are user assumptions. Losses require complete data and storage change; efficiency requires equal boundary SOC. Annual scenarios assume unchanged rates. Saving is supplied independently, not inferred from energy throughput.",
-  weatherTitle: "Weather-dependent heating forecast", weatherSensor: "Outdoor temperature sensor", weatherEntity: "Hourly weather entity", weatherBase: "Heating base (°C)", weatherRun: "Calculate weather forecast", weatherTrain: "Training days", weatherTest: "Test days", weatherSlope: "Demand per heating degree-day", weatherBaseLoad: "Estimated daily base demand", weatherNoModel: "No weather model had enough data and beat or matched the constant-demand baseline on the test week.", weatherExtrapolated: "Days outside training range", weatherNote: "Requires complete UTC days of energy and hourly temperature. Today may be incomplete. At least five test days must be complete, and test-week MAE must be no worse than the constant-demand baseline; extrapolation is uncertain. No device control.",
+  weatherTitle: "Weather-dependent heating forecast", weatherSensor: "Outdoor temperature sensor", weatherEntity: "Hourly weather entity", weatherBase: "Heating base (°C)", weatherRun: "Calculate weather forecast", weatherTrain: "Test training days", weatherSelectionTrain: "Selection training days", weatherSelectionDays: "Validation days", weatherSelectionMae: "Weather validation MAE", weatherBaselineSelectionMae: "Baseline validation MAE", weatherTest: "Independent test days", weatherWindow: "Best history window", weatherSelectedWindow: "Window used for forecast", weatherWindowComparison: "History-window comparison", weatherTrainingCoverage: "Training coverage", weatherValidation: "Validation", weatherIndependentTest: "Independent test", weatherSlope: "Demand per heating degree-day", weatherBaseLoad: "Estimated daily base demand", weatherNoModel: "A weather model could not be validated. Check for complete training and validation days and varied outdoor temperatures.", weatherExtrapolated: "Days outside training range", weatherNote: "Available 28-, 90-, 180- and 365-day windows share the same validation and independent test weeks. At least five validation days must be complete, training coverage must reach 70%, and weather MAE must be no worse than the constant-demand baseline. Extrapolation is uncertain. No device control.",
   operationTitle: "Operating periods", operationThreshold: "Active threshold (W)", operationRun: "Analyze operation",
   operationCount: "Complete periods", operationExcluded: "Excluded fragments", operationEnergy: "Average energy per period",
   operationDuration: "Average duration", operationIdle: "Average idle power", operationActive: "Active hours",
   operationIdleHours: "Observed idle hours",
   operationIdleEnergy: "Observed idle energy",
-  catalogSearch: "Filter by brand, model or EPREL number",
+  catalogSearch: "Filter by brand, model or reference ID",
+  catalogIndependent: "Independent measurement",
+  catalogConditions: "Test conditions",
   catalogSearchNote: "The selected model remains visible while filtering.",
   catalogSearchNone: "No models match the filter.",
-  labelAnnual: "Annual label value", labelWasher: "Eco 40–60 programme, weighted loads", labelDishwasher: "Eco programme, cold water", labelDryer: "Weighted drying cycle", labelCycleUnit: "kWh/cycle",
+  labelAnnual: "Annual label value", labelWasher: "Eco 40–60 programme, weighted loads", labelWasherDryer: "Complete wash-and-dry cycle (full and half loads)", labelDishwasher: "Eco programme, cold water", labelDryer: "Weighted drying cycle", labelCycleUnit: "kWh/cycle",
   operationIdleNote: "Idle means below the selected threshold; it can include device activity and is not necessarily avoidable standby use.",
   operationNote: "Hourly estimates only: periods must be surrounded by measured idle hours. Gaps and boundary runs are excluded. Multiple short cycles within an hour cannot be resolved.",
   operationPowerNote: "Power sensor, last 7 days: readings are weighted by time. Coverage refers to the full seven days. Gaps over 15 minutes and periods at the history boundaries are excluded. These are operating periods, not verified appliance cycles.",
-  catalogTitle: "Energy-label reference", catalogLoad: "Load references", catalogSelect: "Select exact model", catalogCycles: "Confirmed comparable cycles in last 7 days", catalogCompare: "Compare with label", catalogApply: "Apply as weekly reference", catalogExpected: "Expected weekly energy", catalogDifference: "Difference from label", catalogNote: "Supplier declarations under standardized tests, not independent measurements. Confirm the model, programme and actual cycle count. Washer values combine full and partial loads; dryer values are weighted per drying cycle; refrigerator annual values are evenly scaled to a week. Actual use and standby can differ.",
+  catalogTitle: "Appliance reference", catalogLoad: "Load references", catalogSelect: "Select exact model", catalogCycles: "Confirmed comparable cycles in last 7 days", catalogCompare: "Compare with reference", catalogApply: "Apply as weekly reference", catalogExpected: "Expected weekly energy", catalogDifference: "Difference from reference", catalogNote: "References identify supplier declarations or independent measurements and link their source. Confirm the model, programme and actual cycle count; test conditions may differ from your use. Washer values combine full and partial loads; dryer values are weighted per drying cycle; refrigerator annual values are evenly scaled to a week.",
   catalogMatch: "A registered manufacturer and model matched. Verify that the meter measures this appliance before comparing.", catalogNoMatch: "No unique registered model found. Select a model manually if known.",
   catalogMatchUnavailable: "Registered model lookup is unavailable. Select a model manually if known.",
   profileLoad: "Load profile", profileSave: "Save profile", profileDelete: "Delete profile",
@@ -50,10 +53,17 @@ const EN = {
   selectionDays: "Week 3 validation days", selectionScores: "Model validation scores", selectionModel: "Candidate model", selectionMae: "MAE per day",
   mean: "Weekday average", recent_weighted: "Recent-weighted average", last_week: "Last week",
   adaptiveNote: "Selection uses week 3, evaluation uses week 4. The standard forecast remains unchanged. Errors are compared on the same available days. Bias is forecast minus observed: positive means overestimation.",
+  longTerm: "Compare seasonal forecast (2 years)", longTermTitle: "Long-term seasonal forecast", longTermModel: "Selected model", longTermCoverage: "History coverage", longTermValidation: "Validation weeks", longTermTest: "Independent test days", longTermMae: "Selected MAE/day", longTermBaseline: "28-day baseline MAE/day", longTermInterval: "Inside empirical 90% interval", longTermNote: "Uses 757 days: up to 52 rolling validation weeks select the model, then the final 28 days evaluate it. The empirical interval is calibrated from validation errors and checked only on that final holdout. Forecasts are estimates, not guarantees.",
+  longTermUnavailableHistory: "At least 757 UTC days are needed for an independent long-term comparison.", longTermUnavailableCoverage: "There are not enough complete overlapping days to validate a long-term model. Missing readings remain missing; the forecast needs 26 complete validation weeks.",
+  longTermModels: { "28_day": "28-day weekday mean", "90_day": "90-day weekday mean", "180_day": "180-day weekday mean", "365_day": "365-day weekday mean", "52_week_adjusted": "52-week adjusted" },
   date: "Date (UTC)", actual: "Observed", predicted: "Forecast", range: "Observed range",
   note: "The forecast uses the last 28 complete UTC days. The empirical band is not a guarantee, and observed weekday ranges are descriptive only. Longer scenarios assume an unchanged weekly rate.",
   tariffSavingNote: "This is the historical tariff saving from past price levels. Its rate scenario assumes the recent weekly value continues; future prices and behavior changes are not forecast.",
   gaps: "Missing statistics are not zero. Some HA Eco statistics omit unchanged hours; incomplete data can prevent a forecast.",
+  gapsHours: "{missing} of {expected} hours have no usable value for this figure. Check the selected sensors in Home Assistant's statistics tools; missing values are not zero.",
+  gapsNoHours: "No usable hourly values for this figure. Check its sensors in Home Assistant's statistics tools. Unchanged HA Eco statistics may omit hours.",
+  gapsRatio: "No usable hourly ratios. An input may be missing or the divisor may be zero; check the selected sensors in Home Assistant's statistics tools.",
+  gapsForecast: "A complete forecast needs at least two complete days for each weekday. Check the missing days in the history chart.",
   battery: "Battery", energy: "Consumption", cost: "Costs", heat: "Heat",
   cheap_saving: "Tariff saving",
   saving: "Saving", export_energy: "Feed-in", import_cost: "Grid costs", distance: "Estimated distance",
@@ -66,8 +76,17 @@ const EN = {
   budget: "30-day cost budget", budgetDifference: "Difference from budget",
   quantity: "Weekly reference quantity", normalized: "Per reference unit",
   planTitle: "Energy planning", mode: "Scenario", schedule: "Operating window",
-  economics: "Investment scenario", tariffs: "Tariff comparison", emissions: "CO₂ calculation",
-  loadForecast: "Load sensor forecasts", priceEntity: "Price sensor", priceAttribute: "Price attribute", priceUnit: "Price unit: currency or cent",
+  economics: "Investment scenario", tariffs: "Tariff comparison", emissions: "CO₂ calculation", portfolio: "Combined devices",
+  portfolioDevice: "Device", portfolioTable: "Suggested and reference start times",
+  portfolioStrategy: "Battery strategy", batteryImmediate: "Immediate use", batteryDeferred: "Hold for higher prices",
+  portfolioDischargeTable: "Planned battery discharge", portfolioInterval: "Interval start",
+  portfolioPowerLimit: "Limit for planned devices (kW, optional)", portfolioPeak: "Peak planned device power", portfolioNoFeasible: "No plan within the device power limit was found. Adjust the limit or device windows.", portfolioReferenceOver: "The reference exceeds the device power limit; a cost difference is unavailable.", portfolioPowerNote: "The limit applies to average power of the planned devices per interval. It excludes other household loads and is not an instantaneous safety limit.",
+  generationEntity: "Solar generation forecast sensor", demandEntity: "Base demand forecast sensor", generationAttribute: "Generation attribute", demandAttribute: "Demand attribute", generationUnit: "Generation unit: kWh or Wh", demandUnit: "Demand unit: kWh or Wh", derivedSurplusNote: "Alternatively select both generation and base demand forecasts. They must be energy per interval; base demand excludes planned devices. Missing values remain unavailable.",
+  nordpoolArea: "Nord Pool area", nordpoolConfigEntry: "Nord Pool setup (optional)", nordpoolMultiplier: "Spot price factor", nordpoolFee: "Additional price per kWh", nordpoolNote: "Choose a Nord Pool setup to request prices directly, or use a sensor containing its action response. Tomorrow's prices may be unavailable before publication. Spot prices are currency/MWh; factor applies to spot only, then the fee is added.",
+  nordpoolDateLimit: "Nord Pool provides prices only through tomorrow; later intervals stay unknown.", nordpoolTomorrowUnavailable: "Tomorrow's prices are not available yet; later intervals stay unknown.",
+  nordpoolConfigNone: "No loaded Nord Pool setup; a price sensor can still be used.", sensorPriceSource: "Use a price sensor",
+  portfolioAdd: "Add device", portfolioRemove: "Remove device", portfolioName: "Device name", portfolioProfile: "Energy per interval (kWh)", portfolioUseStorage: "Include battery", portfolioCapacity: "Usable capacity (kWh)", portfolioInitial: "Initial stored energy (kWh)", portfolioReserve: "Reserve (kWh)", portfolioChargePower: "Maximum charge power (kW)", portfolioDischargePower: "Maximum discharge power (kW)", portfolioEfficiency: "Round-trip efficiency (0.5–1)",
+  loadForecast: "Load selected forecasts", priceEntity: "Price sensor", priceAttribute: "Price attribute", priceUnit: "Price unit: currency or cent",
   surplusEntity: "PV surplus sensor (optional)", surplusAttribute: "Surplus attribute", surplusUnit: "Surplus unit: kWh or Wh", forecastHours: "Forecast hours",
   forecastNote: "Use a sensor attribute mapping ISO timestamps to numeric hourly values. Select actual forecast surplus, not total PV generation. Loading replaces the planning inputs.",
   nativePV: "Assumed base load for native PV forecast (W, optional)", nativePVNote: "Without a surplus sensor, enter a base load to use configured PV forecasts. This estimates surplus after a constant load, excluding batteries and the planned device.",
@@ -75,8 +94,9 @@ const EN = {
   energyList: "Hourly grid import (kWh)", intensityList: "Hourly CO₂ factors (kg/kWh)",
   duration: "Duration (hours)", energyInput: "Energy (kWh)", feedIn: "Feed-in price",
   intervals: "15-minute window", intervalDuration: "Duration (15-minute slots)", intervalReference: "Reference start (slot offset)", intervalStart: "First interval (ISO date/time)", intervalPrices: "Prices per 15 minutes (currency/kWh)", intervalSurplus: "PV surplus per 15 minutes (kWh)", gridOnly: "Assume no PV surplus",
+  portfolioDevices: "Device schedules (JSON)", portfolioStorage: "Storage limits (JSON, optional)", portfolioNote: "Each device runs once within its allowed start window. The bounded search may not find the global optimum. At most 192 15-minute slots (48 hours). The battery charges from remaining solar surplus. Two discharge strategies are compared; the reference uses immediate discharge. No devices are controlled.", portfolioStorageNote: "Use capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw and round_trip_efficiency (0.5–1). Energy and power values are kWh and kW.", portfolioBatteryCharge: "Battery charge", portfolioBatteryDischarge: "Battery discharge", portfolioLoss: "Storage losses", portfolioReference: "Reference plan", portfolioSuggested: "Suggested start", portfolioFinalSoc: "Storage at end",
   intervalNote: "Enter consecutive 15-minute values separated by commas or newlines. Blank slots are unknown. Supply PV surplus or explicitly assume none. At most 672 slots (7 days). This is a simulation; no devices are controlled.",
-  intervalSlots: "Forecast intervals (15 minutes)", intervalForecastNote: "Select sensor attributes mapping ISO timestamps to 15-minute prices and optional surplus energy per interval. Loading replaces the interval inputs. No values are interpolated.",
+  intervalSlots: "Forecast intervals (15 minutes)", intervalForecastNote: "Load timestamped sensor forecasts or choose a Nord Pool setup and area. Optional surplus is energy per interval. Loading replaces the interval inputs; missing values are not interpolated.",
   priceTimeField: "Price timestamp field", priceValueField: "Price value field", surplusTimeField: "Surplus timestamp field", surplusValueField: "Surplus value field", listFieldsNote: "For list attributes, enter the field names for timestamps and values. Values must describe full 15-minute intervals.",
   earliestSlot: "Earliest start (slot offset)", latestSlot: "Latest end (slot offset)",
   intervalProfile: "Device energy per interval (kWh, optional)", profileNote: "Enter one value per operating interval for a variable load. When provided, the profile replaces the total energy input; leave it empty for constant power.",
@@ -100,6 +120,7 @@ const EN = {
 const DE = {
   overview: "Übersicht", chartTitle: "Verlauf und Prognose", chartNote: "Tageswerte · UTC", settings: "Referenzen und Analyseeinstellungen", diagnostics: "Datenqualität und Details", dailyTable: "Tageswerte als Tabelle", dataType: "Datenart", valueColumn: "Wert", notApplicable: "Nicht zutreffend", missingDay: "Fehlende Daten", sources: "Prognosequellen", results: "Ergebnisse", cashflow: "Abgezinste Bilanz im Verlauf", year: "Jahr", planningNote: "Szenario wählen und Annahmen eingeben.",
   analysisSubtitle: "Verbrauch, Kosten und Effizienz im Vergleich", areaNavigation: "Direktauswahl", selectedMetric: "Gewählte Kennzahl", weekAhead: "Tagesprognose", qualityTitle: "Datenqualität", fullDays: "Vollständige Tage", periodLabel: "Analysezeitraum (UTC)", moreTools: "Spezialanalysen", referenceSettings: "Referenzen und Profile", downloads: "Daten exportieren", chartScroll: "Tagesverlauf und Prognose", forecastMissing: "Keine vollständige Prognose", coverageMissing: "Datenabdeckung unbekannt",
+  forecastQuality: "Prognoseprüfung", forecastError: "Mittlere absolute Tagesabweichung", forecastTestNote: "Basis: {count} Testtage. Keine Garantie für künftige Genauigkeit.", forecastTestMissing: "Zu wenige Daten für die Prognoseprüfung.", comparisonTitle: "Referenzvergleich", backtestTitle: "Prognosefehler", rollingTitle: "Rollierende Prüfung", rangeTitle: "Spannen und Intervalle", scenariosTitle: "Hochrechnungen", scenarioNote: "Hochrechnung der jüngsten Rate, keine saisonale Prognose.", versusPrevious: "zur Vorwoche", previousValue: "Vorwoche", technicalDetails: "Technische Prognosekennzahlen",
   title: "HA Eco Analyse", area: "Bereich", figure: "Kennzahl", reference: "Wochenreferenz",
   refresh: "Aktualisieren", export: "CSV exportieren", loading: "Lädt…", missing: "Nicht verfügbar",
   exportJson: "JSON exportieren", exportError: "Export nicht verfügbar: Die Analyse enthält ungültige Daten.",
@@ -114,20 +135,22 @@ const DE = {
   rmse: "RMSE pro Tag", bias: "Bias pro Tag", unusual: "Tage außerhalb der bisherigen Spanne",
   scenario30: "30-Tage-Szenario", scenario365: "365-Tage-Szenario",
   batteryTitle: "Batteriespeicherbilanz", batteryRun: "Speicher analysieren", batteryCapacity: "Nutzbare Kapazität (kWh)", batteryStartSoc: "Ladezustand zu Beginn (%)", batteryEndSoc: "Ladezustand am Ende (%)", batterySaving: "Nettoersparnis in 28 Tagen", batteryInvestment: "Investition", batteryAnnualCost: "Jährliche Wartungskosten", batteryMatched: "Gemeinsame vollständige Tage", batteryBalance: "Ladung minus Entladung", batteryThroughput: "Energieumsatz", batteryCycles: "Äquivalente Entladezyklen", batteryAnnualCycles: "Jährliches Zyklen-Szenario", batteryDelta: "Geschätzte Speicherenergieänderung", batteryLoss: "Geschätzte Energieverluste", batteryEfficiency: "Wirkungsgrad bei gleichem Ladezustand", batteryAnnualSaving: "Jährliches Nettoersparnis-Szenario", batteryPayback: "Einfache Amortisation (Jahre)", batterySavingUnit: "Ersparnis je entladener kWh", batteryNote: "Nur gemeinsame vollständige Tage. Kapazität und Ladezustände sind eigene Angaben. Verluste benötigen vollständige Daten und die Speicheränderung; Wirkungsgrad benötigt gleiche Ladezustände. Jahresszenarien setzen unveränderte Raten voraus. Ersparnis wird separat angegeben und nicht aus Energieumsatz abgeleitet.",
-  weatherTitle: "Wetterabhängige Heizprognose", weatherSensor: "Außentemperatursensor", weatherEntity: "Wetter-Entität mit Stundenprognose", weatherBase: "Heizgrenze (°C)", weatherRun: "Wetterprognose berechnen", weatherTrain: "Trainingstage", weatherTest: "Testtage", weatherSlope: "Bedarf je Heizgradtag", weatherBaseLoad: "Geschätzter täglicher Grundbedarf", weatherNoModel: "Kein Wettermodell hatte genügend Daten und war in der Testwoche mindestens so genau wie der konstante Bedarf.", weatherExtrapolated: "Tage außerhalb des Trainingsbereichs", weatherNote: "Benötigt vollständige UTC-Tage mit Energie- und stündlichen Temperaturwerten. Heute kann unvollständig sein. Mindestens fünf Testtage müssen vollständig sein und das Testwochen-MAE darf nicht schlechter als der konstante Bedarf sein; Extrapolation ist unsicher. Keine Gerätesteuerung.",
+  weatherTitle: "Wetterabhängige Heizprognose", weatherSensor: "Außentemperatursensor", weatherEntity: "Wetter-Entität mit Stundenprognose", weatherBase: "Heizgrenze (°C)", weatherRun: "Wetterprognose berechnen", weatherTrain: "Trainingstage für den Test", weatherSelectionTrain: "Trainingstage für Auswahl", weatherSelectionDays: "Validierungstage", weatherSelectionMae: "Wetter-MAE (Validierung)", weatherBaselineSelectionMae: "Basis-MAE (Validierung)", weatherTest: "Unabhängige Testtage", weatherWindow: "Bester Zeitraum", weatherSelectedWindow: "Zeitraum der Prognose", weatherWindowComparison: "Vergleich der Zeiträume", weatherTrainingCoverage: "Trainingsabdeckung", weatherValidation: "Validierung", weatherIndependentTest: "Unabhängiger Test", weatherSlope: "Bedarf je Heizgradtag", weatherBaseLoad: "Geschätzter täglicher Grundbedarf", weatherNoModel: "Das Wettermodell ließ sich nicht validieren. Prüfe vollständige Trainings- und Validierungstage sowie unterschiedliche Außentemperaturen.", weatherExtrapolated: "Tage außerhalb des Trainingsbereichs", weatherNote: "Verfügbare Zeiträume von 28, 90, 180 und 365 Tagen teilen dieselben Validierungs- und unabhängigen Testwochen. Mindestens fünf Validierungstage müssen vollständig sein, die Trainingsabdeckung mindestens 70 % betragen und das Wetter-MAE darf nicht schlechter als der konstante Bedarf sein. Extrapolation ist unsicher. Keine Gerätesteuerung.",
   operationTitle: "Betriebsphasen", operationThreshold: "Aktiv-Schwelle (W)", operationRun: "Betrieb analysieren",
   operationCount: "Vollständige Phasen", operationExcluded: "Ausgeschlossene Teilstücke", operationEnergy: "Mittlere Energie je Phase",
   operationDuration: "Mittlere Dauer", operationIdle: "Mittlere Leistung in Ruhephasen", operationActive: "Aktive Stunden",
   operationIdleHours: "Erfasste Ruhestunden",
   operationIdleEnergy: "Erfasster Ruheverbrauch",
-  catalogSearch: "Nach Hersteller, Modell oder EPREL-Nummer filtern",
+  catalogSearch: "Nach Hersteller, Modell oder Referenz-ID filtern",
+  catalogIndependent: "Unabhängige Messung",
+  catalogConditions: "Prüfbedingungen",
   catalogSearchNote: "Das ausgewählte Modell bleibt beim Filtern sichtbar.",
   catalogSearchNone: "Kein Modell entspricht dem Filter.",
-  labelAnnual: "Jahreswert laut Energielabel", labelWasher: "Eco-40–60-Programm, gewichtete Beladungen", labelDishwasher: "Eco-Programm, Kaltwasseranschluss", labelDryer: "Gewichteter Trocknungszyklus", labelCycleUnit: "kWh/Zyklus",
+  labelAnnual: "Jahreswert laut Energielabel", labelWasher: "Eco-40–60-Programm, gewichtete Beladungen", labelWasherDryer: "Vollständiger Wasch- und Trockenzyklus (volle und halbe Beladung)", labelDishwasher: "Eco-Programm, Kaltwasseranschluss", labelDryer: "Gewichteter Trocknungszyklus", labelCycleUnit: "kWh/Zyklus",
   operationIdleNote: "Ruhe bedeutet unterhalb der gewählten Schwelle; darin kann Gerätebetrieb enthalten sein. Der Verbrauch ist nicht zwangsläufig vermeidbarer Standby-Verbrauch.",
   operationNote: "Stündliche Schätzung: Phasen müssen von gemessenen Ruhe-Stunden begrenzt sein. Lücken und Randphasen werden ausgeschlossen. Mehrere kurze Zyklen in einer Stunde sind nicht unterscheidbar.",
   operationPowerNote: "Leistungssensor, letzte 7 Tage: Messwerte werden zeitgewichtet. Die Datenabdeckung bezieht sich auf die vollen sieben Tage. Lücken über 15 Minuten und Phasen am Rand des Zeitraums werden ausgeschlossen. Das sind Betriebsphasen, keine bestätigten Gerätezyklen.",
-  catalogTitle: "Energielabel-Referenz", catalogLoad: "Referenzen laden", catalogSelect: "Exaktes Modell auswählen", catalogCycles: "Bestätigte vergleichbare Zyklen in den letzten 7 Tagen", catalogCompare: "Mit Energielabel vergleichen", catalogApply: "Als Wochenreferenz übernehmen", catalogExpected: "Erwarteter Wochenverbrauch", catalogDifference: "Abweichung zum Label", catalogNote: "Herstellerangaben unter standardisierten Prüfbedingungen, keine unabhängigen Messungen. Modell, Programm und tatsächliche Zyklenzahl bestätigen. Waschmaschinenwerte kombinieren volle und teilweise Beladungen; Trocknerwerte sind gewichtete Angaben je Trocknungszyklus; Kühlschrank-Jahreswerte werden gleichmäßig auf eine Woche umgerechnet. Nutzung und Standby können abweichen.",
+  catalogTitle: "Geräte-Referenz", catalogLoad: "Referenzen laden", catalogSelect: "Exaktes Modell auswählen", catalogCycles: "Bestätigte vergleichbare Zyklen in den letzten 7 Tagen", catalogCompare: "Mit Referenz vergleichen", catalogApply: "Als Wochenreferenz übernehmen", catalogExpected: "Erwarteter Wochenverbrauch", catalogDifference: "Abweichung zur Referenz", catalogNote: "Referenzen kennzeichnen Herstellerangaben oder unabhängige Messungen und verlinken ihre Quelle. Modell, Programm und tatsächliche Zyklenzahl bestätigen; Prüfbedingungen können von der Nutzung abweichen. Waschmaschinenwerte kombinieren volle und teilweise Beladungen; Trocknerwerte sind je Trocknungszyklus gewichtet; Kühlschrank-Jahreswerte werden gleichmäßig auf eine Woche umgerechnet.",
   catalogMatch: "Registrierter Hersteller und Modell stimmen überein. Vor dem Vergleich prüfen, ob der Zähler dieses Gerät misst.", catalogNoMatch: "Kein eindeutiges registriertes Modell gefunden. Ein bekanntes Modell kann manuell ausgewählt werden.",
   catalogMatchUnavailable: "Die Suche nach dem registrierten Modell ist nicht verfügbar. Ein bekanntes Modell kann manuell ausgewählt werden.",
   profileLoad: "Profil laden", profileSave: "Profil speichern", profileDelete: "Profil löschen",
@@ -143,10 +166,17 @@ const DE = {
   selectionDays: "Validierungstage Woche 3", selectionScores: "Modellvergleich in Woche 3", selectionModel: "Vergleichsmodell", selectionMae: "MAE pro Tag",
   mean: "Wochentagsmittel", recent_weighted: "Gewichtetes Mittel", last_week: "Letzte Woche",
   adaptiveNote: "Die Auswahl nutzt Woche 3, der Test Woche 4. Die Standardprognose bleibt unverändert. Fehler werden an denselben verfügbaren Tagen verglichen. Bias ist Prognose minus Messwert: positiv bedeutet Überschätzung.",
+  longTerm: "Saisonprognose vergleichen (2 Jahre)", longTermTitle: "Saisonale Langzeitprognose", longTermModel: "Gewähltes Modell", longTermCoverage: "Historische Abdeckung", longTermValidation: "Validierungswochen", longTermTest: "Unabhängige Testtage", longTermMae: "MAE des Modells/Tag", longTermBaseline: "MAE der 28-Tage-Basis/Tag", longTermInterval: "Im empirischen 90%-Intervall", longTermNote: "Nutzt 757 Tage: Bis zu 52 rollierende Validierungswochen wählen das Modell, die letzten 28 Tage prüfen es unabhängig. Das empirische Intervall wird aus Validierungsfehlern kalibriert und nur an diesem letzten Zeitraum geprüft. Prognosen sind Schätzungen, keine Garantie.",
+  longTermUnavailableHistory: "Für den unabhängigen Langzeitvergleich werden mindestens 757 UTC-Tage benötigt.", longTermUnavailableCoverage: "Es gibt nicht genügend gemeinsame vollständige Tage für die Modellprüfung. Messlücken bleiben offen; nötig sind 26 vollständige Validierungswochen.",
+  longTermModels: { "28_day": "28-Tage-Wochentagsmittel", "90_day": "90-Tage-Wochentagsmittel", "180_day": "180-Tage-Wochentagsmittel", "365_day": "365-Tage-Wochentagsmittel", "52_week_adjusted": "52-Wochen-Korrektur" },
   date: "Datum (UTC)", actual: "Ist", predicted: "Prognose", range: "Beobachtete Spanne",
   note: "Die Prognose nutzt die letzten 28 vollständigen UTC-Tage. Das empirische Band ist keine Garantie; beobachtete Wochentagsspannen sind nur beschreibend. Längere Szenarien setzen eine unveränderte Wochenrate voraus.",
   tariffSavingNote: "Das ist die Tarifersparnis aus den vergangenen Preisstufen. Das Ratenszenario schreibt den zuletzt beobachteten Wochenwert fort; künftige Preise und Verhaltensänderungen werden nicht prognostiziert.",
   gaps: "Fehlende Statistikwerte sind nicht null. HA Eco speichert teilweise keine unveränderten Stunden; lückenhafte Daten können eine Prognose verhindern.",
+  gapsHours: "Für diese Kennzahl fehlen {missing} von {expected} Stundenwerten. Prüfe die gewählten Sensoren in den Statistikwerkzeugen von Home Assistant; fehlende Werte sind nicht null.",
+  gapsNoHours: "Für diese Kennzahl gibt es keine verwendbaren Stundenwerte. Prüfe ihre Sensoren in den Statistikwerkzeugen von Home Assistant. Unveränderte HA-Eco-Statistiken können Stunden auslassen.",
+  gapsRatio: "Keine verwendbaren Stundenverhältnisse. Ein Eingangswert kann fehlen oder der Nenner null sein; prüfe die gewählten Sensoren in den Statistikwerkzeugen von Home Assistant.",
+  gapsForecast: "Für eine vollständige Prognose sind mindestens zwei vollständige Tage je Wochentag nötig. Prüfe die fehlenden Tage im Verlauf.",
   battery: "Batteriespeicher", energy: "Verbrauch", cost: "Kosten", heat: "Wärme",
   cheap_saving: "Tarifersparnis",
   saving: "Ersparnis", export_energy: "Einspeisung", import_cost: "Netzkosten", distance: "Geschätzte Strecke",
@@ -159,8 +189,8 @@ const DE = {
   budget: "30-Tage-Kostenbudget", budgetDifference: "Abweichung zum Budget",
   quantity: "Wöchentliche Bezugsmenge", normalized: "Je Bezugseinheit",
   planTitle: "Energieplanung", mode: "Szenario", schedule: "Betriebszeit",
-  economics: "Investitionsszenario", tariffs: "Tarifvergleich", emissions: "CO₂-Berechnung",
-  loadForecast: "Sensorprognosen laden", priceEntity: "Strompreissensor", priceAttribute: "Preis-Attribut", priceUnit: "Preiseinheit: currency oder cent",
+  economics: "Investitionsszenario", tariffs: "Tarifvergleich", emissions: "CO₂-Berechnung", portfolio: "Geräte gemeinsam",
+  loadForecast: "Ausgewählte Prognosen laden", priceEntity: "Strompreissensor", priceAttribute: "Preis-Attribut", priceUnit: "Preiseinheit: currency oder cent",
   surplusEntity: "PV-Überschusssensor (optional)", surplusAttribute: "Überschuss-Attribut", surplusUnit: "Überschusseinheit: kWh oder Wh", forecastHours: "Prognosestunden",
   forecastNote: "Sensorattribut mit ISO-Zeitstempeln und numerischen Stundenwerten verwenden. Tatsächlichen prognostizierten Überschuss wählen, nicht gesamte PV-Erzeugung. Das Laden ersetzt die Planungseingaben.",
   nativePV: "Angenommene Grundlast für native PV-Prognose (W, optional)", nativePVNote: "Ohne Überschusssensor kann eine Grundlast angegeben werden, um hinterlegte PV-Prognosen zu nutzen. Der geschätzte Überschuss berücksichtigt eine konstante Last, ohne Batteriespeicher und das geplante Gerät.",
@@ -168,8 +198,18 @@ const DE = {
   energyList: "Stündlicher Netzbezug (kWh)", intensityList: "Stündliche CO₂-Faktoren (kg/kWh)",
   duration: "Dauer (Stunden)", energyInput: "Energie (kWh)", feedIn: "Einspeisevergütung je kWh",
   intervals: "15-Minuten-Zeitfenster", intervalDuration: "Dauer (15-Minuten-Intervalle)", intervalReference: "Vergleichsstart (Intervalloffset)", intervalStart: "Erstes Intervall (ISO-Datum/Uhrzeit)", intervalPrices: "Preise je 15 Minuten (Währung/kWh)", intervalSurplus: "PV-Überschuss je 15 Minuten (kWh)", gridOnly: "Keinen PV-Überschuss annehmen",
+  portfolioDevice: "Gerät", portfolioTable: "Empfohlener und verglichener Start",
+  portfolioStrategy: "Speicherstrategie", batteryImmediate: "Sofort nutzen", batteryDeferred: "Für höhere Preise aufheben",
+  portfolioDischargeTable: "Geplante Batterieentladung", portfolioInterval: "Intervallbeginn",
+  portfolioPowerLimit: "Grenze für geplante Geräte (kW, optional)", portfolioPeak: "Höchste Leistung geplanter Geräte", portfolioNoFeasible: "Kein Plan innerhalb der Geräteleistungsgrenze gefunden. Grenze oder Gerätezeitfenster anpassen.", portfolioReferenceOver: "Der Vergleichsplan überschreitet die Geräteleistungsgrenze; ein Kostenunterschied ist nicht verfügbar.", portfolioPowerNote: "Die Grenze gilt für die mittlere Leistung der geplanten Geräte je Intervall. Andere Hauslasten sind nicht enthalten; sie ist keine momentane Sicherheitsgrenze.",
+  generationEntity: "Sensor für PV-Erzeugungsprognose", demandEntity: "Sensor für Grundbedarfsprognose", generationAttribute: "Erzeugungsattribut", demandAttribute: "Bedarfsattribut", generationUnit: "Erzeugungseinheit: kWh oder Wh", demandUnit: "Bedarfseinheit: kWh oder Wh", derivedSurplusNote: "Alternativ beide Prognosen für Erzeugung und Grundbedarf auswählen. Die Werte müssen Energie je Intervall sein; der Grundbedarf enthält die geplanten Geräte nicht. Fehlende Werte bleiben unbekannt.",
+  nordpoolArea: "Nord-Pool-Gebiet", nordpoolConfigEntry: "Nord-Pool-Instanz (optional)", nordpoolMultiplier: "Faktor für Spotpreis", nordpoolFee: "Aufschlag je kWh", nordpoolNote: "Nord-Pool-Instanz für direkte Preisabfrage wählen oder einen Sensor mit Aktionsantwort verwenden. Preise für morgen sind eventuell noch nicht veröffentlicht. Spotpreise sind Währung/MWh; Faktor gilt für den Spotpreis, danach kommt der Aufschlag hinzu.",
+  nordpoolDateLimit: "Nord Pool liefert Preise höchstens bis morgen; spätere Intervalle bleiben unbekannt.", nordpoolTomorrowUnavailable: "Preise für morgen sind noch nicht verfügbar; spätere Intervalle bleiben unbekannt.",
+  nordpoolConfigNone: "Keine geladene Nord-Pool-Instanz; ein Preissensor kann weiter verwendet werden.", sensorPriceSource: "Preissensor verwenden",
+  portfolioAdd: "Gerät hinzufügen", portfolioRemove: "Gerät entfernen", portfolioName: "Gerätename", portfolioProfile: "Energie je Intervall (kWh)", portfolioUseStorage: "Batteriespeicher einbeziehen", portfolioCapacity: "Nutzbare Kapazität (kWh)", portfolioInitial: "Gespeicherte Energie zu Beginn (kWh)", portfolioReserve: "Reserve (kWh)", portfolioChargePower: "Maximale Ladeleistung (kW)", portfolioDischargePower: "Maximale Entladeleistung (kW)", portfolioEfficiency: "Gesamtwirkungsgrad (0.5–1)",
+  portfolioDevices: "Gerätezeitpläne (JSON)", portfolioStorage: "Speichergrenzen (JSON, optional)", portfolioNote: "Jedes Gerät läuft einmal innerhalb seines erlaubten Startfensters. Der begrenzte Suchlauf garantiert kein globales Optimum. Höchstens 192 15-Minuten-Intervalle (48 Stunden). Der Speicher lädt mit verbleibendem PV-Überschuss. Zwei Entladestrategien werden verglichen; der Vergleichsplan entlädt sofort. Geräte werden nicht gesteuert.", portfolioStorageNote: "Felder: capacity_kwh, initial_soc_kwh, reserve_kwh, charge_power_kw, discharge_power_kw und round_trip_efficiency (0.5–1). Energie in kWh, Leistung in kW.", portfolioBatteryCharge: "Batterieladung", portfolioBatteryDischarge: "Batterieentladung", portfolioLoss: "Speicherverluste", portfolioReference: "Vergleichsplan", portfolioSuggested: "Empfohlener Start", portfolioFinalSoc: "Speicher am Ende",
   intervalNote: "Aufeinanderfolgende 15-Minuten-Werte mit Komma oder Zeilenumbruch trennen. Leere Werte sind unbekannt. PV-Überschuss angeben oder ausdrücklich keinen annehmen. Höchstens 672 Intervalle (7 Tage). Die Simulation steuert keine Geräte.",
-  intervalSlots: "Prognoseintervalle (15 Minuten)", intervalForecastNote: "Sensorattribute mit ISO-Zeitstempeln für 15-Minuten-Preise und optional Überschussenergie je Intervall auswählen. Das Laden ersetzt die Intervalleingaben. Werte werden nicht interpoliert.",
+  intervalSlots: "Prognoseintervalle (15 Minuten)", intervalForecastNote: "Zeitgestempelte Sensorprognosen laden oder eine Nord-Pool-Instanz und ein Gebiet wählen. Optionaler Überschuss ist Energie je Intervall. Das Laden ersetzt die Eingaben; fehlende Werte werden nicht interpoliert.",
   priceTimeField: "Zeitfeld für Preise", priceValueField: "Wertefeld für Preise", surplusTimeField: "Zeitfeld für Überschuss", surplusValueField: "Wertefeld für Überschuss", listFieldsNote: "Bei Listenattributen die Feldnamen für Zeitstempel und Werte angeben. Werte müssen vollständige 15-Minuten-Intervalle beschreiben.",
   earliestSlot: "Frühester Start (Intervalloffset)", latestSlot: "Spätestes Ende (Intervalloffset)",
   intervalProfile: "Geräteenergie je Intervall (kWh, optional)", profileNote: "Für variable Leistung einen Wert je Betriebsintervall angeben. Das Profil ersetzt die Eingabe der Gesamtenergie; leer lassen für konstante Leistung.",
@@ -248,15 +288,17 @@ export function utcDay(start, offset) {
 }
 
 export function csvRows(result) {
-  const rows = ["date_utc,observed,forecast,forecast_low,forecast_high,observed_low,observed_high"];
+  const rows = ["date_utc,observed,forecast,forecast_low,forecast_high,observed_low,observed_high,long_term_forecast,long_term_low,long_term_high"];
   for (let i = 0; i < result.daily_history.length; i++) {
-    rows.push([utcDay(result.history_start, i), result.daily_history[i] ?? "", "", "", "", "", ""].join(","));
+    rows.push([utcDay(result.history_start, i), result.daily_history[i] ?? "", "", "", "", "", "", "", "", ""].join(","));
   }
   for (let i = 0; i < result.next_week.length; i++) {
     rows.push([
       utcDay(result.forecast_start, i), "", result.next_week[i] ?? "",
       result.forecast_low?.[i] ?? "", result.forecast_high?.[i] ?? "",
       result.historical_low[i] ?? "", result.historical_high[i] ?? "",
+      result.long_term?.daily?.[i] ?? "", result.long_term?.low?.[i] ?? "",
+      result.long_term?.high?.[i] ?? "",
     ].join(","));
   }
   return rows.join("\n") + "\n";
@@ -268,6 +310,13 @@ function language(hass) {
 
 function texts(hass) {
   return language(hass).startsWith("de") ? DE : EN;
+}
+
+export function referenceSourcePrefix(sourceKind, locale = "en") {
+  if (sourceKind === "independent_measurement") {
+    return locale.startsWith("de") ? "Unabhängige Messung" : "Independent measurement";
+  }
+  return "EPREL";
 }
 
 function el(tag, value, className) {
@@ -459,7 +508,32 @@ const DASHBOARD_STYLE = `
 const ANALYTICS_STYLE = `
   ha-card { background:var(--primary-background-color,var(--card-background-color)); }
   .body.dashboard { max-width:1420px; padding:clamp(12px,2.1vw,28px); gap:18px; }
-  .dashboard > .body { max-width:none; }
+  .dashboard > .body { box-sizing:border-box; width:100%; min-width:0; max-width:none; margin:0; justify-self:stretch; }
+  .dashboard > .body > * { min-width:0; }
+  .dashboard .analysis-content { grid-template-columns:minmax(0,1fr); }
+  .dashboard .hero { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .dashboard .hero .stat:nth-child(2) { border-top:3px solid var(--eco-forecast); }
+  .dashboard .hero .stat:nth-child(3) { border-top:1px solid var(--divider-color); }
+  .dashboard .hero .stat { min-height:0; }
+  .dashboard .hero .stat small { font-size:12px; }
+  .dashboard .analysis-grid { grid-template-columns:minmax(0,3fr) minmax(230px,1fr); align-items:start; }
+  .dashboard .chart-panel { align-self:start; }
+  .dashboard .analysis-aside { min-width:0; }
+  .dashboard .outlook-panel[open] > summary { margin-bottom:12px; }
+  .forecast-check { display:grid; gap:5px; padding-top:14px; margin-top:14px; border-top:1px solid var(--divider-color); }
+  .forecast-check h4 { margin:0; font-size:14px; }
+  .forecast-check strong { font-size:20px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .diagnostic-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:12px; }
+  .diagnostic-group { padding:14px; border:1px solid var(--divider-color); border-radius:12px; min-width:0; background:var(--card-background-color); }
+  .diagnostic-group h3 { margin:0 0 8px; font-size:15px; }
+  .diagnostic-group p { margin-top:10px; }
+  .diagnostic-list { display:block; margin:0; }
+  .diagnostic-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto); align-items:baseline; gap:12px; padding:8px 0; border-top:1px solid var(--divider-color); }
+  .diagnostic-row dt { color:var(--secondary-text-color); font-size:13px; overflow-wrap:anywhere; }
+  .diagnostic-row dd { font-size:14px; font-weight:600; text-align:end; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .dashboard .technical-panel > summary { font-size:14px; }
+  .dashboard .reference-comparison { margin:0; }
+
   .dashboard .heading { padding:4px 0; gap:14px; }
   .dashboard .heading ha-icon { background:var(--secondary-background-color); border:1px solid var(--divider-color); border-radius:14px; padding:12px; color:var(--primary-text-color); }
   .dashboard .heading h2 { font-size:clamp(24px,3vw,34px); font-weight:700; letter-spacing:-.035em; }
@@ -472,15 +546,15 @@ const ANALYTICS_STYLE = `
   .filter-panel .actions { justify-content:flex-end; }
   .dashboard .stat { box-shadow:0 2px 6px rgba(0,0,0,.035); }
   .dashboard .hero { gap:12px; align-items:stretch; }
-  .dashboard .hero .stat { min-height:100px; align-content:start; }
+  .dashboard .hero .stat { min-height:0; align-content:start; }
   .dashboard .hero .stat strong { font-size:clamp(21px,3vw,32px); line-height:1.15; }
   .dashboard .hero .stat:first-child { border-top:3px solid var(--eco-teal); }
-  .dashboard .hero .stat:nth-child(3) { border-top:3px solid var(--eco-forecast); }
+  .dashboard .hero .stat:nth-child(2) { border-top:3px solid var(--eco-forecast); }
   .dashboard .hero .stat small { line-height:1.4; }
   .analysis-label { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:8px; }
   .analysis-label h3 { margin:0; font-size:20px; letter-spacing:-.02em; }
   .analysis-label p { font-variant-numeric:tabular-nums; }
-  .analysis-grid { display:grid; grid-template-columns:minmax(0,2.5fr) minmax(0,1fr); gap:14px; align-items:stretch; }
+  .analysis-grid { display:grid; gap:14px; }
   .analysis-aside { display:grid; gap:14px; align-content:start; min-width:0; }
   .dashboard .chart-panel,.quality-panel,.outlook-panel,.dashboard .disclosure { background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:14px; padding:18px; min-width:0; }
   .chart-heading { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
@@ -500,13 +574,32 @@ const ANALYTICS_STYLE = `
   .dashboard .disclosure[open] > summary { padding-bottom:12px; border-bottom:1px solid var(--divider-color); }
   .dashboard .status { background:var(--card-background-color); }
   .dashboard .legend { gap:12px; }
-  @container(max-width:940px) { .analysis-grid { grid-template-columns:minmax(0,1fr); } .analysis-aside { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-  @container(max-width:680px) { .filter-panel { grid-template-columns:1fr; } .filter-panel .actions { justify-content:flex-start; } .analysis-aside { grid-template-columns:1fr; } .dashboard .hero .stat { min-height:86px; } .area-nav { grid-template-columns:repeat(2,minmax(0,1fr)); } .dashboard .chart-panel,.quality-panel,.outlook-panel { padding:14px; } }
-  @container(max-width:350px) { .dashboard .hero { grid-template-columns:1fr; } }
+  .weather-windows { display:grid; gap:8px; }
+  .weather-windows h4 { margin:0; font-size:14px; }
+  .weather-window { display:grid; gap:4px; padding:10px 12px; border:1px solid var(--divider-color); border-radius:10px; min-width:0; }
+  .weather-window strong { font-size:13px; font-variant-numeric:tabular-nums; }
+  .weather-window p { overflow-wrap:anywhere; }
+  @container(max-width:940px) { .dashboard .analysis-grid { grid-template-columns:minmax(0,1fr); } .analysis-aside { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @container(max-width:680px) { .filter-panel { grid-template-columns:1fr; } .filter-panel .actions { justify-content:flex-start; } .analysis-aside,.diagnostic-groups { grid-template-columns:minmax(0,1fr); } .dashboard .hero { grid-template-columns:repeat(2,minmax(0,1fr)); } .dashboard .hero .stat:last-child { grid-column:1/-1; } .area-nav { grid-template-columns:repeat(2,minmax(0,1fr)); } .dashboard .chart-panel,.quality-panel,.outlook-panel { padding:14px; } }
+  @container(max-width:380px) { .dashboard .hero { grid-template-columns:minmax(0,1fr); } }
 `;
 
-function areaIcon(id) {
-  return ({ household: "mdi:home-lightning-bolt-outline", grid: "mdi:transmission-tower", solar: "mdi:solar-power", battery: "mdi:battery-high", heat_pump: "mdi:heat-pump-outline", wallbox: "mdi:car-electric-outline" })[id] || "mdi:power-plug-outline";
+function areaIcon(id, kind) {
+  if (kind === "battery") return "mdi:battery-high";
+  if (kind === "solar") return "mdi:solar-power";
+  return ({ household: "mdi:home-lightning-bolt-outline", grid: "mdi:transmission-tower", solar: "mdi:solar-power", heat_pump: "mdi:heat-pump-outline", wallbox: "mdi:car-electric-outline" })[id] || "mdi:power-plug-outline";
+}
+
+export function qualityGuidance(result, t) {
+  const valid = result.valid_hours;
+  const expected = result.expected_hours;
+  const messages = [];
+  if (Number.isInteger(valid) && Number.isInteger(expected) && expected > 0) {
+    if (valid === 0) messages.push(result.model === "weekday_ratio" ? t.gapsRatio : t.gapsNoHours);
+    else if (valid < expected) messages.push(t.gapsHours.replace("{missing}", String(expected - valid)).replace("{expected}", String(expected)));
+  } else if (result.coverage_percent < 100) messages.push(t.gaps);
+  if (result.next_week_total == null) messages.push(t.gapsForecast);
+  return messages;
 }
 
 function qualityPanel(result, t, format) {
@@ -526,13 +619,13 @@ function qualityPanel(result, t, format) {
     track.append(fill); panel.append(track);
   } else panel.append(el("p", t.coverageMissing));
   panel.append(el("p", t.fullDays + ": " + format(result.complete_days, "/ 28")));
-  if (result.coverage_percent < 100 || result.next_week_total == null) panel.append(el("p", t.gaps));
+  for (const message of qualityGuidance(result, t)) panel.append(el("p", message));
   return panel;
 }
 
-function outlookPanel(result, t, format, unit, locale) {
-  const panel = el("section", undefined, "outlook-panel");
-  panel.append(el("h3", t.weekAhead));
+function outlookPanel(result, t, format, unit, locale, open = false) {
+  const panel = detailsSection(t.weekAhead, open);
+  panel.className = "disclosure outlook-panel";
   if (result.next_week_total == null) panel.append(el("p", t.forecastMissing));
   const dateFormat = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
   result.next_week.forEach((value, i) => {
@@ -542,6 +635,30 @@ function outlookPanel(result, t, format, unit, locale) {
     row.append(el("span", Number.isFinite(date.getTime()) ? dateFormat.format(date) : day), el("strong", Number.isFinite(value) ? format(value, unit) : t.missingDay));
     panel.append(row);
   });
+  return panel;
+}
+
+function diagnosticGroup(title, entries, note = null) {
+  const section = el("section", undefined, "diagnostic-group");
+  section.append(el("h3", title));
+  const list = el("dl", undefined, "diagnostic-list");
+  for (const [label, value] of entries) {
+    const row = el("div", undefined, "diagnostic-row");
+    row.append(el("dt", label), el("dd", value));
+    list.append(row);
+  }
+  section.append(list);
+  if (note) section.append(el("p", note));
+  return section;
+}
+
+function forecastCheck(result, t, format, unit) {
+  const panel = el("div", undefined, "forecast-check");
+  panel.append(el("h4", t.forecastQuality));
+  if (Number.isFinite(result.mae) && result.backtest_days > 0) {
+    panel.append(el("p", t.forecastError), el("strong", format(result.mae, unit)),
+      el("p", t.forecastTestNote.replace("{count}", String(result.backtest_days))));
+  } else panel.append(el("p", t.forecastTestMissing));
   return panel;
 }
 
@@ -582,6 +699,7 @@ function register() {
       this._catalogSearch = "";
       this._area = config.area || "household";
       this._figure = config.figure || "energy";
+      this._longTerm = config.long_term === true;
       this._reference = config.reference == null ? "" : String(config.reference);
       this._budget = config.budget == null ? "" : String(config.budget);
       this._quantity = config.quantity == null ? "" : String(config.quantity);
@@ -651,6 +769,7 @@ function register() {
         if (this._reference.trim()) request.reference = this._reference.trim();
         if (this._budget.trim() && ["cost", "import_cost"].includes(this._figure)) request.budget = this._budget.trim();
         if (this._quantity.trim()) request.quantity = this._quantity.trim();
+        if (this._longTerm && ["energy", "cost", "heat", "export", "saving", "import_cost", "cheap_saving", "distance", "charge", "discharge", "battery_saving"].includes(this._figure)) request.long_term = true;
         const result = await this._hass.callWS(request);
         if (generation !== this._generation) return;
         this._result = result;
@@ -698,12 +817,13 @@ function register() {
     }
 
     async _analyzeBattery() {
-      if (!this._hass || this._busy || this._area !== "battery") return;
+      const area = this._areas.find((item) => item.id === this._area);
+      if (!this._hass || this._busy || area?.kind !== "battery") return;
       const generation = ++this._generation;
       this._busy = true; this._battery = undefined; this._batteryError = false; this._render();
       try {
         const [charge, discharge] = await Promise.all(["charge", "discharge"].map((figure) =>
-          this._hass.callWS({ type: DOMAIN + "/analytics", area: "battery", figure })
+          this._hass.callWS({ type: DOMAIN + "/analytics", area: this._area, figure })
         ));
         if (generation !== this._generation) return;
         if (charge.history_start !== discharge.history_start || charge.forecast_start !== discharge.forecast_start)
@@ -729,7 +849,6 @@ function register() {
     async _analyzeWeather() {
       if (!this._hass || !this._result || this._busy) return;
       const generation = ++this._generation;
-      const history = this._result;
       this._busy = true; this._weather = undefined; this._weatherError = false; this._render();
       try {
         const sensor = this._weatherSensor.trim();
@@ -738,6 +857,10 @@ function register() {
         const weatherState = this._hass.states[weather];
         if (!sensor.startsWith("sensor.") || sensorState?.attributes?.device_class !== "temperature" ||
             !weather.startsWith("weather.") || !weatherState) throw new Error("Select temperature and weather entities");
+        const history = await this._hass.callWS({
+          type: DOMAIN + "/weather_history", area: this._area, figure: this._figure,
+        });
+        if (generation !== this._generation) return;
         const rows = await this._hass.callWS({
           type: "recorder/statistics_during_period", start_time: history.history_start,
           end_time: history.forecast_start, statistic_ids: [sensor], period: "hour",
@@ -752,15 +875,15 @@ function register() {
         const forecast = response.response?.[weather]?.forecast;
         if (!Array.isArray(forecast)) throw new Error("No hourly forecast");
         const payload = {
-          demand: history.daily_history,
-          past_c: alignTemperature(rows[sensor] || [], history.history_start, 672, "start", "mean", "°C"),
+          demand: history.daily_demand,
+          past_c: alignTemperature(rows[sensor] || [], history.history_start, history.expected_days * 24, "start", "mean", "°C"),
           future_c: alignTemperature(forecast, history.forecast_start, 168, "datetime", "temperature", weatherState.attributes.temperature_unit),
           base_c: Number(this._weatherBase),
         };
         const result = await this._hass.callWS({
           type: DOMAIN + "/decision", mode: "weather_estimate", payload: JSON.stringify(payload),
         });
-        if (generation === this._generation) this._weather = { ...result.result, inputs: { temperature_sensor: sensor, weather_entity: weather, base_c: payload.base_c } };
+        if (generation === this._generation) this._weather = { ...result.result, inputs: { temperature_sensor: sensor, weather_entity: weather, base_c: payload.base_c }, history_coverage_percent: history.complete_days / history.expected_days * 100 };
       } catch {
         if (generation === this._generation) this._weatherError = true;
       } finally {
@@ -856,8 +979,10 @@ function register() {
       const style = el("style");
       style.textContent = DASHBOARD_STYLE + ANALYTICS_STYLE;
       const card = el("ha-card");
+      card.setAttribute("role", "region");
+      card.setAttribute("aria-label", this._config.title || t.title);
       const body = el("div", undefined, "body dashboard");
-      const analysisOutput = el("div", undefined, "body"); analysisOutput.style.padding = "0";
+      const analysisOutput = el("div", undefined, "body analysis-content"); analysisOutput.style.padding = "0";
       const additional = el("div", undefined, "body"); additional.style.padding = "0";
       const dependentButtons = [];
       const staleNotice = announce(el("p", t.inputsChanged, "status"));
@@ -905,15 +1030,17 @@ function register() {
       };
       const navigation = el("nav", undefined, "area-nav");
       navigation.setAttribute("aria-label", t.areaNavigation);
-      for (const id of ["household", "grid", "solar", "battery", "heat_pump", "wallbox"]) {
-        const item = this._areas.find((a) => a.id === id);
-        if (!item) continue;
+      const navigationAreas = this._areas.filter((item) =>
+        ["household", "grid", "solar", "battery", "heat_pump", "wallbox"].includes(item.id) ||
+        ["battery", "solar"].includes(item.kind),
+      );
+      for (const item of navigationAreas) {
         const button = el("button");
         button.disabled = this._busy;
-        button.setAttribute("aria-pressed", String(this._area === id));
-        const icon = el("ha-icon"); icon.setAttribute("icon", areaIcon(id));
-        button.append(icon, el("span", id === "battery" ? t.battery : item.name));
-        button.addEventListener("click", () => changeArea(id));
+        button.setAttribute("aria-pressed", String(this._area === item.id));
+        const icon = el("ha-icon"); icon.setAttribute("icon", areaIcon(item.id, item.kind));
+        button.append(icon, el("span", item.id === "battery" ? t.battery : item.name));
+        button.addEventListener("click", () => changeArea(item.id));
         navigation.append(button);
       }
       if (navigation.childNodes.length) body.append(navigation);
@@ -921,6 +1048,7 @@ function register() {
       const area = this._areas.find((a) => a.id === this._area);
       select(t.figure, (area?.figures || []).map((f) => [f, labelFor(f, this._area, t)]), this._figure, (figure) => {
         this._figure = figure;
+        this._longTerm = false;
         this._reference = "";
         this._budget = "";
         this._quantity = "";
@@ -965,13 +1093,15 @@ function register() {
       textInput(t.profileSource, this._profileSource, 500, (v) => { this._profileSource = v; });
       textInput(t.profileUnit, this._quantityUnit, 40, (v) => { this._quantityUnit = v; invalidateAnalysis(); });
       if (area?.kind === "device") numeric(t.operationThreshold, this._operationThreshold, (v) => { this._operationThreshold = v; invalidateSupplements(); });
-      const heating = ["energy", "heat"].includes(this._figure) && !["solar", "grid", "wallbox", "battery"].includes(this._area);
+      const heating = ["energy", "heat"].includes(this._figure) &&
+        !["solar", "grid", "wallbox"].includes(this._area) &&
+        !["battery", "solar"].includes(area?.kind);
       if (heating) {
         textInput(t.weatherSensor, this._weatherSensor, 255, (v) => { this._weatherSensor = v; invalidateSupplements(); });
         textInput(t.weatherEntity, this._weatherEntity, 255, (v) => { this._weatherEntity = v; invalidateSupplements(); });
         numeric(t.weatherBase, this._weatherBase, (v) => { this._weatherBase = v; invalidateSupplements(); });
       }
-      if (this._area === "battery") {
+      if (area?.kind === "battery") {
         for (const [key, label] of [["capacity_kwh", "batteryCapacity"], ["start_soc", "batteryStartSoc"], ["end_soc", "batteryEndSoc"], ["period_saving", "batterySaving"], ["investment", "batteryInvestment"], ["annual_cost", "batteryAnnualCost"]]) {
           numeric(t[label], this._batteryInputs[key] || "", (v) => { this._batteryInputs[key] = v; invalidateSupplements(); });
         }
@@ -981,9 +1111,26 @@ function register() {
       const refresh = el("button", t.refresh, "primary");
       refresh.disabled = this._busy;
       refresh.addEventListener("click", () => void this._load(true));
-      const toolbar = el("div", undefined, "actions"); toolbar.append(refresh);
+      const toolbar = el("div", undefined, "actions");
+      const additive = ["energy", "cost", "heat", "export", "saving", "import_cost", "cheap_saving", "distance", "charge", "discharge", "battery_saving"].includes(this._figure);
+      if (additive) {
+        const longTermLabel = el("label");
+        const longTermToggle = el("input");
+        longTermToggle.type = "checkbox";
+        longTermToggle.checked = this._longTerm === true;
+        longTermToggle.disabled = this._busy;
+        longTermToggle.addEventListener("change", () => {
+          this._longTerm = longTermToggle.checked;
+          void this._load();
+        });
+        longTermLabel.append(longTermToggle, el("span", t.longTerm));
+        toolbar.append(longTermLabel);
+      } else {
+        this._longTerm = false;
+      }
+      toolbar.append(refresh);
       filterPanel.append(toolbar);
-      if (this._area === "battery") {
+      if (area?.kind === "battery") {
         const button = el("button", t.batteryRun); button.disabled = this._busy;
         button.addEventListener("click", () => void this._analyzeBattery()); actions.append(button);
       }
@@ -1038,7 +1185,8 @@ function register() {
           const empty = el("option", "—"); empty.value = ""; select.append(empty);
           const filterable = [];
           for (const reference of this._catalog) {
-            const option = el("option", reference.brand + " " + reference.model + " · " + reference.capacity);
+            const provenance = reference.source_kind === "independent_measurement" ? " · " + t.catalogIndependent : "";
+            const option = el("option", reference.brand + " " + reference.model + " · " + reference.capacity + provenance);
             option.value = reference.id; select.append(option);
             filterable.push({ option, text: (reference.brand + " " + reference.model + " " + reference.id).toLocaleLowerCase() });
           }
@@ -1054,10 +1202,12 @@ function register() {
           label.append(select); settings.append(label);
           const chosen = this._catalog.find((item) => item.id === this._catalogId);
           if (chosen) {
-            const source = el("a", "EPREL " + chosen.id + " · " + chosen.checked);
+            const sourcePrefix = referenceSourcePrefix(chosen.source_kind, language(this._hass));
+            const source = el("a", sourcePrefix + " " + chosen.id + " · " + chosen.checked);
             source.href = chosen.source; source.target = "_blank"; source.rel = "noopener noreferrer";
-            const basis = { annual_kwh: t.labelAnnual, eco_40_60_cycle: t.labelWasher, eco_cold_fill_cycle: t.labelDishwasher, weighted_drying_cycle: t.labelDryer }[chosen.basis] || t.missing;
-            settings.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " " + t.labelCycleUnit) + " · " + basis + " · " + chosen.energy_class), source);
+            const basis = { annual_kwh: t.labelAnnual, eco_40_60_cycle: t.labelWasher, eco_cold_fill_cycle: t.labelDishwasher, weighted_drying_cycle: t.labelDryer, wash_dry_cycle: t.labelWasherDryer }[chosen.basis] || t.missing;
+            settings.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " " + t.labelCycleUnit) + " · " + basis + (chosen.energy_class ? " · " + chosen.energy_class : "")), source);
+            if (chosen.source_kind === "independent_measurement" && chosen.test_conditions) settings.append(el("p", t.catalogConditions + ": " + chosen.test_conditions));
             if (chosen.basis !== "annual_kwh") {
               const cycleLabel = el("label", t.catalogCycles);
               const cycles = el("input"); cycles.type = "number"; cycles.min = "1"; cycles.step = "1";
@@ -1082,7 +1232,8 @@ function register() {
             if (this._catalogComparison !== comparison) { this._render(); return; }
             this._reference = String(comparison.expected_week_kwh);
             this._quantity = ""; this._quantityUnit = "";
-            this._profileSource = "EPREL " + comparison.reference.id + " · " + comparison.reference.model + " · " + comparison.reference.source;
+            const sourcePrefix = referenceSourcePrefix(comparison.reference.source_kind, language(this._hass));
+            this._profileSource = sourcePrefix + " " + comparison.reference.id + " · " + comparison.reference.model + " · " + comparison.reference.source;
             void this._load();
           }); comparisonOutput.append(apply);
         }
@@ -1117,8 +1268,8 @@ function register() {
         }
         additional.append(stats, el("p", operation.method === "power_sensor" ? t.operationPowerNote : t.operationNote), el("p", t.operationIdleNote));
       }
-      if (this._area === "battery" && this._batteryError) additional.append(announce(el("p", t.error), "alert"));
-      if (this._area === "battery" && this._battery) {
+      if (area?.kind === "battery" && this._batteryError) additional.append(announce(el("p", t.error), "alert"));
+      if (area?.kind === "battery" && this._battery) {
         const battery = this._battery;
         additional.append(el("h3", t.batteryTitle), el("p", utcDay(battery.start, 0) + " – " + utcDay(battery.end, -1) + " (UTC)"));
         const stats = el("div", undefined, "stats");
@@ -1141,7 +1292,7 @@ function register() {
       const result = this._result;
       if (result) {
         const unit = metricUnit(result.figure, result.currency);
-        let stats = el("div", undefined, "stats hero");
+        const stats = el("div", undefined, "stats hero");
         const stat = (name, value, suffix = unit, detail = null) => {
           const item = el("div", undefined, "stat");
           item.append(el("span", name), el("strong", format(value, suffix)));
@@ -1157,52 +1308,121 @@ function register() {
           unit,
           recentDays === null ? null : t.recentCoverage.replace("{count}", String(recentDays))
         );
-        stat(t.previous, result.previous_week);
-        stat(t.future, result.next_week_total);
-        stat(t.change, result.change_percent, "%");
+        stat(t.future, result.next_week_total, unit, result.next_week_total == null ? t.forecastMissing : null);
+        const change = Number.isFinite(result.change_percent)
+          ? (result.change_percent > 0 ? "+" : "") + format(result.change_percent, "%")
+          : "—";
+        const comparison = el("div", undefined, "stat");
+        comparison.append(el("span", t.change + " " + t.versusPrevious), el("strong", change),
+          el("small", t.previousValue + ": " + format(result.previous_week, unit), "secondary"));
+        stats.append(comparison);
         const analysisLabel = el("div", undefined, "analysis-label");
         analysisLabel.append(el("h3", (area?.name || result.area) + " · " + labelFor(result.figure, result.area, t)), el("p", t.periodLabel + ": " + utcDay(result.history_start, 0) + " – " + utcDay(result.forecast_start, -1)));
         analysisOutput.append(analysisLabel, stats);
+        if (result.long_term) {
+          const forecast = result.long_term;
+          const longTermPanel = el("section", undefined, "diagnostic");
+          longTermPanel.append(el("h3", t.longTermTitle));
+          const longTermStats = el("div", undefined, "stats");
+          for (const [label, value, suffix] of [
+            [t.longTermModel, t.longTermModels[forecast.model] || forecast.model, ""],
+            [t.longTermCoverage, forecast.coverage_percent, "%"],
+            [t.longTermValidation, forecast.validation_windows, ""],
+            [t.longTermTest, forecast.test_days, " / 28"],
+            [t.future, forecast.total, unit],
+            [t.longTermMae, forecast.test_mae, unit],
+            [t.longTermBaseline, forecast.baseline_test_mae, unit],
+            [t.rmse, forecast.test_rmse, unit],
+            [t.bias, forecast.test_bias, unit],
+            [t.longTermInterval, forecast.interval_test_percent, "%"],
+          ]) {
+            const item = el("div", undefined, "stat");
+            item.append(
+              el("span", label),
+              el("strong", typeof value === "string" ? value : format(value, suffix)),
+            );
+            longTermStats.append(item);
+          }
+          const daily = el("ul", undefined, "daily-forecast");
+          forecast.daily.forEach((value, index) => {
+            const item = el("li");
+            item.append(
+              el("span", utcDay(result.forecast_start, index)),
+              el("strong", format(value, unit)),
+              el("small", formatRange(forecast.low[index], forecast.high[index])),
+            );
+            daily.append(item);
+          });
+          longTermPanel.append(longTermStats, daily, el("p", t.longTermNote));
+          analysisOutput.append(longTermPanel);
+        } else if (result.long_term_unavailable_reason) {
+          const longTermPanel = el("section", undefined, "diagnostic");
+          const reason = result.long_term_unavailable_reason === "history"
+            ? t.longTermUnavailableHistory
+            : t.longTermUnavailableCoverage;
+          longTermPanel.append(el("h3", t.longTermTitle), el("p", reason));
+          analysisOutput.append(longTermPanel);
+        }
         const dates = [...result.daily_history.map((_, i) => utcDay(result.history_start, i).slice(5)), ...result.next_week.map((_, i) => utcDay(result.forecast_start, i).slice(5))];
         const analysisGrid = el("div", undefined, "analysis-grid");
         const chart = dailyChart(result.daily_history, result.next_week, dates, t, format, unit, t.chartTitle, t.actual, result.forecast_low || [], result.forecast_high || []);
         const aside = el("div", undefined, "analysis-aside");
-        aside.append(qualityPanel(result, t, format), outlookPanel(result, t, format, unit, language(this._hass)));
+        const quality = qualityPanel(result, t, format);
+        quality.append(forecastCheck(result, t, format, unit));
+        const outlook = outlookPanel(result, t, format, unit, language(this._hass), Boolean(this._outlookOpen));
+        outlook.addEventListener("toggle", () => { if (outlook.isConnected) this._outlookOpen = outlook.open; });
+        aside.append(quality, outlook);
         analysisGrid.append(chart, aside); analysisOutput.append(analysisGrid);
         if (result.figure === "cheap_saving") analysisOutput.append(el("p", t.tariffSavingNote));
         const diagnostic = detailsSection(t.diagnostics, Boolean(this._diagnosticsOpen));
         diagnostic.addEventListener("toggle", () => { if (diagnostic.isConnected) this._diagnosticsOpen = diagnostic.open; });
-        stats = el("div", undefined, "stats");
-        if (result.quantity != null) stat(t.normalized, result.normalized_week, unit + "/" + (this._quantityUnit || (language(this._hass).startsWith("de") ? "Einheit" : "unit")));
-        if (result.reference != null) stat(t.difference, result.reference_difference, result.quantity != null ? "" : unit);
-        if (result.budget != null) stat(t.budgetDifference, result.budget_difference);
-        stat(t.coverage, result.coverage_percent, "%");
-        stat(t.complete, result.complete_days, "/ 28");
-        stat(t.accuracy, result.backtest_days, "/ 7");
-        stat(t.mae, result.mae);
-        stat(t.rmse, result.rmse);
-        stat(t.bias, result.bias);
-        stat(t.rollingTestWindows, result.rolling_test_windows, "/ 2");
-        stat(t.rollingTestDays, result.rolling_test_days, "/ 14");
-        stat(t.rollingMae, result.rolling_mae);
-        stat(t.rollingRmse, result.rolling_rmse);
-        stat(t.rollingBias, result.rolling_bias);
-        diagnostic.append(el("p", t.rollingNote));
-        stat(t.unusual, result.unusual_days.length, "/ 7");
-        if (result.range_test_days != null) {
-          stat(t.rangeTestDays, result.range_test_days, "/ 7");
-          stat(t.rangeTestCoverage, result.range_test_percent, "%");
+        const referenceEntries = [];
+        if (result.quantity != null) referenceEntries.push([t.normalized, format(result.normalized_week, unit + "/" + (this._quantityUnit || (language(this._hass).startsWith("de") ? "Einheit" : "unit")))]);
+        if (result.reference != null) referenceEntries.push([t.difference, format(result.reference_difference, result.quantity != null ? "" : unit)]);
+        if (result.budget != null) referenceEntries.push([t.budgetDifference, format(result.budget_difference, unit)]);
+        if (referenceEntries.length) {
+          const reference = diagnosticGroup(t.comparisonTitle, referenceEntries);
+          reference.className = "diagnostic-group reference-comparison";
+          analysisOutput.append(reference);
         }
-        stat(t.forecastIntervalSamples, result.forecast_interval_samples, "/ 28");
-        stat(t.intervalTestDays, result.interval_test_days, "/ 7");
-        stat(t.intervalTestCoverage, result.interval_test_percent, "%");
-        if (result.model === "weekday_mean") {
-          stat(t.scenario30, result.scenario_30_days);
-          stat(t.scenario365, result.scenario_365_days);
-        }
-        diagnostic.append(stats);
-        if (result.range_test_days != null) diagnostic.append(el("p", t.rangeTestNote));
-        diagnostic.append(el("p", result.forecast_interval_samples >= 14 ? t.forecastIntervalNote : t.forecastIntervalUnavailable));
+        const groups = el("div", undefined, "diagnostic-groups");
+        groups.append(diagnosticGroup(t.backtestTitle, [
+          [t.coverage, format(result.coverage_percent, "%")],
+          [t.complete, format(result.complete_days, "/ 28")],
+          [t.accuracy, format(result.backtest_days, "/ 7")],
+          [t.mae, format(result.mae, unit)],
+          [t.rmse, format(result.rmse, unit)],
+          [t.bias, format(result.bias, unit)],
+        ]));
+        groups.append(diagnosticGroup(t.rollingTitle, [
+          [t.rollingTestWindows, format(result.rolling_test_windows, "/ 2")],
+          [t.rollingTestDays, format(result.rolling_test_days, "/ 14")],
+          [t.rollingMae, format(result.rolling_mae, unit)],
+          [t.rollingRmse, format(result.rolling_rmse, unit)],
+          [t.rollingBias, format(result.rolling_bias, unit)],
+        ], t.rollingNote));
+        const rangeEntries = [[t.unusual, format(result.unusual_days.length, "/ 7")]];
+        if (result.range_test_days != null) rangeEntries.push(
+          [t.rangeTestDays, format(result.range_test_days, "/ 7")],
+          [t.rangeTestCoverage, format(result.range_test_percent, "%")],
+        );
+        rangeEntries.push(
+          [t.forecastIntervalSamples, format(result.forecast_interval_samples, "/ 28")],
+          [t.intervalTestDays, format(result.interval_test_days, "/ 7")],
+          [t.intervalTestCoverage, format(result.interval_test_percent, "%")],
+        );
+        const ranges = diagnosticGroup(t.rangeTitle, rangeEntries, result.forecast_interval_samples >= 14 ? t.forecastIntervalNote : t.forecastIntervalUnavailable);
+        if (result.range_test_days != null) ranges.append(el("p", t.rangeTestNote));
+        groups.append(ranges);
+        if (result.model === "weekday_mean") groups.append(diagnosticGroup(t.scenariosTitle, [
+          [t.scenario30, format(result.scenario_30_days, unit)],
+          [t.scenario365, format(result.scenario_365_days, unit)],
+        ], t.scenarioNote));
+        const technical = detailsSection(t.technicalDetails, Boolean(this._technicalOpen));
+        technical.className = "disclosure technical-panel";
+        technical.addEventListener("toggle", () => { if (technical.isConnected) this._technicalOpen = technical.open; });
+        technical.append(groups);
+        diagnostic.append(technical);
         const wrapper = el("div", undefined, "table");
         const table = el("table");
         const caption = el("caption", t.dailyTable, "visually-hidden");
@@ -1267,7 +1487,16 @@ function register() {
             const node = el("div", undefined, "stat");
             node.append(el("span", name), el("strong", format(value, suffix))); summary.append(node);
           };
-          item(t.weatherTrain, weather.train_days, "/ 21"); item(t.weatherTest, weather.test_days, "/ 7");
+          const bestWindowDays = weather.best_window_days || 28;
+          const bestWindow = weather.window_comparisons?.find((row) => row.window_days === weather.best_window_days);
+          item(t.weatherWindow, weather.best_window_days, "d");
+          item(t.weatherSelectedWindow, weather.selected_window_days, "d");
+          item(t.weatherTrainingCoverage, bestWindow?.training_coverage_percent, "%");
+          item(t.weatherSelectionTrain, weather.selection_train_days, `/ ${bestWindowDays - 14}`);
+          item(t.weatherSelectionDays, weather.selection_days, "/ 7");
+          item(t.weatherSelectionMae, weather.selection_mae, unit);
+          item(t.weatherBaselineSelectionMae, weather.baseline_selection_mae, unit);
+          item(t.weatherTrain, weather.train_days, `/ ${bestWindowDays - 7}`); item(t.weatherTest, weather.test_days, "/ 7");
           item(t.mae, weather.test_mae, unit); item(t.baselineError, weather.baseline_mae, unit);
           item(t.rmse, weather.test_rmse, unit); item(t.baselineRmse, weather.baseline_rmse, unit);
           item(t.bias, weather.test_bias, unit); item(t.baselineBias, weather.baseline_bias, unit);
@@ -1275,28 +1504,37 @@ function register() {
           item(t.weatherBaseLoad, weather.model?.base_kwh, "kWh");
           item(t.future, weather.total, unit); item(t.weatherExtrapolated, weather.extrapolated_days.length);
           for (let day = 0; day < weather.daily.length; day++) item(utcDay(result.forecast_start, day), weather.daily[day], unit);
-          additional.append(summary, el("p", t.weatherNote), el("p", t.weatherBiasNote));
+          additional.append(summary);
+          if (weather.window_comparisons?.length > 1) {
+            const comparisons = el("section", undefined, "weather-windows");
+            comparisons.append(el("h4", t.weatherWindowComparison));
+            for (const window of weather.window_comparisons) {
+              const row = el("div", undefined, "weather-window");
+              row.append(
+                el("strong", `${window.window_days} d · ${format(window.training_coverage_percent, "%")}`),
+                el("p", `${t.weatherValidation} (${window.validation_days}/7): ${format(window.validation_mae, unit)} / ${format(window.baseline_validation_mae, unit)}`),
+                el("p", `${t.weatherIndependentTest} (${window.test_days}/7): ${format(window.test_mae, unit)} / ${format(window.baseline_test_mae, unit)}`),
+              );
+              comparisons.append(row);
+            }
+            additional.append(comparisons);
+          }
+          additional.append(el("p", t.weatherNote), el("p", t.weatherBiasNote));
         }
         if (result.adaptive) {
           const adaptive = result.adaptive;
-          diagnostic.append(el("h3", t.adaptiveTitle));
-          const summary = el("div", undefined, "stats");
-          const item = (name, value) => {
-            const node = el("div", undefined, "stat");
-            node.append(el("span", name), el("strong", value));
-            summary.append(node);
-          };
-          item(t.adaptiveModel, t[adaptive.model] || adaptive.model);
-          item(t.adaptiveTotal, format(adaptive.total, unit));
-          item(t.selectionDays, format(adaptive.selection_days, "/ 7"));
-          item(t.adaptiveDays, format(adaptive.test_days, "/ 7"));
-          item(t.adaptiveError, format(adaptive.test_mae, unit));
-          item(t.baselineError, format(adaptive.baseline_test_mae, unit));
-          item(t.adaptiveRmse, format(adaptive.test_rmse, unit));
-          item(t.baselineRmse, format(adaptive.baseline_test_rmse, unit));
-          item(t.adaptiveBias, format(adaptive.test_bias, unit));
-          item(t.baselineBias, format(adaptive.baseline_test_bias, unit));
-          diagnostic.append(summary, el("p", t.adaptiveNote));
+          groups.append(diagnosticGroup(t.adaptiveTitle, [
+            [t.adaptiveModel, t[adaptive.model] || adaptive.model],
+            [t.adaptiveTotal, format(adaptive.total, unit)],
+            [t.selectionDays, format(adaptive.selection_days, "/ 7")],
+            [t.adaptiveDays, format(adaptive.test_days, "/ 7")],
+            [t.adaptiveError, format(adaptive.test_mae, unit)],
+            [t.baselineError, format(adaptive.baseline_test_mae, unit)],
+            [t.adaptiveRmse, format(adaptive.test_rmse, unit)],
+            [t.baselineRmse, format(adaptive.baseline_test_rmse, unit)],
+            [t.adaptiveBias, format(adaptive.test_bias, unit)],
+            [t.baselineBias, format(adaptive.baseline_test_bias, unit)],
+          ], t.adaptiveNote));
           const selectionModels = ["mean", "recent_weighted", "last_week"]
             .filter((model) => Number.isFinite(adaptive.selection_mae?.[model]));
           if (selectionModels.length) {
@@ -1318,7 +1556,7 @@ function register() {
             }
             table.append(rows);
             scores.append(table);
-            diagnostic.append(scores);
+            technical.append(scores);
           }
         }
 
@@ -1338,7 +1576,7 @@ function register() {
       this._mode = "schedule";
       this._values = {
         prices: "", surplus: "", energy: "1", duration: "1", feed_in: "0",
-        interval_prices: "", interval_surplus: "", interval_start: "", interval_duration: "1", interval_reference: "0", interval_slots: "96", interval_earliest: "", interval_latest: "", interval_profile: "",
+        interval_prices: "", interval_surplus: "", interval_start: "", interval_duration: "1", interval_reference: "0", interval_slots: "96", interval_earliest: "", interval_latest: "", interval_profile: "", portfolio_devices: "[]", portfolio_storage: "", portfolio_power_limit: "",
         price_time_field: "start", price_value_field: "value", surplus_time_field: "start", surplus_value_field: "value",
         reference_start: "0", start: "", investment: "", grants: "0",
         annual_saving: "", annual_cost: "0", growth_pct: "0", degradation_pct: "0",
@@ -1347,56 +1585,160 @@ function register() {
         energy_list: "", fixed_price: "", fixed_fee: "0", dynamic_fee: "0", intensity: "",
         price_entity: "", price_attribute: "forecast", price_unit: "currency",
         surplus_entity: "", surplus_attribute: "forecast", surplus_unit: "kWh", forecast_hours: "48", base_load: "",
+        generation_entity: "", generation_attribute: "forecast", generation_unit: "kWh", demand_entity: "", demand_attribute: "forecast", demand_unit: "kWh",
+        nordpool_area: "", nordpool_config_entry: "", nordpool_multiplier: "1", nordpool_fee: "0",
       };
       this._generation = 0;
       this._gridOnly = false;
+      this._nordPoolEntries = [];
+      this._nordPoolEntriesLoaded = false;
     }
     static getStubConfig() { return { mode: "schedule" }; }
     setConfig(config) {
       this._config = { ...config };
-      this._mode = ["schedule", "schedule_intervals", "economics", "tariffs", "emissions"].includes(config.mode) ? config.mode : "schedule";
+      this._mode = ["schedule", "schedule_intervals", "portfolio", "economics", "tariffs", "emissions"].includes(config.mode) ? config.mode : "schedule";
       this._gridOnly = config.grid_only === true;
       for (const key of Object.keys(this._values)) {
-        if (config[key] != null) this._values[key] = Array.isArray(config[key]) ? serializeSeries(config[key]) : String(config[key]);
+        if (config[key] != null) {
+          this._values[key] = ["portfolio_devices", "portfolio_storage"].includes(key)
+            ? typeof config[key] === "string" ? config[key] : JSON.stringify(config[key])
+            : Array.isArray(config[key]) ? serializeSeries(config[key]) : String(config[key]);
+        }
       }
       this._result = undefined;
       this._error = false;
       this._render();
     }
     set hass(value) {
+      const firstUpdate = !this._hass;
       const changed = language(this._hass) !== language(value);
       this._hass = value;
-      if (changed || !this.shadowRoot.firstChild) this._render();
+      if (firstUpdate || changed || !this.shadowRoot.firstChild) this._render();
+      if (firstUpdate) void this._loadNordPoolEntries();
     }
     connectedCallback() { this._render(); }
     disconnectedCallback() { this._generation++; this._busy = false; }
     getCardSize() { return 7; }
 
+    async _loadNordPoolEntries() {
+      if (!this._hass || this._nordPoolEntriesLoaded) return;
+      this._nordPoolEntriesLoaded = true;
+      try {
+        const entries = await this._hass.callWS({ type: "config_entries/get" });
+        this._nordPoolEntries = entries
+          .filter((entry) => entry.domain === "nordpool" && entry.state === "loaded")
+          .map(({ entry_id, title }) => ({ id: entry_id, title }))
+          .sort((left, right) => left.title.localeCompare(right.title));
+      } catch {
+        this._nordPoolEntries = [];
+      }
+      this._render();
+    }
+
+    async _getNordPoolActionResponse(start, slots, area, configEntry) {
+      if (!area) throw new Error("Select a Nord Pool area");
+      const timeZone = this._hass.config.time_zone || "UTC";
+      const dateAt = (timestamp) => new Intl.DateTimeFormat("sv-SE", {
+        timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+      }).format(new Date(timestamp));
+      const currentDate = dateAt(Date.now());
+      const lastDate = dateAt(Date.parse(start) + (slots - 1) * 900000);
+      const nextDate = (date) => {
+        const value = new Date(`${date}T00:00:00Z`);
+        value.setUTCDate(value.getUTCDate() + 1);
+        return value.toISOString().slice(0, 10);
+      };
+      const latestDate = nextDate(currentDate);
+      if (dateAt(Date.parse(start)) > latestDate) throw new Error("Nord Pool forecast date is not available");
+      const rows = [];
+      let date = dateAt(Date.parse(start));
+      let unavailableTomorrow = false;
+      while (date <= lastDate && date <= latestDate) {
+        try {
+          const serviceData = {
+            config_entry: configEntry,
+            date,
+            areas: [area],
+          };
+          if (this._hass.config.currency) serviceData.currency = this._hass.config.currency;
+          const result = await this._hass.callWS({
+            type: "call_service", domain: "nordpool", service: "get_prices_for_date",
+            service_data: serviceData, return_response: true,
+          });
+          const dayRows = result.response?.[area];
+          if (!Array.isArray(dayRows)) throw new Error("Nord Pool returned no prices for the selected area");
+          rows.push(...dayRows);
+        } catch (error) {
+          if (date > currentDate) {
+            unavailableTomorrow = true;
+            break;
+          }
+          throw error;
+        }
+        date = nextDate(date);
+      }
+      this._nordPoolWarning = unavailableTomorrow
+        ? "nordpoolTomorrowUnavailable"
+        : lastDate > latestDate ? "nordpoolDateLimit" : "";
+      return { [area]: rows };
+    }
+
     async _loadForecast() {
       if (!this._hass || this._busy) return;
       const generation = ++this._generation;
       const v = this._values;
-      this._busy = true; this._error = false; this._result = undefined; this._forecastInfo = undefined; this._render();
+      this._busy = true; this._error = false; this._result = undefined; this._forecastInfo = undefined; this._nordPoolWarning = ""; this._render();
       try {
         const attribute = (entity, name) => {
           const value = this._hass.states[entity.trim()]?.attributes?.[name.trim()];
           if (!value || typeof value !== "object" || (!intervalMode && Array.isArray(value))) throw new Error("Missing forecast mapping");
           return value;
         };
-        const intervalMode = this._mode === "schedule_intervals";
+        const intervalMode = this._mode === "schedule_intervals" || this._mode === "portfolio";
         const step = intervalMode ? 900000 : 3600000;
         const start = new Date(Math.ceil(Date.now() / step) * step).toISOString();
+        const payloadSlots = Number(v.interval_slots);
+        if (intervalMode && (!Number.isInteger(payloadSlots) || payloadSlots < 1 ||
+            payloadSlots > (this._mode === "portfolio" ? 192 : 672))) throw new Error("Invalid interval count");
+        const nordpoolArea = v.nordpool_area.trim();
+        const nordpoolConfigEntry = v.nordpool_config_entry.trim();
+        const hasNordPoolSettings = intervalMode && (nordpoolArea || nordpoolConfigEntry);
+        const fee = Number(v.nordpool_fee);
+        const multiplier = Number(v.nordpool_multiplier);
+        if (hasNordPoolSettings && (!v.nordpool_fee.trim() || !Number.isFinite(fee) ||
+            !v.nordpool_multiplier.trim() || !Number.isFinite(multiplier) || multiplier < 0 || multiplier > 10))
+          throw new Error("Invalid Nord Pool tariff adjustment");
+        if (nordpoolConfigEntry && !nordpoolArea) throw new Error("Select a Nord Pool area");
+        const nordpoolAction = intervalMode && v.nordpool_config_entry.trim();
         const payload = {
-          start, prices: attribute(v.price_entity, v.price_attribute),
+          start, prices: nordpoolAction
+            ? await this._getNordPoolActionResponse(start, payloadSlots, nordpoolArea, nordpoolConfigEntry)
+            : attribute(v.price_entity, v.price_attribute),
           price_unit: v.price_unit.trim(), surplus_unit: v.surplus_unit.trim(),
         };
         if (intervalMode) {
-          payload.slots = Number(v.interval_slots);
+          payload.slots = payloadSlots;
+          if (nordpoolArea) {
+            const normalized = await this._hass.callWS({ type: DOMAIN + "/decision", mode: "nordpool_inputs", payload: JSON.stringify({
+              start, slots: payload.slots, area: nordpoolArea, response: payload.prices, per_kwh_fee: fee, price_multiplier: multiplier,
+            }) });
+            if (generation !== this._generation) return;
+            payload.prices = Object.fromEntries(normalized.result.prices.map((price, index) => [new Date(Date.parse(start) + index * 900000).toISOString(), price]));
+            payload.price_unit = "currency";
+          }
           payload.price_timestamp_field = v.price_time_field.trim(); payload.price_value_field = v.price_value_field.trim();
           payload.surplus_timestamp_field = v.surplus_time_field.trim(); payload.surplus_value_field = v.surplus_value_field.trim();
         }
         else payload.hours = Number(v.forecast_hours);
+        if (v.surplus_entity.trim() && (v.generation_entity.trim() || v.demand_entity.trim()) && intervalMode) throw new Error("Choose one surplus source");
         if (v.surplus_entity.trim()) payload.surplus = attribute(v.surplus_entity, v.surplus_attribute);
+        else if (intervalMode && (v.generation_entity.trim() || v.demand_entity.trim())) {
+          payload.generation = attribute(v.generation_entity, v.generation_attribute);
+          payload.base_demand = attribute(v.demand_entity, v.demand_attribute);
+          payload.generation_unit = v.generation_unit.trim(); payload.base_demand_unit = v.demand_unit.trim();
+          payload.generation_timestamp_field = v.surplus_time_field.trim(); payload.generation_value_field = v.surplus_value_field.trim();
+          payload.base_demand_timestamp_field = v.surplus_time_field.trim(); payload.base_demand_value_field = v.surplus_value_field.trim();
+        }
         else if (!intervalMode && v.base_load.trim()) {
           const estimate = await this._hass.callWS({
             type: DOMAIN + "/pv_forecast", start, hours: v.forecast_hours, base_load: v.base_load,
@@ -1418,6 +1760,7 @@ function register() {
         if (result.surplus) this._gridOnly = false;
         this._forecastInfo = (intervalMode ? result.price_slots : result.price_hours) + "/" + result.prices.length +
           (result.surplus ? " · PV " + (intervalMode ? result.surplus_slots : result.surplus_hours) + "/" + result.surplus.length : "");
+        if (this._nordPoolWarning) this._forecastInfo += " · " + texts(this._hass)[this._nordPoolWarning];
       } catch {
         if (generation === this._generation) this._error = true;
       } finally {
@@ -1454,6 +1797,24 @@ function register() {
           if (v.interval_latest.trim()) payload.latest_slot = num("interval_latest");
           if (v.interval_start.trim() && (!/T.*(?:Z|[+-]\d\d:\d\d)$/.test(v.interval_start) || !Number.isFinite(Date.parse(v.interval_start)) || Date.parse(v.interval_start) % 900000 !== 0))
             throw new Error("Invalid interval start");
+        } else if (this._mode === "portfolio") {
+          payload = { slot_minutes: 15, prices: parseSeries(v.interval_prices), feed_in: num("feed_in"),
+            devices: JSON.parse(v.portfolio_devices).map((device) => {
+              const entry = { id: String(device.id || ""), profile: Array.isArray(device.profile) ? device.profile : parseSeries(device.profile || "") };
+              for (const key of ["earliest_slot", "latest_slot", "reference_start_slot"]) {
+                if (String(device[key] ?? "").trim()) entry[key] = Number(device[key]);
+              }
+              return entry;
+            }) };
+          if (v.interval_surplus.trim()) payload.surplus = parseSeries(v.interval_surplus);
+          if (this._gridOnly) payload.grid_only = true;
+          if (v.portfolio_power_limit.trim()) payload.max_device_power_kw = num("portfolio_power_limit");
+          if (v.portfolio_storage.trim()) {
+            const storage = JSON.parse(v.portfolio_storage);
+            payload.storage = Object.fromEntries(Object.entries(storage).map(([key, value]) => [key, String(value).trim() ? Number(value) : null]));
+          }
+          if (v.interval_start.trim() && (!/T.*(?:Z|[+-]\d\d:\d\d)$/.test(v.interval_start) || !Number.isFinite(Date.parse(v.interval_start)) || Date.parse(v.interval_start) % 900000 !== 0))
+            throw new Error("Invalid interval start");
         } else if (this._mode === "economics") {
           payload = Object.fromEntries(["investment", "grants", "annual_saving", "annual_cost", "growth_pct", "degradation_pct", "discount_pct", "years", "replacement_year", "replacement_cost"].map((key) => [key, num(key)]));
           for (const key of ["pessimistic_annual_saving", "optimistic_annual_saving"])
@@ -1464,7 +1825,7 @@ function register() {
         } else {
           payload = { energy: parseSeries(v.energy_list), intensity: parseSeries(v.intensity) };
         }
-        const response = await this._hass.callWS({ type: DOMAIN + "/decision", mode: this._mode, payload: JSON.stringify(payload) });
+        const response = await this._hass.callWS({ type: DOMAIN + "/decision", mode: this._mode === "portfolio" ? "simulate_portfolio" : this._mode, payload: JSON.stringify(payload) });
         if (generation === this._generation) this._result = response;
       } catch {
         if (generation === this._generation) this._error = true;
@@ -1478,10 +1839,12 @@ function register() {
       const style = el("style");
       style.textContent = DASHBOARD_STYLE;
       const card = el("ha-card");
-      const body = el("div", undefined, "body");
+      const body = el("section", undefined, "body");
+      body.setAttribute("role", "region");
+      body.setAttribute("aria-label", t.planTitle);
       body.append(heading(t.planTitle, t.planningNote, "mdi:calendar-clock"));
       const modes = el("div", undefined, "scenario-tabs");
-      for (const key of ["schedule", "schedule_intervals", "economics", "tariffs", "emissions"]) {
+      for (const key of ["schedule", "schedule_intervals", "portfolio", "economics", "tariffs", "emissions"]) {
         const button = el("button", t[key === "schedule_intervals" ? "intervals" : key]); button.disabled = this._busy;
         button.setAttribute("aria-pressed", String(this._mode === key));
         button.addEventListener("click", () => {
@@ -1495,14 +1858,45 @@ function register() {
       const form = el("div", undefined, "result-panel");
       const fields = el("div", undefined, "fields");
       const sourceFields = el("div", undefined, "fields");
+      const forecastEntities = Object.entries(this._hass?.states ?? {})
+        .filter(([id, state]) => id.startsWith("sensor.") && Object.values(state.attributes ?? {}).some((value) => value !== null && typeof value === "object"))
+        .map(([id]) => id).sort().slice(0, 500);
       let target = fields;
       const field = (key, title, type = "number") => {
         const label = el("label", t[title], type === "textarea" ? "wide" : undefined);
         const input = el(type === "textarea" ? "textarea" : "input");
         if (type !== "textarea") { input.type = type; if (type === "number") input.step = "any"; }
+        if (key === "nordpool_multiplier") { input.min = "0"; input.max = "10"; }
+        label.append(input);
+        if (["price_entity", "surplus_entity", "generation_entity", "demand_entity"].includes(key)) {
+          const suggestions = el("datalist"); suggestions.id = "forecast-" + key;
+          for (const id of forecastEntities) { const option = el("option"); option.value = id; suggestions.append(option); }
+          input.setAttribute("list", suggestions.id); label.append(suggestions);
+        }
         input.value = this._values[key]; input.disabled = this._busy;
         input.addEventListener("input", () => { this._values[key] = input.value; invalidateResult(); });
-        label.append(input); target.append(label);
+        target.append(label);
+      };
+      const nordpoolEntryField = () => {
+        const label = el("label", t.nordpoolConfigEntry);
+        const select = el("select");
+        const sensorOption = el("option", t.sensorPriceSource);
+        sensorOption.value = "";
+        select.append(sensorOption);
+        for (const entry of this._nordPoolEntries) {
+          const option = el("option", entry.title || entry.id);
+          option.value = entry.id;
+          select.append(option);
+        }
+        select.value = this._values.nordpool_config_entry;
+        select.disabled = this._busy || !this._nordPoolEntries.length;
+        select.addEventListener("change", () => {
+          this._values.nordpool_config_entry = select.value;
+          invalidateResult();
+        });
+        label.append(select);
+        target.append(label);
+        if (!this._nordPoolEntries.length) label.append(el("small", t.nordpoolConfigNone));
       };
       if (this._mode === "schedule") {
         target = sourceFields;
@@ -1518,20 +1912,81 @@ function register() {
         const checkbox = el("input"); checkbox.type = "checkbox"; checkbox.checked = this._gridOnly; checkbox.disabled = this._busy;
         checkbox.addEventListener("change", () => { this._gridOnly = checkbox.checked; invalidateResult(); });
         label.append(checkbox); fields.append(label);
-      } else if (this._mode === "schedule_intervals") {
+      } else if (this._mode === "schedule_intervals" || this._mode === "portfolio") {
         target = sourceFields;
         field("price_entity", "priceEntity", "text"); field("price_attribute", "priceAttribute", "text");
         field("price_unit", "priceUnit", "text"); field("interval_slots", "intervalSlots");
+        field("nordpool_area", "nordpoolArea", "text"); nordpoolEntryField();
+        field("nordpool_multiplier", "nordpoolMultiplier"); field("nordpool_fee", "nordpoolFee");
         field("surplus_entity", "surplusEntity", "text"); field("surplus_attribute", "surplusAttribute", "text");
         field("surplus_unit", "surplusUnit", "text");
+        field("generation_entity", "generationEntity", "text"); field("generation_attribute", "generationAttribute", "text");
+        field("generation_unit", "generationUnit", "text"); field("demand_entity", "demandEntity", "text");
+        field("demand_attribute", "demandAttribute", "text"); field("demand_unit", "demandUnit", "text");
         field("price_time_field", "priceTimeField", "text"); field("price_value_field", "priceValueField", "text");
         field("surplus_time_field", "surplusTimeField", "text"); field("surplus_value_field", "surplusValueField", "text");
         target = fields;
         field("interval_prices", "intervalPrices", "textarea"); field("interval_surplus", "intervalSurplus", "textarea");
-        field("interval_start", "intervalStart", "text"); field("interval_duration", "intervalDuration"); field("energy", "energyInput");
-        field("feed_in", "feedIn"); field("interval_reference", "intervalReference");
-        field("interval_earliest", "earliestSlot"); field("interval_latest", "latestSlot");
-        field("interval_profile", "intervalProfile", "textarea");
+        field("interval_start", "intervalStart", "text"); field("feed_in", "feedIn");
+        if (this._mode === "schedule_intervals") {
+          field("interval_duration", "intervalDuration"); field("energy", "energyInput");
+          field("interval_reference", "intervalReference"); field("interval_earliest", "earliestSlot");
+          field("interval_latest", "latestSlot"); field("interval_profile", "intervalProfile", "textarea");
+        }
+        else {
+          field("portfolio_power_limit", "portfolioPowerLimit");
+          let devices;
+          try { devices = JSON.parse(this._values.portfolio_devices); } catch { devices = []; }
+          if (!Array.isArray(devices)) devices = [];
+          const saveDevices = () => { this._values.portfolio_devices = JSON.stringify(devices); invalidateResult(); };
+          for (let index = 0; index < devices.length; index++) {
+            const device = devices[index];
+            const group = el("fieldset", undefined, "wide");
+            group.append(el("legend", t.portfolioDevice + " " + (index + 1)));
+            const groupFields = el("div", undefined, "fields");
+            for (const [key, title, type] of [["id", "portfolioName", "text"], ["profile", "portfolioProfile", "text"], ["earliest_slot", "earliestSlot", "number"], ["latest_slot", "latestSlot", "number"], ["reference_start_slot", "intervalReference", "number"]]) {
+              const label = el("label", t[title]); const input = el("input"); input.type = type;
+              input.value = Array.isArray(device[key]) ? serializeSeries(device[key]) : String(device[key] ?? "");
+              input.disabled = this._busy;
+              input.addEventListener("input", () => { device[key] = input.value; saveDevices(); });
+              label.append(input); groupFields.append(label);
+            }
+            const remove = el("button", t.portfolioRemove); remove.disabled = this._busy;
+            remove.setAttribute("aria-label", t.portfolioRemove + ": " + (device.id || (index + 1)));
+            remove.addEventListener("click", () => {
+              devices.splice(index, 1); saveDevices(); this._render();
+              setTimeout(() => this.shadowRoot.querySelector?.('[data-portfolio-add]')?.focus(), 0);
+            });
+            group.append(groupFields, remove); fields.append(group);
+          }
+          const add = el("button", t.portfolioAdd); add.disabled = this._busy || devices.length >= 8;
+          add.setAttribute("data-portfolio-add", "");
+          add.addEventListener("click", () => {
+            devices.push({ id: "", profile: "", earliest_slot: "0", latest_slot: "", reference_start_slot: "0" });
+            saveDevices(); this._render();
+            setTimeout(() => this.shadowRoot.querySelectorAll?.('fieldset').item(devices.length - 1)?.querySelector('input')?.focus(), 0);
+          });
+          fields.append(add);
+          const storageLabel = el("label", t.portfolioUseStorage); const storageCheck = el("input");
+          storageCheck.type = "checkbox"; storageCheck.checked = Boolean(this._values.portfolio_storage.trim()); storageCheck.disabled = this._busy;
+          storageCheck.setAttribute("data-portfolio-storage", "");
+          storageCheck.addEventListener("change", () => {
+            this._values.portfolio_storage = storageCheck.checked ? JSON.stringify({ capacity_kwh: "", initial_soc_kwh: "", reserve_kwh: "0", charge_power_kw: "", discharge_power_kw: "", round_trip_efficiency: "0.9" }) : "";
+            invalidateResult(); this._render();
+            setTimeout(() => this.shadowRoot.querySelector?.('[data-portfolio-storage]')?.focus(), 0);
+          });
+          storageLabel.append(storageCheck); fields.append(storageLabel);
+          if (storageCheck.checked) {
+            let storage;
+            try { storage = JSON.parse(this._values.portfolio_storage); } catch { storage = {}; }
+            for (const [key, title] of [["capacity_kwh", "portfolioCapacity"], ["initial_soc_kwh", "portfolioInitial"], ["reserve_kwh", "portfolioReserve"], ["charge_power_kw", "portfolioChargePower"], ["discharge_power_kw", "portfolioDischargePower"], ["round_trip_efficiency", "portfolioEfficiency"]]) {
+              const label = el("label", t[title]); const input = el("input"); input.type = "number"; input.step = "any";
+              input.value = String(storage[key] ?? ""); input.disabled = this._busy;
+              input.addEventListener("input", () => { storage[key] = input.value; this._values.portfolio_storage = JSON.stringify(storage); invalidateResult(); });
+              label.append(input); fields.append(label);
+            }
+          }
+        }
         const label = el("label", t.gridOnly);
         const checkbox = el("input"); checkbox.type = "checkbox"; checkbox.checked = this._gridOnly; checkbox.disabled = this._busy;
         checkbox.addEventListener("change", () => { this._gridOnly = checkbox.checked; invalidateResult(); });
@@ -1545,14 +2000,17 @@ function register() {
           field("dynamic_fee", "dynamicFee"); field("fixed_fee", "fixedFee");
         } else field("intensity", "intensityList", "textarea");
       }
-      form.append(fields, el("p", this._mode === "schedule_intervals" ? t.intervalNote : t.planNote));
+      form.append(fields, el("p", this._mode === "portfolio" ? t.portfolioNote : this._mode === "schedule_intervals" ? t.intervalNote : t.planNote));
       if (this._mode === "economics") form.append(el("p", t.economicScenarioNote));
       if (this._mode === "schedule_intervals") form.append(el("p", t.profileNote));
-      if (this._mode === "schedule" || this._mode === "schedule_intervals") {
+      if (this._mode === "portfolio") form.append(el("p", t.portfolioPowerNote));
+      if (this._mode === "schedule" || this._mode === "schedule_intervals" || this._mode === "portfolio") {
         const sources = detailsSection(t.sources, Boolean(this._sourcesOpen));
         sources.addEventListener("toggle", () => { if (sources.isConnected) this._sourcesOpen = sources.open; });
-        sources.append(sourceFields, el("p", this._mode === "schedule_intervals" ? t.intervalForecastNote : t.forecastNote));
-        if (this._mode === "schedule_intervals") sources.append(el("p", t.listFieldsNote));
+        sources.append(sourceFields, el("p", this._mode !== "schedule" ? t.intervalForecastNote : t.forecastNote));
+        if (this._mode !== "schedule") sources.append(el("p", t.listFieldsNote));
+        if (this._mode !== "schedule") sources.append(el("p", t.derivedSurplusNote));
+        if (this._mode !== "schedule") sources.append(el("p", t.nordpoolNote));
         if (this._mode === "schedule") sources.append(el("p", t.nativePVNote));
         const load = el("button", t.loadForecast);
         load.disabled = this._busy || !this._hass;
@@ -1572,10 +2030,56 @@ function register() {
         const data = this._result.result;
         const currency = this._result.currency;
         const list = el("dl");
+        let supplemental;
         const format = (value, unit = "") => typeof value === "number" && Number.isFinite(value)
           ? new Intl.NumberFormat(language(this._hass), { maximumFractionDigits: 2 }).format(value) + (unit ? " " + unit : "") : "—";
         const row = (title, value) => { const tile = el("div", undefined, "stat"); tile.append(el("dt", t[title]), el("dd", value)); list.append(tile); };
-        if (this._mode === "schedule" || this._mode === "schedule_intervals") {
+        if (this._mode === "portfolio") {
+          const intervalStart = this._values.interval_start.trim();
+          const time = (offset) => intervalStart ? new Date(Date.parse(intervalStart) + offset * 900000).toLocaleString(language(this._hass), {timeZone: "UTC", timeZoneName: "short"}) : "+" + offset * 15 + " min";
+          if (data.reference.limit_excess_kwh > 1e-9) results.append(el("p", t.portfolioReferenceOver));
+          if (!data.best) results.append(el("p", t.portfolioNoFeasible));
+          else {
+          row("plannedCost", format(data.best.cost, currency));
+          row("referenceCost", format(data.reference.cost, currency));
+          row("plannedSaving", format(data.saving, currency));
+          row("grid", format(data.best.grid_kwh, "kWh")); row("solar", format(data.best.solar_kwh, "kWh"));
+          row("portfolioPeak", format(data.best.peak_device_power_kw, "kW"));
+          row("portfolioBatteryCharge", format(data.best.battery_charge_kwh, "kWh"));
+          row("portfolioBatteryDischarge", format(data.best.battery_discharge_kwh, "kWh"));
+          if (data.best.battery_strategy) row("portfolioStrategy", data.best.battery_strategy === "price_threshold" ? t.batteryDeferred : t.batteryImmediate);
+          row("portfolioLoss", format(data.best.battery_loss_kwh, "kWh"));
+          row("portfolioFinalSoc", format(data.best.final_soc_kwh, "kWh"));
+          const table = el("table");
+          table.append(el("caption", t.portfolioTable));
+          const head = el("thead"); const headingRow = el("tr");
+          for (const title of [t.portfolioDevice, t.portfolioSuggested, t.portfolioReference]) headingRow.append(el("th", title));
+          head.append(headingRow); table.append(head);
+          const rows = el("tbody");
+          for (const id of Object.keys(data.best.starts)) {
+            const line = el("tr");
+            const device = el("th", id); device.setAttribute("scope", "row");
+            line.append(device, el("td", time(data.best.starts[id])), el("td", time(data.reference.starts[id])));
+            rows.append(line);
+          }
+          table.append(rows);
+          const wrapper = el("div", undefined, "table"); wrapper.append(table);
+          supplemental = wrapper;
+          if (Array.isArray(data.best.battery_discharge_slots) && data.best.battery_discharge_slots.some((value) => value > 0)) {
+            const dischargeTable = el("table"); dischargeTable.append(el("caption", t.portfolioDischargeTable));
+            const dischargeHead = el("thead"); const dischargeHeadRow = el("tr");
+            for (const title of [t.portfolioInterval, t.portfolioBatteryDischarge + " (kWh)"]) dischargeHeadRow.append(el("th", title));
+            dischargeHead.append(dischargeHeadRow); dischargeTable.append(dischargeHead);
+            const dischargeRows = el("tbody");
+            data.best.battery_discharge_slots.forEach((value, index) => {
+              if (!(value > 0)) return;
+              const line = el("tr"); const interval = el("th", time(index)); interval.setAttribute("scope", "row");
+              line.append(interval, el("td", format(value))); dischargeRows.append(line);
+            });
+            dischargeTable.append(dischargeRows); wrapper.append(dischargeTable);
+          }
+          }
+        } else if (this._mode === "schedule" || this._mode === "schedule_intervals") {
           if (data.best) {
             const intervalMode = this._mode === "schedule_intervals";
             const start = (intervalMode ? this._values.interval_start : this._values.start).trim();
@@ -1620,6 +2124,7 @@ function register() {
           row("grid", format(data.energy_kwh, "kWh")); row("carbon", format(data.emissions_kg, "kg"));
         }
         results.append(el("h3", t.results), list);
+        if (supplemental) results.append(supplemental);
         if (this._mode === "economics" && Array.isArray(data.discounted_balance)) {
           results.append(el("p", t.irrNote));
           results.append(dailyChart(data.discounted_balance, [], data.discounted_balance.map((_, i) => String(i)), t, format, currency, t.cashflow, t.economics));

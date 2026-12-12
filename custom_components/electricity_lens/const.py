@@ -4,7 +4,7 @@ from typing import Final, NamedTuple
 
 DOMAIN: Final = "electricity_lens"
 
-# Categories. Each one is a config subentry type and appears at most once.
+# Categories. Some can have more than one independently metered subentry.
 # The electric car keeps its first name "wallbox" internally, because the
 # entities of existing installations are named after it.
 CATEGORY_PV: Final = "pv"
@@ -17,6 +17,8 @@ CONF_INVESTMENT: Final = "investment"
 CONF_BATTERY_INVESTMENT: Final = "battery_investment"
 """The PV plant's battery, on its own; the PV plant's payback counts both."""
 CONF_METERS: Final = "meters"
+CONF_SYSTEM_ID: Final = "system_id"
+"""Stable suffix for statistics of additional systems in the same category."""
 CONF_HEAT_METERS: Final = "heat_meters"
 CONF_HEAT_DEVICE: Final = "heat_device"
 """Form-only selector; the resolved heat meter is stored instead."""

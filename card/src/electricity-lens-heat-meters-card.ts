@@ -9,8 +9,9 @@ import { checkCollectionKey } from "./energy-date";
 import { consumerColors, palette } from "./colors";
 import { explanation } from "./explain";
 import { heatDevices } from "./history-figures";
-import { PeriodSumsCard, addUp } from "./period-sums-card";
+import { PeriodSumsCard } from "./period-sums-card";
 import { cardStyles, tableStyles } from "./styles";
+import { completeSum } from "./sums";
 import { lensTable, type TableRow } from "./table";
 
 export class ElectricityLensHeatMetersCard extends PeriodSumsCard {
@@ -58,13 +59,19 @@ export class ElectricityLensHeatMetersCard extends PeriodSumsCard {
     const values = this._sums?.values ?? {};
     const colors = consumerColors(this._info!, palette(this));
     const devices = this._devices;
-    const heat = devices.reduce((sum, device) => sum + addUp(values, device.statistics.heat), 0);
-    const energy = devices.reduce((sum, device) => sum + addUp(values, device.statistics.energy), 0);
-    const ratio = (of: number, by: number) => (by > 0 ? fmt.number(of / by, 2) : "–");
-    const row = (name: string, heat: number, energy: number, color?: string): TableRow => ({
+    const sum = (ids: string[] | undefined): number | null => completeSum(values, ids);
+    const total = (key: "heat" | "energy"): number | null => {
+      const amounts = devices.map((device) => sum(device.statistics[key]));
+      return amounts.length && amounts.every((amount) => amount !== null)
+        ? amounts.reduce<number>((total, amount) => total + (amount ?? 0), 0)
+        : null;
+    };
+    const heat = total("heat");
+    const energy = total("energy");
+    const row = (name: string, heat: number | null, energy: number | null, color?: string): TableRow => ({
       name,
       color,
-      cells: [fmt.value(heat, "energy"), fmt.value(energy, "energy"), ratio(heat, energy)],
+      cells: [heat === null ? "–" : fmt.value(heat, "energy"), energy === null ? "–" : fmt.value(energy, "energy"), heat !== null && energy !== null && energy > 0 ? fmt.number(heat / energy, 2) : "–"],
     });
     return lensTable(
       {
@@ -72,8 +79,8 @@ export class ElectricityLensHeatMetersCard extends PeriodSumsCard {
         rows: devices.map((device) =>
           row(
             device.name,
-            addUp(values, device.statistics.heat),
-            addUp(values, device.statistics.energy),
+            sum(device.statistics.heat),
+            sum(device.statistics.energy),
             colors.get(device.id) ?? ""
           )
         ),

@@ -1,5 +1,76 @@
 # Home Assistant acceptance for v0.38
 
+## v0.46 Recorder performance probe
+
+The loopback-only `performance.mjs` creates uniquely named synthetic hourly
+statistics in an isolated Home Assistant instance, queries 28-day, 1-year,
+5-year and 10-year windows three times, verifies row counts and energy totals,
+and clears its test statistics. It records median and p95 WebSocket round-trip
+latency. The exact isolated run against the v0.45 package is in
+[`v046-performance-9a293d8-ha.json`](evidence/v046-performance-9a293d8-ha.json).
+
+Set `HA_PERFORMANCE_ISOLATED=1` in addition to the package identifiers and
+loopback `HA_TEST_URL` / `HA_TEST_TOKEN` described above, then run:
+
+    node acceptance/performance.mjs
+
+The test refuses non-loopback hosts and uses only namespaced test statistics.
+It measures Recorder query latency only. It does not measure HA Eco's analytics
+computation, UI rendering, or full-system behavior, and its one-vCPU QEMU
+latencies are not a hardware-independent performance target.
+
+The live integration probe `analytics-performance.mjs` measures the aggregate
+and an individual PV forecast at 2, 10, 50, 100, 250 and 500 configured sources.
+It imports 35 days of synthetic hourly production per source, waits for HA Eco
+to adopt each Energy preference change, checks the 672-hour forecast window and
+expected kWh, then restores the original Energy preferences and clears the test
+statistics. To run it, use the same environment variables as above; optionally
+set `HA_PERFORMANCE_SOURCE_COUNTS=2,10` for a smaller diagnostic run. The exact
+500-source isolated run is recorded in
+[`v046-analytics-performance-9a293d8-ha.json`](evidence/v046-analytics-performance-9a293d8-ha.json).
+
+## v0.45 multi-PV candidate installation
+
+The exact PR #41 code at commit `9a293d8922b98a4403b231a2e4a2ec631ce03fb0`
+was packaged with SHA-256
+`5ecf747c3eeb43350f583bc4286bb73d2d3ebb38688ec396350eb303a7bde0f6` and
+installed in isolated HA OS 18.4 / Core 2026.12.2. The QA archive retains the
+repository manifest version 0.38.2; it is not a published release. The frontend
+bundle hash matched, and HA Eco loaded after the Core restart.
+
+Two named synthetic solar sources appeared as separate analytics areas beside
+the existing aggregate. Their production statistics were
+`sensor.synthetic_pv_east` and `sensor.synthetic_pv_garage`; the aggregate and
+both source areas were returned by the live `electricity_lens/figures`
+WebSocket command. The original Energy preferences were restored and compared
+exactly after the check. The sources had no Recorder readings, so this runtime
+check validates HA configuration parsing and area exposure, not numeric totals;
+those are covered by the Linux Recorder tests. Browser rendering remains open.
+See [`v045-9a293d8-ha.json`](evidence/v045-9a293d8-ha.json).
+
+## v0.43 multi-system candidate installation
+
+The QA-only archive for candidate `6b93003` (SHA-256
+`5cd6f4c23df444fb56312ab02385452706c1902a0b4dcdfb20411a829d604960`) was
+installed in isolated HA OS 18.4 / Core 2026.12.2. The package and frontend
+bundle hashes were verified in the guest; Core restarted and the HA Eco entry
+loaded. The previous integration directory is preserved at
+`/mnt/data/ha-eco-acceptance/integration-before-v043`.
+
+For the live check, four synthetic device meters were temporarily added to the
+Energy dashboard. The actual HA subentry flows created two heat pumps and two
+wallboxes; all four category areas and saving statistic IDs were distinct, and
+used meters were excluded from another heat-pump flow. The integration stayed
+loaded. The temporary meters and subentries were then removed and the original
+grid source was verified restored. Exact results are in
+[`v043-6b93003-ha.json`](evidence/v043-6b93003-ha.json). The runtime smoke
+verified HA flow and registry behavior; its synthetic meters had no history. Numeric calculations are separately covered by the Linux HA
+integration suite: its Recorder fixture gives the legacy wallbox 1.0 kWh/h and
+the second 0.2 kWh/h, yielding EUR 15.51 and EUR 3.102 over 47 counted hours.
+The test also confirms that removing the second system leaves the legacy
+statistic intact. This is synthetic test data, not evidence from a real home.
+Browser rendering and real household device behavior remain unverified.
+
 Use a disposable Home Assistant instance with the Energy dashboard configured.
 Record its Core version and the package SHA-256 and commit before installation.
 For the upgrade, configure v0.37.1 first and take a snapshot of the config
@@ -8,6 +79,28 @@ integration directory with the candidate, restart with the same config and
 recorder database, and compare the config entries, entities and historical
 statistics against the baseline. Use a fresh config directory for the separate
 clean-install run and complete the normal integration setup.
+
+## Leakage-free weather model check
+
+The server package at commit `d60f5b296b6d02045acf23317219041c4aa539ec`
+(SHA-256 `12e0735faf05c85627debda8f49b319c775fb1fa7ef4f0e82be53da63abe3f6c`)
+was installed in isolated HA OS 18.4 / Core 2026.12.2. The authenticated
+`weather_estimate` WebSocket decision returned 38 kWh/day and 266 kWh for a
+synthetic 6 °C forecast; the validation and independent test MAE were both
+zero. A second scenario made the validation baseline win but the later test
+favor weather; the model correctly stayed unavailable. Four complete
+validation days were also insufficient. Inputs and exact responses are in
+[`result.json`](evidence/v0.40-weather-validation/result.json).
+
+The returned forecast was rendered in the actual analytics card at 390, 768
+and 1280 px in both themes using frontend bundle SHA-256
+`ebb701b78045755f7b6297bdc17de27ccb83eb9174985e82999b7485eb5ee102`. The
+card is a named region; no axe findings targeted it in either theme. The full
+HA page scan reported four findings outside the card. All six captures had no
+horizontal overflow or page errors ([layout evidence](evidence/v0.40-weather-validation/layout.json)).
+Those captures display synthetic API output to check presentation; they do not
+validate retrieval from a live weather entity. Keyboard and screen-reader
+review also remain open.
 
 ## Dynamic and negative tariffs
 
@@ -57,6 +150,40 @@ expected and observed values, and pass or fail. Attach the package identifiers
 to the result to distinguish the candidate from other builds with the same
 manifest version. The local protocol check with the actual planning function
 passed. The clean-install and upgrade runs in Home Assistant are still open.
+
+## Live Nord Pool price import
+
+The exact package at commit `936ad2a2bc1f96b03e06aa257dce9570f7d6321d`
+(SHA-256 `fe5c9ed48b6570c1187f79dd778384b563632e46617d69dd26f33cf87bc9371c`)
+was installed in isolated HA OS 18.4 / Core 2026.12.2. The built-in Nord Pool
+integration was configured for SE3 and EUR. The planning card called
+`nordpool.get_prices_for_date` for 2026-12-12, normalized four live 15-minute
+rates with a 1.2 spot factor and EUR 0.02/kWh fee, then loaded those values.
+Each displayed price matched `price_per_MWh / 1000 * 1.2 + 0.02` to the stored
+precision. The exact source intervals and expected/observed values are in
+[`936ad2a-nordpool-live.json`](evidence/936ad2a-nordpool-live.json). No device
+commands were issued; this was not a production Home Assistant installation.
+
+## Combined planning card: themes and widths
+
+The exact package (SHA-256
+`257d15e477ab5727dffe80b2e2f61636d19f770089b4043b0526be5d7fa9da93`) was
+built from source commit
+`11c99b67ff9809236245ef8f7e654fcff4e9710e` and installed in isolated HA OS
+18.4 / Core 2026.12.2. The **Combined devices**
+planning mode was rendered in light and dark themes at 390, 768 and 1280 px.
+All six captures had no page or card horizontal overflow and no browser page
+errors. The axe scan found no violations in the planning card after its
+controls were placed in a named region. Its whole-page scan still reports
+Home Assistant shell findings (`landmark-one-main`, `meta-viewport`,
+`page-has-heading-one` and the shell's `region`); these are not card findings.
+Manual screen-reader review remains open. See
+[`v0.39-portfolio-theme/result.json`](evidence/v0.39-portfolio-theme/result.json)
+and the six captures beside it. A focused keyboard run in the German UI at
+390 px also passed mode selection, add-device focus, Tab order, Space activation
+of storage and focus restoration after removal; see
+[`keyboard.json`](evidence/v0.39-portfolio-theme/keyboard.json). This was an
+isolated test instance, not a production installation.
 
 ## Isolated test environment
 
@@ -298,3 +425,9 @@ A third exact-candidate check used 60-minute slots, a 1/2 kWh variable load,
 and a bounded window. HA returned two valid windows and selected slots 1–3 at
 EUR 0.25, matching the independent calculation. Its full request and response
 are in [`planning-hourly-3763610.json`](evidence/planning-hourly-3763610.json).
+
+## v0.42 isolated acceptance
+
+The v0.42 source commit `011ba0e7505d3f879e963a3a49d39531896c6236` was installed in the isolated HA OS 18.4 / Core 2026.12.2 VM using a QA-only archive (manifest version override to 0.42.0; package SHA-256 `599b440d7974ff0fcf7ee3f6068b1eb23c9db891d3f53d4374a5f6c96e6cc73f`). The HA Eco entry loaded after installation, and its 13 entity IDs, seven statistic IDs and synthetic Energy source matched the pre-install snapshot. The prior integration remains in the VM's separate rollback backup.
+
+The live catalogue returned all six LARCO v6 independent washer measurements with the expected IDs, values, units, weighted-cycle basis and test conditions. Matching KUBO KBWM8321 returned two candidates and selected neither. Browser screenshots, theme rendering and 390/768/1280 px layouts were not checked because the available computer-use session could not activate Edge and had no in-app browser. This was an isolated QA install, not a published release or a production HA install. Details: [`v042-011ba0e-ha.json`](evidence/v042-011ba0e-ha.json).

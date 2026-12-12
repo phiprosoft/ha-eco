@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { loadSums } from "../src/sums";
+import { completeSum, loadSums } from "../src/sums";
 import type { HomeAssistant } from "../src/types";
 
 const HOUR = 3_600_000;
@@ -31,6 +31,29 @@ test("without statistics nothing is asked", async () => {
   assert.equal(queries.length, 0);
 });
 
+test("a missing series is distinguishable from a recorded zero", async () => {
+  const day = range(new Date(2026, 4, 3), new Date(2026, 4, 4));
+  const { hass } = fakeHass({ "stat:zero": [{ start: day.start, change: 0 }] });
+  const sums = await loadSums(hass, ["stat:zero", "stat:missing"], day);
+  assert.equal(sums["stat:zero"], 0);
+  assert.equal(sums["stat:missing"], undefined);
+  assert.equal(completeSum(sums, ["stat:zero"]), 0);
+  assert.equal(completeSum(sums, ["stat:zero", "stat:missing"]), null);
+  assert.equal(completeSum(sums, []), null);
+});
+
+test("null and out-of-range rows do not establish a period value", async () => {
+  const day = range(new Date(2026, 4, 3), new Date(2026, 4, 4));
+  const { hass } = fakeHass({
+    "stat:null": [{ start: day.start, change: null }],
+    "stat:outside": [{ start: day.end + 1, change: 5 }],
+    "stat:zero": [{ start: day.start, change: 0 }],
+  });
+  assert.deepEqual(await loadSums(hass, ["stat:null", "stat:outside", "stat:zero"], day), {
+    "stat:zero": 0,
+  });
+});
+
 test("hours count exactly within the period", async () => {
   const day = range(new Date(2026, 4, 3), new Date(2026, 4, 4));
   const { hass, queries } = fakeHass({
@@ -44,7 +67,7 @@ test("hours count exactly within the period", async () => {
 
   const sums = await loadSums(hass, ["stat:energy", "stat:missing"], day);
 
-  assert.deepEqual(sums, { "stat:energy": 3, "stat:missing": 0 });
+  assert.deepEqual(sums, { "stat:energy": 3 });
   assert.equal(queries[0].period, "hour");
   assert.deepEqual(queries[0].types, ["change"]);
   assert.equal(queries[0].end_time, new Date(day.end + 1).toISOString());

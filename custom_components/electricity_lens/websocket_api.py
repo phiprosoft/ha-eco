@@ -23,6 +23,7 @@ from .analytics import (
     Analytics,
     analyze,
     analyze_ratio,
+    daily_totals,
     hourly_totals,
 )
 from .battery_analysis import battery_analysis
@@ -47,7 +48,14 @@ from .coordinator import (
     computed_hourly_query,
     restore_computed_zeros,
 )
-from .forecast_inputs import forecast_inputs, forecast_interval_inputs, solar_estimate
+from .forecast_inputs import (
+    forecast_inputs,
+    forecast_interval_inputs,
+    nordpool_inputs,
+    solar_estimate,
+)
+from .long_term import MIN_HISTORY_DAYS, long_term_forecast
+from .models import CategoryConfig
 from .operation import analyze_operation, analyze_power_operation
 from .planning import (
     InputError,
@@ -57,22 +65,27 @@ from .planning import (
     schedule_intervals,
     tariffs,
 )
+from .portfolio import simulate_portfolio
 from .profiles import validate_profile
 from .references import compare_reference, match_reference, reference_catalog
 from .sources import (
+    Battery,
     EnergyInterfaceError,
     EnergySetup,
+    SolarSource,
     async_get_energy_setup,
     async_hourly_changes,
     async_power_changes,
     async_solar_hourly_maps,
+    battery_area_id,
     category_statistic_id,
     device_area,
     device_identity,
     household_statistic_id,
     saving_statistic_id,
+    solar_area_id,
 )
-from .weather_model import weather_estimate
+from .weather_model import MAX_HISTORY_DAYS, weather_estimate
 
 
 @callback
@@ -80,6 +93,7 @@ def async_register(hass: HomeAssistant) -> None:
     """Register the websocket command."""
     websocket_api.async_register_command(hass, ws_figures)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_analytics)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_weather_history)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_decision)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_profile)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_operation)  # pyright: ignore[reportUnknownMemberType]
@@ -175,108 +189,155 @@ async def async_figures(
             ),
         ),
     ]
-    categories = {
-        config.category: (subentry_id, config)
-        for subentry_id, config in coordinator.configs.items()
-    }
+    categories: dict[str, list[tuple[str, CategoryConfig]]] = {}
+    for subentry_id, config in coordinator.configs.items():
+        categories.setdefault(config.category, []).append((subentry_id, config))
     if setup.solar:
         solar: dict[str, Any] = {
             "energy": list(setup.solar),
             "self_used": [household_statistic_id(f"{AREA_HOUSEHOLD}_solar")],
         }
-        if CATEGORY_PV in categories:
-            solar["saving"] = [saving_statistic_id(CATEGORY_PV)]
+        if pv_entries := categories.get(CATEGORY_PV):
+            pv_config = pv_entries[0][1]
+            solar["saving"] = [saving_statistic_id(CATEGORY_PV, pv_config.system_id)]
             if setup.batteries:
                 # The battery's part of the PV plant's saving.
                 solar["battery_saving"] = [
-                    category_statistic_id(CATEGORY_PV, "battery_saving")
+                    category_statistic_id(
+                        CATEGORY_PV, "battery_saving", pv_config.system_id
+                    )
                 ]
         areas.append(
             {
                 **area("solar", "solar", text("area_solar"), **solar),
                 "forecast": bool(setup.forecasts),
-                "investment": CATEGORY_PV in categories
-                and bool(categories[CATEGORY_PV][1].total_investment),
+                "investment": bool(pv_entries)
+                and bool(pv_entries[0][1].total_investment),
             }
         )
+        solar_sources = setup.solar_sources or tuple(
+            SolarSource(statistic) for statistic in setup.solar
+        )
+        if len(solar_sources) > 1:
+            source_names = [
+                source.name
+                or (
+                    state.name
+                    if (state := hass.states.get(source.stat)) is not None
+                    else source.stat
+                )
+                for source in solar_sources
+            ]
+            for source, display_name in zip(solar_sources, source_names, strict=True):
+                label = display_name
+                if source_names.count(display_name) > 1:
+                    label = f"{display_name} · {source.stat}"
+                areas.append(
+                    area(
+                        "solar",
+                        solar_area_id(source),
+                        label,
+                        energy=[source.stat],
+                    )
+                )
     parents = {device.stat: device.included_in for device in setup.devices}
     power = {device.stat: device.power for device in setup.devices if device.power}
-    for category, (subentry_id, config) in categories.items():
+    for category, entries in categories.items():
         if category == CATEGORY_PV:
             continue
-        meters = effective_meters(config.meters, parents)
-        devices = [device_area(meter) for meter in meters]
-        areas.append(
-            {
-                "power": [power[meter] for meter in meters if meter in power],
-                **area(
-                    "category",
-                    category,
-                    coordinator.config_entry.subentries[subentry_id].title,
-                    energy=meters,
-                    solar=[
-                        household_statistic_id(f"{device}_solar") for device in devices
-                    ],
-                    cost=[
-                        household_statistic_id(f"{device}_cost") for device in devices
-                    ],
-                    solar_cost=[
-                        household_statistic_id(f"{device}_solar_cost")
-                        for device in devices
-                    ],
-                    **{
-                        key: [
-                            household_statistic_id(f"{device}_{key}")
+        for subentry_id, config in entries:
+            meters = effective_meters(config.meters, parents)
+            devices = [device_area(meter) for meter in meters]
+            area_id = f"{category}_{config.system_id}" if config.system_id else category
+            areas.append(
+                {
+                    "power": [power[meter] for meter in meters if meter in power],
+                    **area(
+                        "category",
+                        area_id,
+                        coordinator.config_entry.subentries[subentry_id].title,
+                        energy=meters,
+                        solar=[
+                            household_statistic_id(f"{device}_solar")
                             for device in devices
-                        ]
-                        for level in levels
-                        for key in (level, f"{level}_cost")
-                    },
-                    # Without a comparison there is no saving, only its own figures.
-                    **(
-                        {
-                            "saving": [saving_statistic_id(category)],
-                            **{
-                                figure: [category_statistic_id(category, figure)]
-                                for figure in CATEGORY_FIGURES[category]
-                            },
-                        }
-                        if config.is_compared
-                        else {
-                            figure: [category_statistic_id(category, figure)]
-                            for figure in UNCOMPARED_FIGURES[category]
-                        }
+                        ],
+                        cost=[
+                            household_statistic_id(f"{device}_cost")
+                            for device in devices
+                        ],
+                        solar_cost=[
+                            household_statistic_id(f"{device}_solar_cost")
+                            for device in devices
+                        ],
+                        **{
+                            key: [
+                                household_statistic_id(f"{device}_{key}")
+                                for device in devices
+                            ]
+                            for level in levels
+                            for key in (level, f"{level}_cost")
+                        },
+                        **(
+                            {
+                                "saving": [
+                                    saving_statistic_id(category, config.system_id)
+                                ],
+                                **{
+                                    figure: [
+                                        category_statistic_id(
+                                            category, figure, config.system_id
+                                        )
+                                    ]
+                                    for figure in CATEGORY_FIGURES[category]
+                                },
+                            }
+                            if config.is_compared
+                            else {
+                                figure: [
+                                    category_statistic_id(
+                                        category, figure, config.system_id
+                                    )
+                                ]
+                                for figure in UNCOMPARED_FIGURES[category]
+                            }
+                        ),
+                        **(
+                            {"heat_meters": list(config.heat_meters)}
+                            if config.heat_meters
+                            else {}
+                        ),
                     ),
-                    **(
-                        {"heat_meters": list(config.heat_meters)}
-                        if config.heat_meters
-                        else {}
-                    ),
-                ),
-                "investment": bool(config.investment),
-            }
-        )
+                    "investment": bool(config.investment),
+                }
+            )
     # Only top-level devices add up to the household, beside "Other".
     top_level = set(effective_meters(parents, parents))
-    paired_heat: dict[str, str] = {}
-    heat_compared = False
-    if CATEGORY_HEAT_PUMP in categories:
-        hp_config = categories[CATEGORY_HEAT_PUMP][1]
+    paired_heat: dict[str, tuple[str, bool, str | None]] = {}
+    for _, hp_config in categories.get(CATEGORY_HEAT_PUMP, []):
         hp_meters = effective_meters(hp_config.meters, parents)
-        heat_compared = hp_config.is_compared
         if len(hp_config.heat_meters) == len(hp_meters) > 1:
-            paired_heat = dict(zip(hp_meters, hp_config.heat_meters, strict=True))
+            paired_heat.update(
+                {
+                    meter: (heat_meter, hp_config.is_compared, hp_config.system_id)
+                    for meter, heat_meter in zip(
+                        hp_meters, hp_config.heat_meters, strict=True
+                    )
+                }
+            )
 
     def heat_figures(device: str) -> dict[str, list[str]]:
         """Return a heat pump device's heat, and with a comparison its saving."""
         if device not in paired_heat:
             return {}
-        figures = {"heat": [paired_heat[device]]}
+        heat_meter, heat_compared, system_id = paired_heat[device]
+        figures = {"heat": [heat_meter]}
         if heat_compared:
             for name in ("saving", "alternative_cost", "solar_saving"):
                 figures[name] = [
                     category_statistic_id(
-                        CATEGORY_HEAT_PUMP, f"{device_area(device)}_{name}"
+                        CATEGORY_HEAT_PUMP,
+                        f"{device_area(device)}_{name}",
+                        system_id,
                     )
                 ]
         return figures
@@ -311,7 +372,21 @@ async def async_figures(
         "progress": coordinator.progress(),
         "levels": {level: seen.get(level) for level in (LEVEL_CHEAP, LEVEL_EXPENSIVE)},
         "areas": areas,
-        "analytics_areas": _analytics_catalog(areas, bool(setup.batteries)),
+        "analytics_areas": _analytics_catalog(
+            areas,
+            [
+                (
+                    battery,
+                    battery.name
+                    or (
+                        state.name
+                        if (state := hass.states.get(battery.charge_stat))
+                        else battery.charge_stat
+                    ),
+                )
+                for battery in setup.batteries
+            ],
+        ),
         # The sensors of the power right now: the grid's positive while
         # importing, the batteries' positive while discharging.
         "power": {
@@ -353,7 +428,7 @@ _ANALYTICS_RATIOS: dict[str, tuple[str, str, float]] = {
 
 
 def _analytics_catalog(
-    areas: list[dict[str, Any]], has_battery: bool
+    areas: list[dict[str, Any]], batteries: list[tuple[Battery, str]]
 ) -> list[dict[str, Any]]:
     """Expose supported analysis figures without changing the existing areas."""
     result: list[dict[str, Any]] = []
@@ -376,7 +451,7 @@ def _analytics_catalog(
                     "figures": available,
                 }
             )
-    if has_battery:
+    if batteries:
         result.append(
             {
                 "id": "battery",
@@ -385,6 +460,20 @@ def _analytics_catalog(
                 "figures": ["charge", "discharge", "battery_throughput_ratio"],
             }
         )
+    if len(batteries) > 1:
+        names = [name for _, name in batteries]
+        for battery, display_name in batteries:
+            label = display_name
+            if names.count(display_name) > 1:
+                label = f"{display_name} · {battery.charge_stat}"
+            result.append(
+                {
+                    "id": battery_area_id(battery),
+                    "name": label,
+                    "kind": "battery",
+                    "figures": ["charge", "discharge", "battery_throughput_ratio"],
+                }
+            )
     return result
 
 
@@ -401,13 +490,28 @@ def analytics_selection(
         if area["id"] == area_id:
             statistics = area["statistics"]
             break
-    if area_id == "battery" and coordinator.setup is not None:
-        statistics = {
-            "charge": [battery.charge_stat for battery in coordinator.setup.batteries],
-            "discharge": [
-                battery.discharge_stat for battery in coordinator.setup.batteries
-            ],
-        }
+    if coordinator.setup is not None:
+        if area_id == "battery":
+            statistics = {
+                "charge": [
+                    battery.charge_stat for battery in coordinator.setup.batteries
+                ],
+                "discharge": [
+                    battery.discharge_stat for battery in coordinator.setup.batteries
+                ],
+            }
+        elif battery := next(
+            (
+                candidate
+                for candidate in coordinator.setup.batteries
+                if battery_area_id(candidate) == area_id
+            ),
+            None,
+        ):
+            statistics = {
+                "charge": [battery.charge_stat],
+                "discharge": [battery.discharge_stat],
+            }
     ratio = _ANALYTICS_RATIOS.get(figure)
     ids = statistics.get(ratio[0] if ratio else figure, [])
     denominator_ids = statistics.get(ratio[1], []) if ratio else []
@@ -425,6 +529,7 @@ async def async_read_analytics(
     *,
     scale: float,
     coordinator: ElectricityLensCoordinator,
+    long_term_days: int | None = None,
 ) -> Analytics:
     """Read each unique statistic once and calculate a read-only forecast."""
     results = await async_read_analytics_batch(
@@ -433,6 +538,7 @@ async def async_read_analytics(
         start,
         end,
         coordinator=coordinator,
+        long_term_days=long_term_days,
     )
     return results["result"]
 
@@ -444,6 +550,7 @@ async def async_read_analytics_batch(
     end: float,
     *,
     coordinator: ElectricityLensCoordinator | None = None,
+    long_term_days: int | None = None,
 ) -> dict[str, Analytics]:
     """Calculate several figures from one read of their unique statistics."""
     tariff_saving_id = household_statistic_id(GRID_CHEAP_SAVING)
@@ -473,17 +580,42 @@ async def async_read_analytics_batch(
             calculated_hours = rows.get(grid_hours_id, {})
             numerator = [
                 savings.get(hour, 0.0) if calculated_hours.get(hour) == 1.0 else None
-                for hour in (start + index * 3600 for index in range(HISTORY_DAYS * 24))
+                for hour in (
+                    start + index * 3600
+                    for index in range((long_term_days or HISTORY_DAYS) * 24)
+                )
             ]
         else:
-            numerator = hourly_totals(rows, ids, start)
+            numerator = hourly_totals(rows, ids, start, long_term_days or HISTORY_DAYS)
+        analysis_start = -HISTORY_DAYS * 24
+        recent_numerator = numerator[analysis_start:]
+        daily = daily_totals(numerator)
+        long_term = long_term_forecast(daily) if long_term_days is not None else None
+        long_term_unavailable_reason = (
+            "history"
+            if long_term_days is not None
+            and not all(
+                any(
+                    start <= hour < start + 24 * 3600
+                    for hour in rows.get(statistic_id, {})
+                )
+                for statistic_id in ids
+            )
+            else "coverage"
+            if long_term_days is not None and long_term is None
+            else None
+        )
         results[key] = (
             analyze_ratio(
-                numerator, hourly_totals(rows, denominator_ids, start), scale=scale
+                recent_numerator,
+                hourly_totals(rows, denominator_ids, start)[analysis_start:],
+                scale=scale,
             )
             if denominator_ids
-            else analyze(numerator)
+            else analyze(recent_numerator)
         )
+        results[key]["long_term"] = long_term
+        results[key]["long_term_unavailable_reason"] = long_term_unavailable_reason
     return results
 
 
@@ -495,6 +627,7 @@ async def async_read_analytics_batch(
         probatio.Optional("reference"): str,
         probatio.Optional("budget"): str,
         probatio.Optional("quantity"): str,
+        probatio.Optional("long_term"): bool,
     }
 )
 @websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
@@ -522,6 +655,7 @@ async def ws_analytics(
     ids, denominator_ids, scale = selection
     ratio = bool(denominator_ids)
     reference: float | None = None
+    long_term = bool(msg.get("long_term", False))
     if "reference" in msg:
         try:
             reference = float(msg["reference"])
@@ -532,6 +666,10 @@ async def ws_analytics(
             return
     budget = quantity = None
     try:
+        if long_term and ratio:
+            raise ValueError(
+                "Long-term forecasts currently require an additive statistic"
+            )
         if "budget" in msg:
             budget = float(msg["budget"])
             if (
@@ -551,15 +689,16 @@ async def ws_analytics(
         connection.send_error(msg["id"], "calculating", "Statistics are being computed")
         return
     end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    start = end - timedelta(days=HISTORY_DAYS)
+    query_start = end - timedelta(days=MIN_HISTORY_DAYS if long_term else HISTORY_DAYS)
     result = await async_read_analytics(
         hass,
         ids,
         denominator_ids,
-        start.timestamp(),
+        query_start.timestamp(),
         end.timestamp(),
         scale=scale,
         coordinator=coordinator,
+        long_term_days=MIN_HISTORY_DAYS if long_term else None,
     )
     recent = result["recent_week"]
     projected = result["scenario_30_days"]
@@ -573,7 +712,7 @@ async def ws_analytics(
             **result,
             "area": msg["area"],
             "figure": msg["figure"],
-            "history_start": start.isoformat(),
+            "history_start": (end - timedelta(days=HISTORY_DAYS)).isoformat(),
             "forecast_start": end.isoformat(),
             "model": "weekday_ratio" if ratio else "weekday_mean",
             "reference": reference,
@@ -594,14 +733,83 @@ async def ws_analytics(
     )
 
 
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/weather_history",
+        probatio.Required("area"): str,
+        probatio.Required("figure"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_weather_history(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Return complete UTC daily energy inputs for longer weather windows."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
+        return
+    coordinator: ElectricityLensCoordinator = entries[0].runtime_data
+    try:
+        figures = await async_figures(hass, coordinator)
+    except EnergyInterfaceError as err:
+        connection.send_error(msg["id"], "energy_interface", str(err))
+        return
+    selection = analytics_selection(coordinator, figures, msg["area"], msg["figure"])
+    if selection is None or selection[1] or msg["figure"] not in {"energy", "heat"}:
+        connection.send_error(
+            msg["id"], "unsupported_figure", "Choose an energy or heating figure"
+        )
+        return
+    if figures["calculating"]:
+        connection.send_error(msg["id"], "calculating", "Statistics are being computed")
+        return
+    statistic_ids = selection[0]
+    end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    start = end - timedelta(days=MAX_HISTORY_DAYS)
+    query_ids, evidence = computed_hourly_query(statistic_ids, coordinator)
+    rows = await async_hourly_changes(
+        hass, query_ids, start.timestamp(), end.timestamp()
+    )
+    restore_computed_zeros(rows, evidence)
+    daily: list[float | None] = []
+    for day in range(MAX_HISTORY_DAYS):
+        total = 0.0
+        complete = True
+        for offset in range(24):
+            hour = start.timestamp() + (day * 24 + offset) * 3600
+            values = [
+                rows.get(statistic_id, {}).get(hour) for statistic_id in statistic_ids
+            ]
+            if any(value is None or not math.isfinite(value) for value in values):
+                complete = False
+                break
+            total += sum(value for value in values if value is not None)
+        daily.append(total if complete and math.isfinite(total) else None)
+    connection.send_result(
+        msg["id"],
+        {
+            "history_start": start.isoformat(),
+            "forecast_start": end.isoformat(),
+            "expected_days": MAX_HISTORY_DAYS,
+            "complete_days": sum(value is not None for value in daily),
+            "daily_demand": daily,
+        },
+    )
+
+
 _DECISIONS = {
     "schedule": schedule,
     "schedule_intervals": schedule_intervals,
+    "simulate_portfolio": simulate_portfolio,
     "economics": economics,
     "tariffs": tariffs,
     "emissions": emissions,
     "forecast_inputs": forecast_inputs,
     "forecast_interval_inputs": forecast_interval_inputs,
+    "nordpool_inputs": nordpool_inputs,
     "weather_estimate": weather_estimate,
     "battery_analysis": battery_analysis,
     "reference_catalog": reference_catalog,
@@ -634,7 +842,11 @@ async def ws_decision(
         raw = json.loads(payload)
         if not isinstance(raw, dict):
             raise InputError("Expected a JSON object")
-        result = handler(cast(dict[str, object], raw))
+        inputs = cast(dict[str, object], raw)
+        if msg["mode"] == "simulate_portfolio":
+            result = await hass.async_add_executor_job(simulate_portfolio, inputs)
+        else:
+            result = handler(inputs)
     except (ValueError, RecursionError) as err:
         connection.send_error(msg["id"], "invalid_input", str(err))
         return

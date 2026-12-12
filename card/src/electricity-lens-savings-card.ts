@@ -128,6 +128,10 @@ export class ElectricityLensSavingsCard extends PeriodSumsCard {
     const t = this._localize;
     if (!this.hass) return html``;
     const waiting = this._waiting();
+    const required = this._config.area
+      ? this._ids()
+      : this._rows().flatMap((row) => [...row.plus, ...row.minus]);
+    const incomplete = !waiting && required.some((id) => this._sums?.values?.[id] === undefined);
     return html`<ha-card>
       <div class="header">
         <h2 class="title">${t("savings_title")}</h2>
@@ -135,6 +139,8 @@ export class ElectricityLensSavingsCard extends PeriodSumsCard {
       </div>
       ${waiting
         ? html`<p class="summary">${this._waitingText(waiting)}</p>`
+        : incomplete
+          ? html`<p class="summary">${t("figures_unavailable")}</p>`
         : this._config.area
           ? this._reckoning()
           : this._table()}
@@ -241,11 +247,12 @@ export class ElectricityLensSavingsCard extends PeriodSumsCard {
         head: [t("savings_source"), t("savings_energy"), t("savings_amount")],
         rows: rows.map((row) => {
           const energy = addUp(values, row.energy);
+          const energyMissing = row.energy.some((id) => values[id] === undefined);
           return {
             name: t(row.name),
             color: row.color,
             // Older periods may hold savings, but no energy to go with them.
-            cells: [energy || !amount(row) ? fmt.value(energy, "energy") : "–", fmt.value(amount(row), "money")],
+            cells: [!energyMissing && (energy || !amount(row)) ? fmt.value(energy, "energy") : "–", fmt.value(amount(row), "money")],
           };
         }),
         foot: [{ name: t("savings_total"), cells: ["", fmt.value(total, "money")] }],

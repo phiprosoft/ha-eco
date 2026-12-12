@@ -50,7 +50,11 @@ rules:
     comment: Setup fails with a translated error when the energy dashboard cannot be read.
   unique-config-entry:
     status: done
-    comment: single_config_entry; each category is a subentry that exists once.
+    comment: >
+      One HA Eco entry owns the household. Independently metered heat pumps and
+      electric cars are separate subentries; a meter can belong to one category
+      system only. Solar remains one aggregate subentry because the energy
+      dashboard exposes solar production and batteries as household totals.
 
   # Silver
   action-exceptions:

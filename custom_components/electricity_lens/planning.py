@@ -8,6 +8,7 @@ from typing import TypedDict, cast
 
 MAX_HOURS = 168
 MAX_QUARTER_HOURS = MAX_HOURS * 4
+MAX_PORTFOLIO_SLOTS = 192
 MAX_YEARS = 50
 MAX_AMOUNT = 1_000_000_000.0
 
@@ -116,6 +117,37 @@ def _series(
         unit = " hourly" if max_slots == MAX_HOURS else ""
         raise InputError(f"Expected between 1 and {max_slots}{unit} values")
     return [None if item is None else _number(item, minimum=minimum) for item in items]
+
+
+def validated_number(
+    value: object, *, minimum: float = -MAX_AMOUNT, maximum: float = MAX_AMOUNT
+) -> float:
+    """Validate and normalize one finite scenario number.
+
+    Raises:
+        InputError: The value is not numeric or outside the supported range.
+    """
+    return _number(value, minimum=minimum, maximum=maximum)
+
+
+def validated_integer(value: object, *, minimum: int, maximum: int) -> int:
+    """Validate and normalize one whole-number scenario input.
+
+    Raises:
+        InputError: The value is not an integer or outside the supported range.
+    """
+    return _integer(value, minimum=minimum, maximum=maximum)
+
+
+def validated_series(
+    value: object, *, minimum: float = -MAX_AMOUNT, max_slots: int = MAX_HOURS
+) -> list[float | None]:
+    """Validate a bounded numeric scenario series.
+
+    Raises:
+        InputError: The value is not a list or exceeds the supported bounds.
+    """
+    return _series(value, minimum=minimum, max_slots=max_slots)
 
 
 def _matched(

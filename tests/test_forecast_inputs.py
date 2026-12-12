@@ -5,11 +5,138 @@ import pytest
 from custom_components.electricity_lens.forecast_inputs import (
     forecast_inputs,
     forecast_interval_inputs,
+    nordpool_inputs,
     solar_estimate,
 )
 from custom_components.electricity_lens.planning import InputError
 
 START = "2026-10-25T00:00:00+00:00"
+
+
+def test_nordpool_response_aligns_rates_and_rejects_overlaps() -> None:
+    result = nordpool_inputs(
+        {
+            "start": START,
+            "slots": 8,
+            "area": "SE3",
+            "per_kwh_fee": 0.02,
+            "price_multiplier": 1,
+            "response": {
+                "SE3": [
+                    {"start": START, "end": "2026-10-25T01:00:00Z", "price": 320.5},
+                    {
+                        "start": "2026-10-25T00:30:00Z",
+                        "end": "2026-10-25T00:45:00Z",
+                        "price": 100,
+                    },
+                    {
+                        "start": "2026-10-25T01:00:00Z",
+                        "end": "2026-10-25T01:15:00Z",
+                        "price": -50,
+                    },
+                    {"start": "2026-10-25T01:15:00Z", "price": 50},
+                ]
+            },
+        }
+    )
+    assert result["prices"] == [
+        pytest.approx(0.3405),
+        pytest.approx(0.3405),
+        None,
+        pytest.approx(0.3405),
+        pytest.approx(-0.03),
+        None,
+        None,
+        None,
+    ]
+    assert result["price_slots"] == 4
+
+
+def test_nordpool_applies_explicit_spot_factor_before_fee() -> None:
+    result = nordpool_inputs(
+        {
+            "start": START,
+            "slots": 2,
+            "area": "SE3",
+            "per_kwh_fee": 0.02,
+            "price_multiplier": 1.2,
+            "response": {
+                "SE3": [{"start": START, "end": "2026-10-25T00:15:00Z", "price": -50}]
+            },
+        }
+    )
+    assert result["prices"] == [pytest.approx(-0.04), None]
+    assert result["price_slots"] == 1
+
+
+def test_nordpool_rejects_invalid_adjustments_and_horizons() -> None:
+    base = {"start": START, "area": "SE3", "response": {"SE3": []}}
+    for update in (
+        {"slots": 673},
+        {"price_multiplier": 11},
+        {"price_multiplier": True},
+        {"per_kwh_fee": "bad"},
+    ):
+        with pytest.raises(InputError):
+            nordpool_inputs({**base, **update})
+
+
+def test_nordpool_rejects_an_unrepresentable_horizon() -> None:
+    with pytest.raises(InputError, match="outside supported dates"):
+        nordpool_inputs(
+            {
+                "start": "9999-12-31T23:45:00Z",
+                "slots": 2,
+                "area": "SE3",
+                "response": {"SE3": []},
+            }
+        )
+
+
+def test_nordpool_leaves_malformed_and_out_of_horizon_rows_unavailable() -> None:
+    result = nordpool_inputs(
+        {
+            "start": START,
+            "slots": 2,
+            "area": "SE3",
+            "response": {
+                "SE3": [
+                    None,
+                    {"start": "invalid", "end": "2026-10-25T00:15:00Z", "price": 100},
+                    {"start": START, "end": "2026-10-25T00:30:00Z", "price": 100},
+                    {"start": START, "end": "2026-10-25T00:15:00Z", "price": 100},
+                    {
+                        "start": "2026-10-25T00:15:00Z",
+                        "end": "2026-10-25T00:30:00Z",
+                        "price": True,
+                    },
+                    {
+                        "start": "2026-10-25T01:00:00Z",
+                        "end": "2026-10-25T01:15:00Z",
+                        "price": 100,
+                    },
+                ]
+            },
+        }
+    )
+    assert result["prices"] == [pytest.approx(0.1), None]
+    assert result["price_slots"] == 1
+
+
+def test_nordpool_rejects_too_many_rows_and_invalid_area_shape() -> None:
+    with pytest.raises(InputError, match="Too many"):
+        nordpool_inputs(
+            {"start": START, "area": "SE3", "response": {"SE3": [None] * 1001}}
+        )
+    with pytest.raises(InputError, match="unavailable"):
+        nordpool_inputs({"start": START, "area": "SE3", "response": {"SE3": {}}})
+
+
+def test_nordpool_requires_an_explicit_available_area() -> None:
+    with pytest.raises(InputError, match="Select one Nord Pool area"):
+        nordpool_inputs({"start": START, "response": {}})
+    with pytest.raises(InputError, match="area is unavailable"):
+        nordpool_inputs({"start": START, "area": "SE3", "response": {}})
 
 
 def test_quarter_hour_alignment_across_dst_with_duplicates_and_gaps() -> None:
@@ -55,6 +182,48 @@ def test_quarter_hour_price_without_surplus() -> None:
     assert result["prices"] == [0]
     assert result["surplus"] is None
     assert result["surplus_slots"] is None
+
+
+def test_quarter_hour_surplus_from_generation_and_base_demand() -> None:
+    result = forecast_interval_inputs(
+        {
+            "start": START,
+            "slots": 3,
+            "prices": {START: 0.2},
+            "generation_unit": "Wh",
+            "generation": {START: 600, "2026-10-25T00:15:00Z": 100},
+            "base_demand": {
+                START: 0.2,
+                "2026-10-25T00:15:00Z": 0.3,
+                "2026-10-25T00:30:00Z": 0.1,
+            },
+        }
+    )
+    assert result["surplus"] == [pytest.approx(0.4), 0, None]
+    assert result["surplus_slots"] == 2
+
+    with pytest.raises(InputError, match="both solar generation"):
+        forecast_interval_inputs({"start": START, "prices": {}, "generation": {}})
+    with pytest.raises(InputError, match="Choose surplus"):
+        forecast_interval_inputs(
+            {
+                "start": START,
+                "prices": {},
+                "surplus": {},
+                "generation": {},
+                "base_demand": {},
+            }
+        )
+    with pytest.raises(InputError, match="Unsupported forecast unit"):
+        forecast_interval_inputs(
+            {
+                "start": START,
+                "prices": {},
+                "generation": {},
+                "base_demand": {},
+                "base_demand_unit": "W",
+            }
+        )
 
 
 def test_quarter_hour_lists_use_explicit_fields_and_keep_duplicates_missing() -> None:

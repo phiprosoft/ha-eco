@@ -52,6 +52,9 @@ const EN = {
   selectionDays: "Week 3 validation days", selectionScores: "Model validation scores", selectionModel: "Candidate model", selectionMae: "MAE per day",
   mean: "Weekday average", recent_weighted: "Recent-weighted average", last_week: "Last week",
   adaptiveNote: "Selection uses week 3, evaluation uses week 4. The standard forecast remains unchanged. Errors are compared on the same available days. Bias is forecast minus observed: positive means overestimation.",
+  longTerm: "Compare seasonal forecast (2 years)", longTermTitle: "Long-term seasonal forecast", longTermModel: "Selected model", longTermCoverage: "History coverage", longTermValidation: "Validation weeks", longTermTest: "Independent test days", longTermMae: "Selected MAE/day", longTermBaseline: "28-day baseline MAE/day", longTermInterval: "Inside empirical 90% interval", longTermNote: "Uses 757 days: up to 52 rolling validation weeks select the model, then the final 28 days evaluate it. The empirical interval is calibrated from validation errors and checked only on that final holdout. Forecasts are estimates, not guarantees.",
+  longTermUnavailableHistory: "At least 757 UTC days are needed for an independent long-term comparison.", longTermUnavailableCoverage: "There are not enough complete overlapping days to validate a long-term model. Missing readings remain missing; the forecast needs 26 complete validation weeks.",
+  longTermModels: { "28_day": "28-day weekday mean", "90_day": "90-day weekday mean", "180_day": "180-day weekday mean", "365_day": "365-day weekday mean", "52_week_adjusted": "52-week adjusted" },
   date: "Date (UTC)", actual: "Observed", predicted: "Forecast", range: "Observed range",
   note: "The forecast uses the last 28 complete UTC days. The empirical band is not a guarantee, and observed weekday ranges are descriptive only. Longer scenarios assume an unchanged weekly rate.",
   tariffSavingNote: "This is the historical tariff saving from past price levels. Its rate scenario assumes the recent weekly value continues; future prices and behavior changes are not forecast.",
@@ -147,6 +150,9 @@ const DE = {
   selectionDays: "Validierungstage Woche 3", selectionScores: "Modellvergleich in Woche 3", selectionModel: "Vergleichsmodell", selectionMae: "MAE pro Tag",
   mean: "Wochentagsmittel", recent_weighted: "Gewichtetes Mittel", last_week: "Letzte Woche",
   adaptiveNote: "Die Auswahl nutzt Woche 3, der Test Woche 4. Die Standardprognose bleibt unverändert. Fehler werden an denselben verfügbaren Tagen verglichen. Bias ist Prognose minus Messwert: positiv bedeutet Überschätzung.",
+  longTerm: "Saisonprognose vergleichen (2 Jahre)", longTermTitle: "Saisonale Langzeitprognose", longTermModel: "Gewähltes Modell", longTermCoverage: "Historische Abdeckung", longTermValidation: "Validierungswochen", longTermTest: "Unabhängige Testtage", longTermMae: "MAE des Modells/Tag", longTermBaseline: "MAE der 28-Tage-Basis/Tag", longTermInterval: "Im empirischen 90%-Intervall", longTermNote: "Nutzt 757 Tage: Bis zu 52 rollierende Validierungswochen wählen das Modell, die letzten 28 Tage prüfen es unabhängig. Das empirische Intervall wird aus Validierungsfehlern kalibriert und nur an diesem letzten Zeitraum geprüft. Prognosen sind Schätzungen, keine Garantie.",
+  longTermUnavailableHistory: "Für den unabhängigen Langzeitvergleich werden mindestens 757 UTC-Tage benötigt.", longTermUnavailableCoverage: "Es gibt nicht genügend gemeinsame vollständige Tage für die Modellprüfung. Messlücken bleiben offen; nötig sind 26 vollständige Validierungswochen.",
+  longTermModels: { "28_day": "28-Tage-Wochentagsmittel", "90_day": "90-Tage-Wochentagsmittel", "180_day": "180-Tage-Wochentagsmittel", "365_day": "365-Tage-Wochentagsmittel", "52_week_adjusted": "52-Wochen-Korrektur" },
   date: "Datum (UTC)", actual: "Ist", predicted: "Prognose", range: "Beobachtete Spanne",
   note: "Die Prognose nutzt die letzten 28 vollständigen UTC-Tage. Das empirische Band ist keine Garantie; beobachtete Wochentagsspannen sind nur beschreibend. Längere Szenarien setzen eine unveränderte Wochenrate voraus.",
   tariffSavingNote: "Das ist die Tarifersparnis aus den vergangenen Preisstufen. Das Ratenszenario schreibt den zuletzt beobachteten Wochenwert fort; künftige Preise und Verhaltensänderungen werden nicht prognostiziert.",
@@ -252,15 +258,17 @@ export function utcDay(start, offset) {
 }
 
 export function csvRows(result) {
-  const rows = ["date_utc,observed,forecast,forecast_low,forecast_high,observed_low,observed_high"];
+  const rows = ["date_utc,observed,forecast,forecast_low,forecast_high,observed_low,observed_high,long_term_forecast,long_term_low,long_term_high"];
   for (let i = 0; i < result.daily_history.length; i++) {
-    rows.push([utcDay(result.history_start, i), result.daily_history[i] ?? "", "", "", "", "", ""].join(","));
+    rows.push([utcDay(result.history_start, i), result.daily_history[i] ?? "", "", "", "", "", "", "", "", ""].join(","));
   }
   for (let i = 0; i < result.next_week.length; i++) {
     rows.push([
       utcDay(result.forecast_start, i), "", result.next_week[i] ?? "",
       result.forecast_low?.[i] ?? "", result.forecast_high?.[i] ?? "",
       result.historical_low[i] ?? "", result.historical_high[i] ?? "",
+      result.long_term?.daily?.[i] ?? "", result.long_term?.low?.[i] ?? "",
+      result.long_term?.high?.[i] ?? "",
     ].join(","));
   }
   return rows.join("\n") + "\n";
@@ -595,6 +603,7 @@ function register() {
       this._catalogSearch = "";
       this._area = config.area || "household";
       this._figure = config.figure || "energy";
+      this._longTerm = config.long_term === true;
       this._reference = config.reference == null ? "" : String(config.reference);
       this._budget = config.budget == null ? "" : String(config.budget);
       this._quantity = config.quantity == null ? "" : String(config.quantity);
@@ -664,6 +673,7 @@ function register() {
         if (this._reference.trim()) request.reference = this._reference.trim();
         if (this._budget.trim() && ["cost", "import_cost"].includes(this._figure)) request.budget = this._budget.trim();
         if (this._quantity.trim()) request.quantity = this._quantity.trim();
+        if (this._longTerm && ["energy", "cost", "heat", "export", "saving", "import_cost", "cheap_saving", "distance", "charge", "discharge", "battery_saving"].includes(this._figure)) request.long_term = true;
         const result = await this._hass.callWS(request);
         if (generation !== this._generation) return;
         this._result = result;
@@ -937,6 +947,7 @@ function register() {
       const area = this._areas.find((a) => a.id === this._area);
       select(t.figure, (area?.figures || []).map((f) => [f, labelFor(f, this._area, t)]), this._figure, (figure) => {
         this._figure = figure;
+        this._longTerm = false;
         this._reference = "";
         this._budget = "";
         this._quantity = "";
@@ -999,7 +1010,24 @@ function register() {
       const refresh = el("button", t.refresh, "primary");
       refresh.disabled = this._busy;
       refresh.addEventListener("click", () => void this._load(true));
-      const toolbar = el("div", undefined, "actions"); toolbar.append(refresh);
+      const toolbar = el("div", undefined, "actions");
+      const additive = ["energy", "cost", "heat", "export", "saving", "import_cost", "cheap_saving", "distance", "charge", "discharge", "battery_saving"].includes(this._figure);
+      if (additive) {
+        const longTermLabel = el("label");
+        const longTermToggle = el("input");
+        longTermToggle.type = "checkbox";
+        longTermToggle.checked = this._longTerm === true;
+        longTermToggle.disabled = this._busy;
+        longTermToggle.addEventListener("change", () => {
+          this._longTerm = longTermToggle.checked;
+          void this._load();
+        });
+        longTermLabel.append(longTermToggle, el("span", t.longTerm));
+        toolbar.append(longTermLabel);
+      } else {
+        this._longTerm = false;
+      }
+      toolbar.append(refresh);
       filterPanel.append(toolbar);
       if (area?.kind === "battery") {
         const button = el("button", t.batteryRun); button.disabled = this._busy;
@@ -1185,6 +1213,50 @@ function register() {
         const analysisLabel = el("div", undefined, "analysis-label");
         analysisLabel.append(el("h3", (area?.name || result.area) + " · " + labelFor(result.figure, result.area, t)), el("p", t.periodLabel + ": " + utcDay(result.history_start, 0) + " – " + utcDay(result.forecast_start, -1)));
         analysisOutput.append(analysisLabel, stats);
+        if (result.long_term) {
+          const forecast = result.long_term;
+          const longTermPanel = el("section", undefined, "diagnostic");
+          longTermPanel.append(el("h3", t.longTermTitle));
+          const longTermStats = el("div", undefined, "stats");
+          for (const [label, value, suffix] of [
+            [t.longTermModel, t.longTermModels[forecast.model] || forecast.model, ""],
+            [t.longTermCoverage, forecast.coverage_percent, "%"],
+            [t.longTermValidation, forecast.validation_windows, ""],
+            [t.longTermTest, forecast.test_days, " / 28"],
+            [t.future, forecast.total, unit],
+            [t.longTermMae, forecast.test_mae, unit],
+            [t.longTermBaseline, forecast.baseline_test_mae, unit],
+            [t.rmse, forecast.test_rmse, unit],
+            [t.bias, forecast.test_bias, unit],
+            [t.longTermInterval, forecast.interval_test_percent, "%"],
+          ]) {
+            const item = el("div", undefined, "stat");
+            item.append(
+              el("span", label),
+              el("strong", typeof value === "string" ? value : format(value, suffix)),
+            );
+            longTermStats.append(item);
+          }
+          const daily = el("ul", undefined, "daily-forecast");
+          forecast.daily.forEach((value, index) => {
+            const item = el("li");
+            item.append(
+              el("span", utcDay(result.forecast_start, index)),
+              el("strong", format(value, unit)),
+              el("small", formatRange(forecast.low[index], forecast.high[index])),
+            );
+            daily.append(item);
+          });
+          longTermPanel.append(longTermStats, daily, el("p", t.longTermNote));
+          analysisOutput.append(longTermPanel);
+        } else if (result.long_term_unavailable_reason) {
+          const longTermPanel = el("section", undefined, "diagnostic");
+          const reason = result.long_term_unavailable_reason === "history"
+            ? t.longTermUnavailableHistory
+            : t.longTermUnavailableCoverage;
+          longTermPanel.append(el("h3", t.longTermTitle), el("p", reason));
+          analysisOutput.append(longTermPanel);
+        }
         const dates = [...result.daily_history.map((_, i) => utcDay(result.history_start, i).slice(5)), ...result.next_week.map((_, i) => utcDay(result.forecast_start, i).slice(5))];
         const analysisGrid = el("div", undefined, "analysis-grid");
         const chart = dailyChart(result.daily_history, result.next_week, dates, t, format, unit, t.chartTitle, t.actual, result.forecast_low || [], result.forecast_high || []);

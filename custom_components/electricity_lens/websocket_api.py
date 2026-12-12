@@ -23,6 +23,7 @@ from .analytics import (
     Analytics,
     analyze,
     analyze_ratio,
+    daily_totals,
     hourly_totals,
 )
 from .battery_analysis import battery_analysis
@@ -48,6 +49,7 @@ from .coordinator import (
     restore_computed_zeros,
 )
 from .forecast_inputs import forecast_inputs, forecast_interval_inputs, solar_estimate
+from .long_term import MIN_HISTORY_DAYS, long_term_forecast
 from .models import CategoryConfig
 from .operation import analyze_operation, analyze_power_operation
 from .planning import (
@@ -520,6 +522,7 @@ async def async_read_analytics(
     *,
     scale: float,
     coordinator: ElectricityLensCoordinator,
+    long_term_days: int | None = None,
 ) -> Analytics:
     """Read each unique statistic once and calculate a read-only forecast."""
     results = await async_read_analytics_batch(
@@ -528,6 +531,7 @@ async def async_read_analytics(
         start,
         end,
         coordinator=coordinator,
+        long_term_days=long_term_days,
     )
     return results["result"]
 
@@ -539,6 +543,7 @@ async def async_read_analytics_batch(
     end: float,
     *,
     coordinator: ElectricityLensCoordinator | None = None,
+    long_term_days: int | None = None,
 ) -> dict[str, Analytics]:
     """Calculate several figures from one read of their unique statistics."""
     tariff_saving_id = household_statistic_id(GRID_CHEAP_SAVING)
@@ -568,17 +573,42 @@ async def async_read_analytics_batch(
             calculated_hours = rows.get(grid_hours_id, {})
             numerator = [
                 savings.get(hour, 0.0) if calculated_hours.get(hour) == 1.0 else None
-                for hour in (start + index * 3600 for index in range(HISTORY_DAYS * 24))
+                for hour in (
+                    start + index * 3600
+                    for index in range((long_term_days or HISTORY_DAYS) * 24)
+                )
             ]
         else:
-            numerator = hourly_totals(rows, ids, start)
+            numerator = hourly_totals(rows, ids, start, long_term_days or HISTORY_DAYS)
+        analysis_start = -HISTORY_DAYS * 24
+        recent_numerator = numerator[analysis_start:]
+        daily = daily_totals(numerator)
+        long_term = long_term_forecast(daily) if long_term_days is not None else None
+        long_term_unavailable_reason = (
+            "history"
+            if long_term_days is not None
+            and not all(
+                any(
+                    start <= hour < start + 24 * 3600
+                    for hour in rows.get(statistic_id, {})
+                )
+                for statistic_id in ids
+            )
+            else "coverage"
+            if long_term_days is not None and long_term is None
+            else None
+        )
         results[key] = (
             analyze_ratio(
-                numerator, hourly_totals(rows, denominator_ids, start), scale=scale
+                recent_numerator,
+                hourly_totals(rows, denominator_ids, start)[analysis_start:],
+                scale=scale,
             )
             if denominator_ids
-            else analyze(numerator)
+            else analyze(recent_numerator)
         )
+        results[key]["long_term"] = long_term
+        results[key]["long_term_unavailable_reason"] = long_term_unavailable_reason
     return results
 
 
@@ -590,6 +620,7 @@ async def async_read_analytics_batch(
         probatio.Optional("reference"): str,
         probatio.Optional("budget"): str,
         probatio.Optional("quantity"): str,
+        probatio.Optional("long_term"): bool,
     }
 )
 @websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
@@ -617,6 +648,7 @@ async def ws_analytics(
     ids, denominator_ids, scale = selection
     ratio = bool(denominator_ids)
     reference: float | None = None
+    long_term = bool(msg.get("long_term", False))
     if "reference" in msg:
         try:
             reference = float(msg["reference"])
@@ -627,6 +659,10 @@ async def ws_analytics(
             return
     budget = quantity = None
     try:
+        if long_term and ratio:
+            raise ValueError(
+                "Long-term forecasts currently require an additive statistic"
+            )
         if "budget" in msg:
             budget = float(msg["budget"])
             if (
@@ -646,15 +682,16 @@ async def ws_analytics(
         connection.send_error(msg["id"], "calculating", "Statistics are being computed")
         return
     end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    start = end - timedelta(days=HISTORY_DAYS)
+    query_start = end - timedelta(days=MIN_HISTORY_DAYS if long_term else HISTORY_DAYS)
     result = await async_read_analytics(
         hass,
         ids,
         denominator_ids,
-        start.timestamp(),
+        query_start.timestamp(),
         end.timestamp(),
         scale=scale,
         coordinator=coordinator,
+        long_term_days=MIN_HISTORY_DAYS if long_term else None,
     )
     recent = result["recent_week"]
     projected = result["scenario_30_days"]
@@ -668,7 +705,7 @@ async def ws_analytics(
             **result,
             "area": msg["area"],
             "figure": msg["figure"],
-            "history_start": start.isoformat(),
+            "history_start": (end - timedelta(days=HISTORY_DAYS)).isoformat(),
             "forecast_start": end.isoformat(),
             "model": "weekday_ratio" if ratio else "weekday_mean",
             "reference": reference,

@@ -53,6 +53,7 @@ test("PV analytics requests the selected production source", async () => {
     AnalyticsCard.prototype._render = () => {};
     const card = new AnalyticsCard();
     card.setConfig({ area: "solar_ab12", figure: "energy" });
+    card._longTerm = true;
     card._areas = [{ id: "solar_ab12", name: "Garage roof", kind: "solar", figures: ["energy"] }];
     let request;
     card._hass = { callWS: async (value) => {
@@ -62,6 +63,7 @@ test("PV analytics requests the selected production source", async () => {
     await card._load();
     assert.equal(request.area, "solar_ab12");
     assert.equal(request.figure, "energy");
+    assert.equal(request.long_term, true);
     assert.equal(card._status, "");
   } finally {
     delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
@@ -432,6 +434,14 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
         test_rmse: 1.8, test_bias: 0.5, baseline_test_mae: 2,
         baseline_test_rmse: 2.2, baseline_test_bias: 1,
       },
+      long_term: {
+        model: "52_week_adjusted", history_days: 757, validation_windows: 52,
+        coverage_percent: 97, daily: Array(7).fill(1), total: 7,
+        low: Array(7).fill(0.5), high: Array(7).fill(1.5), test_days: 28,
+        test_mae: 0.1, test_rmse: 0.2, test_bias: 0.05,
+        baseline_test_mae: 0.2, baseline_test_rmse: 0.3, baseline_test_bias: 0.1,
+        interval_test_percent: 85.7,
+      },
     };
 
     card._render();
@@ -445,6 +455,16 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
     ]);
     assert.ok(nodes.some((node) => node.textContent === "Week 3 validation days"));
     assert.ok(nodes.some((node) => node.textContent === "Empirical 90% interval"));
+    assert.ok(nodes.some((node) => node.textContent === "Long-term seasonal forecast"));
+    assert.ok(nodes.some((node) => node.textContent === "52-week adjusted"));
+    assert.ok(nodes.some((node) => node.textContent === "2026-01-29"));
+    const longTerm = card._result.long_term;
+    card._result.long_term = null;
+    card._result.long_term_unavailable_reason = "coverage";
+    card._render();
+    assert.ok(descendants(card.shadowRoot).some((node) => node.textContent?.includes("26 complete validation weeks")));
+    card._result.long_term = longTerm;
+    card._result.long_term_unavailable_reason = null;
     assert.ok(nodes.some((node) => node.textContent === "6 of 7 complete"));
     const dailyTable = nodes.find((node) => node.tag === "details" && node.childNodes[0]?.textContent === "Daily values table");
     assert.ok(dailyTable);
@@ -481,6 +501,14 @@ test("adaptive forecast shows its independent week-three model comparison", asyn
     card._render();
     nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent === "Empirisches 90%-Intervall"));
+    assert.ok(nodes.some((node) => node.textContent === "Saisonale Langzeitprognose"));
+    assert.ok(nodes.some((node) => node.textContent === "52-Wochen-Korrektur"));
+    card._result.long_term = null;
+    card._result.long_term_unavailable_reason = "coverage";
+    card._render();
+    assert.ok(descendants(card.shadowRoot).some((node) => node.textContent?.includes("26 vollständige Validierungswochen")));
+    card._result.long_term = longTerm;
+    card._result.long_term_unavailable_reason = null;
     assert.ok(nodes.some((node) => node.textContent === "6 von 7 vollständig"));
     assert.ok(nodes.some((node) => node.textContent === "Tageswerte als Tabelle"));
     const germanTable = nodes.find(
@@ -535,8 +563,9 @@ test("UTC dates and CSV preserve missing values and zero", () => {
     daily_history: [0, null], forecast_start: "2026-03-30T00:00:00+00:00",
     next_week: [2, null], historical_low: [1, null], historical_high: [3, null],
     forecast_low: [1.5, null], forecast_high: [2.5, null],
+    long_term: { daily: [3, null], low: [2, null], high: [4, null] },
   });
-  assert.equal(csv, "date_utc,observed,forecast,forecast_low,forecast_high,observed_low,observed_high\n2026-03-28,0,,,,,\n2026-03-29,,,,,,\n2026-03-30,,2,1.5,2.5,1,3\n2026-03-31,,,,,,\n");
+  assert.equal(csv, "date_utc,observed,forecast,forecast_low,forecast_high,observed_low,observed_high,long_term_forecast,long_term_low,long_term_high\n2026-03-28,0,,,,,,,,\n2026-03-29,,,,,,,,,\n2026-03-30,,2,1.5,2.5,1,3,3,2,4\n2026-03-31,,,,,,,,,\n");
 });
 
 test("JSON export preserves analysis data and rejects non-finite numbers", () => {

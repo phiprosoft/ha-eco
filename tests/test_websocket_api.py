@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import replace
+from datetime import timedelta
 from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
@@ -29,6 +32,93 @@ from .conftest import (
     set_energy_prefs,
     setup_entry,
 )
+
+
+def test_long_term_batch_reads_extended_history_and_keeps_recent_analytics() -> None:
+    requested: tuple[float, float] | None = None
+
+    async def read(
+        _hass: HomeAssistant, ids: list[str], start: float, end: float
+    ) -> dict[str, dict[float, float]]:
+        nonlocal requested
+        requested = (start, end)
+        hours = [start + index * 3600 for index in range(round((end - start) / 3600))]
+        return {statistic_id: dict.fromkeys(hours, 1 / 24) for statistic_id in ids}
+
+    async def scenario() -> dict[str, Any]:
+        start = 1_000_000.0
+        days = 757
+        with patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            side_effect=read,
+        ):
+            return await async_read_analytics_batch(
+                cast(HomeAssistant, object()),
+                {"household:energy": (["sensor.energy"], [], 1.0)},
+                start,
+                start + days * 86_400,
+                long_term_days=days,
+            )
+
+    result = asyncio.run(scenario())["household:energy"]
+    forecast = result["long_term"]
+    assert requested is not None
+    assert requested[1] - requested[0] == 757 * 86_400
+    assert result["valid_hours"] == 672
+    assert result["next_week_total"] == 7
+    assert forecast is not None
+    assert forecast["history_days"] == 757
+    assert forecast["validation_windows"] == 52
+    assert forecast["coverage_percent"] == 100
+
+
+def test_long_term_batch_reports_insufficient_history() -> None:
+    async def read(
+        _hass: HomeAssistant, ids: list[str], _start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        return {statistic_id: {} for statistic_id in ids}
+
+    async def scenario() -> dict[str, Any]:
+        with patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            side_effect=read,
+        ):
+            return await async_read_analytics_batch(
+                cast(HomeAssistant, object()),
+                {"household:energy": (["sensor.energy"], [], 1.0)},
+                1_000_000.0,
+                1_000_000.0 + 757 * 86_400,
+                long_term_days=757,
+            )
+
+    result = asyncio.run(scenario())["household:energy"]
+    assert result["long_term"] is None
+    assert result["long_term_unavailable_reason"] == "history"
+
+
+def test_long_term_batch_distinguishes_history_from_coverage() -> None:
+    async def read(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        first_day = [start + index * 3600 for index in range(24)]
+        return {statistic_id: dict.fromkeys(first_day, 1 / 24) for statistic_id in ids}
+
+    async def scenario() -> dict[str, Any]:
+        with patch(
+            "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+            side_effect=read,
+        ):
+            return await async_read_analytics_batch(
+                cast(HomeAssistant, object()),
+                {"household:energy": (["sensor.energy"], [], 1.0)},
+                1_000_000.0,
+                1_000_000.0 + 757 * 86_400,
+                long_term_days=757,
+            )
+
+    result = asyncio.run(scenario())["household:energy"]
+    assert result["long_term"] is None
+    assert result["long_term_unavailable_reason"] == "coverage"
 
 
 async def _figures(hass: HomeAssistant, hass_ws_client: WebSocketGenerator) -> Any:
@@ -395,7 +485,7 @@ async def _analytics(
     area: str = "household",
     figure: str = "energy",
     reference: str | None = None,
-    **options: str,
+    **options: str | bool,
 ) -> Any:
     client = await hass_ws_client(hass)
     await client.send_json_auto_id(
@@ -488,6 +578,40 @@ async def test_analytics(
     ):
         response = await _analytics(hass, hass_ws_client)
     assert response["error"]["code"] == "calculating"
+
+
+@pytest.mark.usefixtures("energy")
+async def test_long_term_analytics_is_opt_in_and_keeps_recent_view(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("pv", PV_DATA)))
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, end: float
+    ) -> dict[str, dict[float, float]]:
+        hours = [start + index * 3600 for index in range(round((end - start) / 3600))]
+        return {stat_id: dict.fromkeys(hours, 1 / 24) for stat_id in ids}
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await _analytics(hass, hass_ws_client, long_term=True)
+
+    assert response["success"]
+    result = response["result"]
+    assert result["valid_hours"] == 672
+    assert (
+        result["history_start"]
+        == (
+            dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+            - timedelta(days=28)
+        ).isoformat()
+    )
+    assert result["long_term"]["history_days"] == 757
+    assert result["long_term"]["coverage_percent"] == 100
+    assert result["long_term"]["validation_windows"] == 52
+    assert result["long_term"]["test_days"] == 28
 
 
 @pytest.mark.usefixtures("energy")

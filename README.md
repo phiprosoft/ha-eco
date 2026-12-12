@@ -257,6 +257,16 @@ scenario buttons, compact input groups and prominent results. Existing
 standalone cards use the same presentation. A manually taken-over dashboard
 keeps its stored layout; only strategy-managed views receive the new layout.
 
+For additive figures, select **Compare seasonal forecast (2 years)** to request
+an optional 757-day history analysis. HA Eco compares weekday averages over 28,
+90, 180 and 365 days with a 52-week adjusted model. It selects a longer model
+only when rolling validation beats the 28-day baseline by at least 5%; the final
+28 days remain an independent test. The result shows test errors, data coverage
+and empirical interval coverage. Ratio figures keep their existing analysis.
+This additional Recorder read runs only when selected. At least 757 calendar
+days and 26 complete validation weeks are required; missing hours remain
+missing. CSV and JSON exports include the optional forecast when available.
+
 When Home Assistant's energy dashboard has multiple solar production sources,
 the analytics card offers each source separately and keeps the existing total
 solar area. Home Assistant does not expose self-consumption and grid export by
@@ -360,6 +370,16 @@ non-finite readings are reported as unavailable, not zero; a weekly total
 requires all seven daily totals. Sparse statistics may therefore not yield a
 forecast. Energy is in kWh, costs in the configured currency and distance in
 km. UTC day boundaries can differ from local day boundaries.
+
+An additive request may include `"long_term": true` to compare the 28-, 90-,
+180- and 365-day weekday means with the 52-week adjusted model. This reads 757
+days, uses up to 52 rolling validation weeks, requires at least 26 complete
+common validation weeks, and keeps the final 28 days as an independent test.
+`long_term` in the response includes the selected seven-day forecast, MAE, RMSE,
+bias, baseline metrics, history coverage and empirical 90% interval coverage.
+Longer models need at least a 5% validation MAE improvement. Ratio figures do
+not support this option. Requests without the flag keep their existing 28-day
+Recorder read.
 
 The command also supports ratios of sums where the relevant statistics exist:
 `cop`, `cost_per_kwh`, `heat_price`, `kwh_per_100km`,

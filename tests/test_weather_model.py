@@ -37,6 +37,69 @@ def test_heating_model() -> None:
     assert result["baseline_bias"] == 0
     assert result["daily"] == [38] * 7
     assert result["total"] == 266
+    assert result["best_window_days"] == 28
+    assert result["selected_window_days"] == 28
+
+
+def test_long_windows_share_the_same_validation_and_test_weeks() -> None:
+    temperatures = ([2, 4, 6, 8, 10, 12, 14] * 55)[:379]
+    result = weather_estimate(
+        {
+            "demand": [2 + 3 * (18 - temperature) for temperature in temperatures],
+            "past_c": [temperature for temperature in temperatures for _ in range(24)],
+            "future_c": [6] * 168,
+        }
+    )
+
+    assert [row["window_days"] for row in result["window_comparisons"]] == [
+        28,
+        90,
+        180,
+        365,
+    ]
+    for row in result["window_comparisons"]:
+        assert row["validation_days"] == 7
+        assert row["validation_coverage_percent"] == 100
+        assert row["validation_mae"] == pytest.approx(0)
+        assert row["test_days"] == 7
+        assert row["test_coverage_percent"] == 100
+        assert row["test_mae"] == pytest.approx(0)
+    assert result["best_window_days"] == 28
+    assert result["selected_window_days"] == 28
+    assert result["model"] is not None
+    assert result["daily"] == [38] * 7
+
+
+def test_unavailable_long_windows_are_not_reported() -> None:
+    temperatures = ([2, 4, 6, 8, 10, 12, 14] * 52)[:364]
+    result = weather_estimate(
+        {
+            "demand": [2 + 3 * (18 - temperature) for temperature in temperatures],
+            "past_c": [temperature for temperature in temperatures for _ in range(24)],
+            "future_c": [6] * 168,
+        }
+    )
+    assert [row["window_days"] for row in result["window_comparisons"]] == [28, 90, 180]
+
+
+def test_long_window_with_insufficient_training_coverage_is_not_selected() -> None:
+    temperatures = ([2, 4, 6, 8, 10, 12, 14] * 55)[:379]
+    demand: list[float | None] = [None] * 379
+    demand[-28:] = [2 + 3 * (18 - temperature) for temperature in temperatures[-28:]]
+    past: list[float | None] = [None] * (379 * 24)
+    past[-28 * 24 :] = [
+        temperature for temperature in temperatures[-28:] for _ in range(24)
+    ]
+    result = weather_estimate({"demand": demand, "past_c": past, "future_c": [6] * 168})
+
+    assert result["best_window_days"] == 28
+    assert result["selected_window_days"] == 28
+    assert [row["validation_days"] for row in result["window_comparisons"]] == [
+        7,
+        0,
+        0,
+        0,
+    ]
 
 
 def test_negative_intercept_refits_slope_at_zero() -> None:
@@ -166,7 +229,8 @@ def test_invalid_values_are_missing() -> None:
     [
         ({"base_c": False}, "heating base"),
         ({"base_c": 40}, "heating base"),
-        ({"demand": []}, "28 values"),
+        ({"demand": []}, "between 28 and 379 demand values"),
+        ({"demand": [1] * 380}, "between 28 and 379 demand values"),
         ({"past_c": None}, "672 values"),
         ({"future_c": []}, "168 values"),
     ],

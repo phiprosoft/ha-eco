@@ -235,6 +235,10 @@ and any completed weather, battery, operating-period or reference comparison
 shown for that selection. Supplied scenario inputs accompany the relevant
 supplements; absent supplements are omitted rather than represented as zero.
 The reference is optional and is in the same unit as the weekly figure.
+The optional weather analysis compares available 28-, 90-, 180- and 365-day
+histories on the same validation and independent test weeks. It needs at least
+70% training coverage and five complete validation days; the test week never
+selects the model. It is an estimate, not device control.
 For an additive figure, an optional `quantity` divides the observed weekly
 total by a user-supplied reference quantity (for example installed kWp, number
 of cycles, people or square metres). Set `quantity_unit` for the label; this

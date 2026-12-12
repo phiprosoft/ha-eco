@@ -12,11 +12,13 @@ from .planning import InputError
 HISTORY_DAYS = 28
 TEST_DAYS = 7
 VALIDATION_DAYS = 7
-SELECTION_TRAIN_DAYS = HISTORY_DAYS - TEST_DAYS - VALIDATION_DAYS
+WEATHER_WINDOWS = (28, 90, 180, 365)
+MAX_HISTORY_DAYS = max(WEATHER_WINDOWS) + TEST_DAYS + VALIDATION_DAYS
 HOURS = 24
 MIN_TRAIN = 14
 MIN_TEST = 5
 MIN_DEGREE_SPREAD = 2.0
+MIN_TRAIN_COVERAGE = 0.7
 
 
 class HeatingModel(TypedDict):
@@ -29,7 +31,7 @@ class HeatingModel(TypedDict):
 
 
 class WeatherEstimate(TypedDict):
-    """An optional heating model and separate selection and test evidence."""
+    """Heating model, selected history window, and walk-forward evidence."""
 
     model: HeatingModel | None
     train_days: int
@@ -44,9 +46,38 @@ class WeatherEstimate(TypedDict):
     baseline_rmse: float | None
     test_bias: float | None
     baseline_bias: float | None
+    best_window_days: int | None
+    selected_window_days: int | None
+    window_comparisons: list[WeatherWindowComparison]
     daily: list[float | None]
     extrapolated_days: list[int]
     total: float | None
+
+
+class WeatherWindowComparison(TypedDict):
+    """Selection and independent test metrics for one history window."""
+
+    window_days: int
+    training_days: int
+    training_coverage_percent: float
+    test_training_days: int
+    test_training_coverage_percent: float
+    validation_days: int
+    validation_coverage_percent: float
+    validation_mae: float | None
+    baseline_validation_mae: float | None
+    validation_rmse: float | None
+    baseline_validation_rmse: float | None
+    validation_bias: float | None
+    baseline_validation_bias: float | None
+    test_days: int
+    test_coverage_percent: float
+    test_mae: float | None
+    baseline_test_mae: float | None
+    test_rmse: float | None
+    baseline_test_rmse: float | None
+    test_bias: float | None
+    baseline_test_bias: float | None
 
 
 def _values(raw: object, size: int, *, low: float, high: float) -> list[float | None]:
@@ -120,16 +151,113 @@ def _predict(model: HeatingModel, degrees: float) -> float:
     return model["base_kwh"] + model["kwh_per_degree_day"] * degrees
 
 
-def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
-    """Fit a heating-only degree-day model on daily nonnegative demand.
+def _residuals(
+    model: HeatingModel | None,
+    training: Sequence[tuple[float, float]],
+    observed: Sequence[tuple[float, float]],
+) -> tuple[list[float], list[float]]:
+    if model is None or not training:
+        return [], []
+    average = mean(y for _, y in training)
+    errors = [_predict(model, degrees) - value for degrees, value in observed]
+    baseline = [average - value for _, value in observed]
+    return errors, baseline
 
-    Past hourly temperatures and daily demand cover 28 UTC days; future
-    temperatures cover the following seven UTC days. No missing day is
-    filled. The first 14 days fit the weather model and constant-demand
-    baseline; the following seven select whether the weather model is useful.
-    The final seven days remain untouched for an independent comparison. If
-    validation selects the weather model, it is refit on all 28 days for the
-    forecast. This is an estimate, not a calibrated uncertainty interval.
+
+def _metrics(
+    errors: Sequence[float],
+) -> tuple[float | None, float | None, float | None]:
+    if not errors:
+        return None, None, None
+    return (
+        mean(map(abs, errors)),
+        math.hypot(*(error / math.sqrt(len(errors)) for error in errors)),
+        mean(errors),
+    )
+
+
+def _compare_window(
+    window_days: int,
+    *,
+    demand: Sequence[float | None],
+    temperatures: Sequence[float | None],
+    validation: Sequence[tuple[float, float]],
+    testing: Sequence[tuple[float, float]],
+    validation_start: int,
+    test_start: int,
+) -> WeatherWindowComparison:
+    """Measure one window on common validation and test periods."""
+    validation_span = window_days - VALIDATION_DAYS - TEST_DAYS
+    validation_from = validation_start - validation_span
+    training = _pairs(
+        demand[validation_from:validation_start],
+        temperatures[validation_from:validation_start],
+    )
+    training_coverage = len(training) / validation_span
+    selection_model = (
+        _fit(training)
+        if len(training) >= MIN_TRAIN and training_coverage >= MIN_TRAIN_COVERAGE
+        else None
+    )
+    validation_errors, validation_baseline = _residuals(
+        selection_model, training, validation
+    )
+
+    test_training_span = window_days - TEST_DAYS
+    test_training_from = test_start - test_training_span
+    test_training = _pairs(
+        demand[test_training_from:test_start],
+        temperatures[test_training_from:test_start],
+    )
+    test_training_coverage = len(test_training) / test_training_span
+    test_model = (
+        _fit(test_training)
+        if len(test_training) >= MIN_TRAIN
+        and test_training_coverage >= MIN_TRAIN_COVERAGE
+        else None
+    )
+    test_errors, test_baseline = _residuals(test_model, test_training, testing)
+    validation_mae, validation_rmse, validation_bias = _metrics(validation_errors)
+    baseline_validation_mae, baseline_validation_rmse, baseline_validation_bias = (
+        _metrics(validation_baseline)
+    )
+    test_mae, test_rmse, test_bias = _metrics(test_errors)
+    baseline_test_mae, baseline_test_rmse, baseline_test_bias = _metrics(test_baseline)
+    return {
+        "window_days": window_days,
+        "training_days": len(training),
+        "training_coverage_percent": training_coverage * 100,
+        "test_training_days": len(test_training),
+        "test_training_coverage_percent": test_training_coverage * 100,
+        "validation_days": len(validation_errors),
+        "validation_coverage_percent": len(validation_errors) / VALIDATION_DAYS * 100,
+        "validation_mae": validation_mae,
+        "baseline_validation_mae": baseline_validation_mae,
+        "validation_rmse": validation_rmse,
+        "baseline_validation_rmse": baseline_validation_rmse,
+        "validation_bias": validation_bias,
+        "baseline_validation_bias": baseline_validation_bias,
+        "test_days": len(test_errors),
+        "test_coverage_percent": len(test_errors) / TEST_DAYS * 100,
+        "test_mae": test_mae,
+        "baseline_test_mae": baseline_test_mae,
+        "test_rmse": test_rmse,
+        "baseline_test_rmse": baseline_test_rmse,
+        "test_bias": test_bias,
+        "baseline_test_bias": baseline_test_bias,
+    }
+
+
+def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
+    """Compare heating models on shared validation and independent test weeks.
+
+    Daily demand and hourly temperatures can cover up to 379 UTC days. Each
+    available 28, 90, 180, or 365-day window ends before the same seven-day
+    validation and seven-day test periods. The validation week selects a
+    window only when its weather model beats the constant-demand baseline;
+    the final week never affects that choice. A validated model is refit on
+    the selected number of most recent days for the seven-day forecast. Missing
+    values are never filled. This is an estimate, not a calibrated interval.
 
     Raises:
         InputError: The input lengths or heating base temperature are invalid.
@@ -141,46 +269,79 @@ def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
         or not 5 <= base <= 30
     ):
         raise InputError("Expected heating base temperature between 5 and 30 C")
-    demand = _values(data.get("demand"), HISTORY_DAYS, low=0, high=1e9)
+    raw_demand = data.get("demand")
+    if not isinstance(raw_demand, list):
+        raise InputError(
+            f"Expected between {HISTORY_DAYS} and {MAX_HISTORY_DAYS} demand values"
+        )
+    raw_demand_values = cast(list[object], raw_demand)
+    if not HISTORY_DAYS <= len(raw_demand_values) <= MAX_HISTORY_DAYS:
+        raise InputError(
+            f"Expected between {HISTORY_DAYS} and {MAX_HISTORY_DAYS} demand values"
+        )
+    history_days = len(raw_demand_values)
+    demand = _values(raw_demand_values, history_days, low=0, high=1e9)
     past = _degree_days(
-        _values(data.get("past_c"), HISTORY_DAYS * HOURS, low=-90, high=65), base
+        _values(data.get("past_c"), history_days * HOURS, low=-90, high=65), base
     )
     future = _degree_days(
         _values(data.get("future_c"), TEST_DAYS * HOURS, low=-90, high=65), base
     )
-    selection_training = _pairs(
-        demand[:SELECTION_TRAIN_DAYS], past[:SELECTION_TRAIN_DAYS]
+    validation_start = history_days - VALIDATION_DAYS - TEST_DAYS
+    test_start = history_days - TEST_DAYS
+    validation = _pairs(
+        demand[validation_start:test_start], past[validation_start:test_start]
     )
-    selection = _pairs(
-        demand[SELECTION_TRAIN_DAYS:-TEST_DAYS],
-        past[SELECTION_TRAIN_DAYS:-TEST_DAYS],
+    testing = _pairs(demand[test_start:], past[test_start:])
+    comparisons = [
+        _compare_window(
+            window_days,
+            demand=demand,
+            temperatures=past,
+            validation=validation,
+            testing=testing,
+            validation_start=validation_start,
+            test_start=test_start,
+        )
+        for window_days in WEATHER_WINDOWS
+        if window_days <= history_days
+    ]
+    candidates = [
+        row
+        for row in comparisons
+        if row["validation_mae"] is not None
+        and row["baseline_validation_mae"] is not None
+    ]
+    best = (
+        min(candidates, key=lambda row: (row["validation_mae"], row["window_days"]))
+        if candidates
+        else None
     )
-    training = _pairs(demand[:-TEST_DAYS], past[:-TEST_DAYS])
-    testing = _pairs(demand[-TEST_DAYS:], past[-TEST_DAYS:])
-    selection_model = _fit(selection_training)
-    selection_errors: list[float] = []
-    selection_baseline: list[float] = []
-    if selection_model is not None and selection_training:
-        selection_average = mean(y for _, y in selection_training)
-        selection_errors = [
-            _predict(selection_model, degrees) - observed
-            for degrees, observed in selection
-        ]
-        selection_baseline = [selection_average - observed for _, observed in selection]
-    validated = len(selection_errors) >= MIN_TEST and mean(
-        map(abs, selection_errors)
-    ) <= mean(map(abs, selection_baseline))
+    best_window = best["window_days"] if best else None
+    selected_window = (
+        best_window
+        if best
+        and best["validation_days"] >= MIN_TEST
+        and best["validation_mae"] is not None
+        and best["baseline_validation_mae"] is not None
+        and best["validation_mae"] <= best["baseline_validation_mae"]
+        else None
+    )
+    selection_training_days = best["training_days"] if best else 0
+    test_training_days = best["test_training_days"] if best else 0
 
-    # This final week is measured after selection and does not decide whether
-    # the model is enabled.
-    held_out = _fit(training)
-    errors: list[float] = []
-    baseline: list[float] = []
-    if held_out is not None and testing:
-        average = mean(y for _, y in training)
-        errors = [_predict(held_out, x) - y for x, y in testing]
-        baseline = [average - y for _, y in testing]
-    model = _fit(_pairs(demand, past)) if held_out is not None and validated else None
+    forecast_pairs = (
+        _pairs(demand[-selected_window:], past[-selected_window:])
+        if selected_window
+        else []
+    )
+    model = (
+        _fit(forecast_pairs)
+        if selected_window
+        and len(forecast_pairs) / selected_window >= MIN_TRAIN_COVERAGE
+        else None
+    )
+    forecast_window = selected_window if model is not None else None
     predictions = [
         _predict(model, x) if model is not None and x is not None else None
         for x in future
@@ -194,26 +355,21 @@ def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
     ]
     return {
         "model": model,
-        "train_days": len(training),
-        "selection_train_days": len(selection_training),
-        "selection_days": len(selection_errors),
-        "selection_mae": mean(map(abs, selection_errors)) if selection_errors else None,
-        "baseline_selection_mae": mean(map(abs, selection_baseline))
-        if selection_baseline
-        else None,
-        "test_days": len(errors),
-        "test_mae": mean(map(abs, errors)) if errors else None,
-        "baseline_mae": mean(map(abs, baseline)) if baseline else None,
-        "test_rmse": math.hypot(*(error / math.sqrt(len(errors)) for error in errors))
-        if errors
-        else None,
-        "baseline_rmse": math.hypot(
-            *(error / math.sqrt(len(baseline)) for error in baseline)
-        )
-        if baseline
-        else None,
-        "test_bias": mean(errors) if errors else None,
-        "baseline_bias": mean(baseline) if baseline else None,
+        "train_days": test_training_days,
+        "selection_train_days": selection_training_days,
+        "selection_days": best["validation_days"] if best else 0,
+        "selection_mae": best["validation_mae"] if best else None,
+        "baseline_selection_mae": best["baseline_validation_mae"] if best else None,
+        "test_days": best["test_days"] if best else 0,
+        "test_mae": best["test_mae"] if best else None,
+        "baseline_mae": best["baseline_test_mae"] if best else None,
+        "test_rmse": best["test_rmse"] if best else None,
+        "baseline_rmse": best["baseline_test_rmse"] if best else None,
+        "test_bias": best["test_bias"] if best else None,
+        "baseline_bias": best["baseline_test_bias"] if best else None,
+        "best_window_days": best_window,
+        "selected_window_days": forecast_window,
+        "window_comparisons": comparisons,
         "daily": predictions,
         "extrapolated_days": extrapolated,
         "total": sum(value for value in predictions if value is not None)

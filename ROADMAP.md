@@ -31,7 +31,7 @@ These are not claimed as tested.
 | v0.39.0 | PR #34 draft | Automated and isolated HA/UI checks passed | Simulated cross-device planning, tariff inputs and storage constraints. Merge/release approval remains separate. |
 | v0.40 | PR #35 draft | Automated and synthetic HA checks passed | Weather-model selection uses a validation week separate from its final test week; live weather retrieval remains open. |
 | v0.41 | PR #36 draft | Automated gates passed | Compare 28/90/180/365-day weather histories; live Recorder/weather retrieval and browser review remain open. |
-| v0.42 | PR #37 draft | In development | Extended the versioned EPREL snapshot from 54 to 57 models, adding complete wash-dry-cycle values and test conditions. Targeted card tests (81) and typecheck pass; current Python suite and full local gate remain blocked by Windows `fcntl`. Next: push, verify Linux CI/HACS/Hassfest, then check the package in HA. |
+| v0.42 | PR #37 draft | Automated gates passed | Extended the versioned EPREL snapshot from 54 to 57 models, adding complete wash-dry-cycle values and test conditions. Linux quality-check, HACS and Hassfest pass; local Windows pytest remains blocked by `fcntl`. Live HA installation and card display check remain open. Next: prepare an install candidate for HA validation. |
 | v0.43+ | Planned | Open | Support independent systems, preserve historical IDs through migrations, and measure real HA resource use and latency. |
 | v1.0.0 | Goal | Open | Demonstrate validated core features, accessible layouts, stable migrations and measured operational performance. Any real control requires separate approval and tested limits, override and fallback. |
 

@@ -1,0 +1,30 @@
+{
+  "candidate_commit": "6b930032db40be35cc35fc09d3cd7bcf649fe75c",
+  "qa_package_sha256": "5cd6f4c23df444fb56312ab02385452706c1902a0b4dcdfb20411a829d604960",
+  "qa_manifest_version": "0.43.0",
+  "frontend_bundle_sha256": "74ff9ff7c6c78117806bc41a125668c3881c59085363c80c1d7f8290f8808e36",
+  "environment": "isolated QEMU Home Assistant OS 18.4",
+  "core_version": "2026.12.2",
+  "installation": {
+    "result": "passed",
+    "checks": [
+      "candidate archive SHA-256 verified before transfer",
+      "manifest version 0.43.0 verified in the guest stage",
+      "frontend bundle SHA-256 verified in the guest stage",
+      "previous integration directory preserved at /mnt/data/ha-eco-acceptance/integration-before-v043",
+      "Home Assistant Core restarted and API returned successfully",
+      "HA Eco config entry state is loaded"
+    ]
+  },
+  "multi_system_runtime": {
+    "result": "not_exercised",
+    "reason": "The isolated instance has only a synthetic grid-import source and no individual device-consumption meters; HA Eco reports no available heat-pump or wallbox category, so separate systems cannot be configured in this fixture.",
+    "observed_entry_subentries": 0,
+    "observed_areas": ["household", "grid", "other"]
+  },
+  "limitations": [
+    "This is a QA-only package with a manifest-version cache bust; repository release version files remain 0.38.2.",
+    "No browser rendering or real household device behavior was tested.",
+    "The previous integration backup remains available for rollback."
+  ]
+}

@@ -1,5 +1,21 @@
 # Home Assistant acceptance for v0.38
 
+## v0.43 multi-system candidate installation
+
+The QA-only archive for candidate `6b93003` (SHA-256
+`5cd6f4c23df444fb56312ab02385452706c1902a0b4dcdfb20411a829d604960`) was
+installed in isolated HA OS 18.4 / Core 2026.12.2. The package and frontend
+bundle hashes were verified in the guest; Core restarted and the HA Eco entry
+loaded. The previous integration directory is preserved at
+`/mnt/data/ha-eco-acceptance/integration-before-v043`.
+
+This instance has only a synthetic grid-import source and no individual device
+meters. The live multi-heat-pump/wallbox flow and resulting areas could not be
+exercised there. The exact observed state and limitation are recorded in
+[`v043-6b93003-ha.json`](evidence/v043-6b93003-ha.json). Automated Linux CI
+passed the multi-system tests; this installation smoke is not reported as a
+practical multi-system acceptance.
+
 Use a disposable Home Assistant instance with the Energy dashboard configured.
 Record its Core version and the package SHA-256 and commit before installation.
 For the upgrade, configure v0.37.1 first and take a snapshot of the config

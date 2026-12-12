@@ -518,6 +518,7 @@ const ANALYTICS_STYLE = `
 
 function areaIcon(id, kind) {
   if (kind === "battery") return "mdi:battery-high";
+  if (kind === "solar") return "mdi:solar-power";
   return ({ household: "mdi:home-lightning-bolt-outline", grid: "mdi:transmission-tower", solar: "mdi:solar-power", heat_pump: "mdi:heat-pump-outline", wallbox: "mdi:car-electric-outline" })[id] || "mdi:power-plug-outline";
 }
 
@@ -920,7 +921,7 @@ function register() {
       navigation.setAttribute("aria-label", t.areaNavigation);
       const navigationAreas = this._areas.filter((item) =>
         ["household", "grid", "solar", "battery", "heat_pump", "wallbox"].includes(item.id) ||
-        item.kind === "battery",
+        ["battery", "solar"].includes(item.kind),
       );
       for (const item of navigationAreas) {
         const button = el("button");
@@ -981,7 +982,8 @@ function register() {
       textInput(t.profileUnit, this._quantityUnit, 40, (v) => { this._quantityUnit = v; invalidateAnalysis(); });
       if (area?.kind === "device") numeric(t.operationThreshold, this._operationThreshold, (v) => { this._operationThreshold = v; invalidateSupplements(); });
       const heating = ["energy", "heat"].includes(this._figure) &&
-        !["solar", "grid", "wallbox"].includes(this._area) && area?.kind !== "battery";
+        !["solar", "grid", "wallbox"].includes(this._area) &&
+        !["battery", "solar"].includes(area?.kind);
       if (heating) {
         textInput(t.weatherSensor, this._weatherSensor, 255, (v) => { this._weatherSensor = v; invalidateSupplements(); });
         textInput(t.weatherEntity, this._weatherEntity, 255, (v) => { this._weatherEntity = v; invalidateSupplements(); });

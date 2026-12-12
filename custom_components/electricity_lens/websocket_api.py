@@ -64,6 +64,7 @@ from .sources import (
     Battery,
     EnergyInterfaceError,
     EnergySetup,
+    SolarSource,
     async_get_energy_setup,
     async_hourly_changes,
     async_power_changes,
@@ -74,6 +75,7 @@ from .sources import (
     device_identity,
     household_statistic_id,
     saving_statistic_id,
+    solar_area_id,
 )
 from .weather_model import weather_estimate
 
@@ -204,6 +206,31 @@ async def async_figures(
                 and bool(pv_entries[0][1].total_investment),
             }
         )
+        solar_sources = setup.solar_sources or tuple(
+            SolarSource(statistic) for statistic in setup.solar
+        )
+        if len(solar_sources) > 1:
+            source_names = [
+                source.name
+                or (
+                    state.name
+                    if (state := hass.states.get(source.stat)) is not None
+                    else source.stat
+                )
+                for source in solar_sources
+            ]
+            for source, display_name in zip(solar_sources, source_names, strict=True):
+                label = display_name
+                if source_names.count(display_name) > 1:
+                    label = f"{display_name} · {source.stat}"
+                areas.append(
+                    area(
+                        "solar",
+                        solar_area_id(source),
+                        label,
+                        energy=[source.stat],
+                    )
+                )
     parents = {device.stat: device.included_in for device in setup.devices}
     power = {device.stat: device.power for device in setup.devices if device.power}
     for category, entries in categories.items():

@@ -22,6 +22,7 @@ from custom_components.electricity_lens.sources import (
     EnergyInterfaceError,
     EnergySetup,
     GridSource,
+    SolarSource,
     async_best_day,
     async_end_of_data,
     async_first_hour,
@@ -37,11 +38,22 @@ from custom_components.electricity_lens.sources import (
     cost_stat,
     parse_preferences,
     saving_statistic_id,
+    solar_area_id,
     statistic_category,
     statistic_namespace,
 )
 
 from .conftest import PREFS, import_hourly, import_hourly_mean
+
+
+def test_solar_area_ids_follow_production_statistic() -> None:
+    """Solar analytics identities remain stable when their display names change."""
+    source = SolarSource("sensor.solar_roof", "Roof")
+    renamed = SolarSource("sensor.solar_roof", "House roof")
+    other = SolarSource("sensor.solar_garage", "Roof")
+
+    assert solar_area_id(source) == solar_area_id(renamed)
+    assert solar_area_id(source) != solar_area_id(other)
 
 
 def test_battery_area_ids_follow_meter_pair_not_display_name() -> None:
@@ -220,6 +232,35 @@ def test_parse_legacy_grid_and_battery() -> None:
     assert setup.batteries[0].charge_stat == "sensor.charge"
     assert setup.batteries[0].name == "Home battery"
     assert setup.devices[0].included_in == "sensor.hp"
+
+
+def test_parse_named_solar_sources() -> None:
+    """Keep the Energy dashboard's PV names beside their separate statistics."""
+    setup = parse_preferences(
+        {
+            "energy_sources": [
+                {
+                    "type": "solar",
+                    "name": "Roof east",
+                    "stat_energy_from": "sensor.roof_east",
+                    "config_entry_solar_forecast": None,
+                },
+                {
+                    "type": "solar",
+                    "name": "Garage roof",
+                    "stat_energy_from": "sensor.garage_roof",
+                    "config_entry_solar_forecast": None,
+                },
+            ],
+            "device_consumption": [],
+        }
+    )
+
+    assert setup.solar == ("sensor.roof_east", "sensor.garage_roof")
+    assert setup.solar_sources == (
+        SolarSource("sensor.roof_east", "Roof east"),
+        SolarSource("sensor.garage_roof", "Garage roof"),
+    )
 
 
 def test_parse_power_sensors() -> None:

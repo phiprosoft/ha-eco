@@ -257,6 +257,12 @@ scenario buttons, compact input groups and prominent results. Existing
 standalone cards use the same presentation. A manually taken-over dashboard
 keeps its stored layout; only strategy-managed views receive the new layout.
 
+When Home Assistant's energy dashboard has multiple solar production sources,
+the analytics card offers each source separately and keeps the existing total
+solar area. Home Assistant does not expose self-consumption and grid export by
+individual PV source, so savings and battery contributions remain household
+totals instead of being assigned to a plant without supporting measurements.
+
 Each available analysis figure also registers an optional seven-day forecast
 sensor. Enable the desired entities on the HA Eco integration page to use
 them in automations. They are disabled by default, poll at most hourly when

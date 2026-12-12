@@ -79,6 +79,20 @@ class Battery:
     name: str | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class SolarSource:
+    """One solar production source in the energy dashboard."""
+
+    stat: str
+    name: str | None = None
+
+
+def solar_area_id(source: SolarSource) -> str:
+    """Return a stable analytics area ID for one solar production statistic."""
+    suffix = hashlib.sha256(source.stat.encode()).hexdigest()[:12]
+    return f"solar_{suffix}"
+
+
 def battery_area_id(battery: Battery) -> str:
     """Return a stable analytics area ID for one energy-dashboard battery."""
     identity = f"{battery.discharge_stat}\0{battery.charge_stat}"
@@ -130,6 +144,8 @@ class EnergySetup:
     """Power sensors of the PV plants."""
     battery_power: tuple[str, ...] = ()
     """Power sensors of the batteries, positive while discharging."""
+    solar_sources: tuple[SolarSource, ...] = ()
+    """Individually named PV production sources, where HA provides names."""
 
     @property
     def priced_grids(self) -> tuple[GridSource, ...]:
@@ -206,6 +222,7 @@ def parse_preferences(prefs: Mapping[str, Any] | None) -> EnergySetup:
     try:
         grids: list[GridSource] = []
         solar: list[str] = []
+        solar_sources: list[SolarSource] = []
         batteries: list[Battery] = []
         forecasts: list[str] = []
         # Home Assistant keeps each source's power in stat_rate with one sign
@@ -224,7 +241,12 @@ def parse_preferences(prefs: Mapping[str, Any] | None) -> EnergySetup:
                 case "grid":
                     grids.append(_grid_from_unified(source))
                 case "solar":
-                    solar.append(source["stat_energy_from"])
+                    statistic = source["stat_energy_from"]
+                    solar.append(statistic)
+                    name = source.get("name")
+                    solar_sources.append(
+                        SolarSource(statistic, name if isinstance(name, str) else None)
+                    )
                     forecasts.extend(source.get("config_entry_solar_forecast") or ())
                 case "battery":
                     name = source.get("name")
@@ -261,6 +283,7 @@ def parse_preferences(prefs: Mapping[str, Any] | None) -> EnergySetup:
         grid_power=tuple(power["grid"]),
         solar_power=tuple(power["solar"]),
         battery_power=tuple(power["battery"]),
+        solar_sources=tuple(solar_sources),
     )
 
 

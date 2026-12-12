@@ -666,6 +666,87 @@ async def test_analytics_exposes_each_battery_and_keeps_aggregate(
     assert response["result"]["next_week_total"] == pytest.approx(42)
 
 
+@pytest.mark.usefixtures("energy")
+async def test_analytics_exposes_each_pv_source_and_keeps_aggregate(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Solar analysis separates production meters and preserves their total."""
+    sources = [
+        {
+            "type": "solar",
+            "name": "Main roof",
+            "stat_energy_from": "sensor.solar",
+            "config_entry_solar_forecast": None,
+        },
+        {
+            "type": "solar",
+            "name": "Garage roof",
+            "stat_energy_from": "sensor.solar_garage",
+            "config_entry_solar_forecast": None,
+        },
+    ]
+    await set_energy_prefs(
+        hass,
+        {
+            **PREFS,
+            "energy_sources": [
+                source
+                for source in PREFS["energy_sources"]
+                if source["type"] != "solar"
+            ]
+            + sources,
+        },
+    )
+    await setup_entry(hass, make_entry())
+
+    figures = await _figures(hass, hass_ws_client)
+    pv_areas = [
+        area for area in figures["result"]["analytics_areas"] if area["kind"] == "solar"
+    ]
+    aggregate = next(area for area in pv_areas if area["id"] == "solar")
+    individual = {area["name"]: area for area in pv_areas if area["id"] != "solar"}
+    assert aggregate["figures"] == ["energy"]
+    assert set(individual) == {"Main roof", "Garage roof"}
+    assert len({area["id"] for area in individual.values()}) == 2
+
+    requested: list[str] = []
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        requested.extend(ids)
+        return {
+            statistic: {start + hour * 3600: 0.25 for hour in range(672)}
+            for statistic in ids
+        }
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        aggregate_response = await _analytics(hass, hass_ws_client, "solar", "energy")
+
+    assert aggregate_response["success"]
+    assert requested == ["sensor.solar", "sensor.solar_garage"]
+    assert aggregate_response["result"]["next_week_total"] == pytest.approx(84)
+
+    requested.clear()
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await _analytics(
+            hass,
+            hass_ws_client,
+            individual["Garage roof"]["id"],
+            "energy",
+        )
+
+    assert response["success"]
+    assert requested == ["sensor.solar_garage"]
+    assert response["result"]["next_week_total"] == pytest.approx(42)
+
+
 async def test_decision_command(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:

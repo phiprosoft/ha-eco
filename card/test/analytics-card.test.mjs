@@ -40,6 +40,34 @@ test("battery analysis requests the selected battery statistics", async () => {
   }
 });
 
+test("PV analytics requests the selected production source", async () => {
+  const definitions = new Map();
+  const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
+  globalThis.HTMLElement = class { attachShadow() { this.shadowRoot = {}; } };
+  globalThis.customElements = registry;
+  globalThis.window = { customElements: registry, setInterval: () => 1 };
+  globalThis.document = { documentElement: { lang: "en" } };
+  try {
+    await import("../src/ha-eco-analytics.mjs?solar-selection-test");
+    const AnalyticsCard = definitions.get("ha-eco-analytics-card");
+    AnalyticsCard.prototype._render = () => {};
+    const card = new AnalyticsCard();
+    card.setConfig({ area: "solar_ab12", figure: "energy" });
+    card._areas = [{ id: "solar_ab12", name: "Garage roof", kind: "solar", figures: ["energy"] }];
+    let request;
+    card._hass = { callWS: async (value) => {
+      request = value;
+      return { daily_history: [1], history_start: "2026-01-01", forecast_start: "2026-01-02" };
+    } };
+    await card._load();
+    assert.equal(request.area, "solar_ab12");
+    assert.equal(request.figure, "energy");
+    assert.equal(card._status, "");
+  } finally {
+    delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
+  }
+});
+
 test("forecast series retain missing values, including a single missing hour", () => {
   for (const values of [[null], [0, null, -0.1]]) {
     assert.deepEqual(parseSeries(serializeSeries(values)), values);
@@ -222,7 +250,10 @@ test("editing analysis inputs removes stale results and disables export", async 
     const card = new AnalyticsCard();
     card.setConfig({ area: "household", figure: "energy" });
     card._hass = { language: "en" };
-    card._areas = [{ id: "household", name: "Household", figures: ["energy"] }];
+    card._areas = [
+      { id: "household", name: "Household", figures: ["energy"] },
+      { id: "solar_ab12", name: "Garage roof", kind: "solar", figures: ["energy"] },
+    ];
     card._status = "error";
     card._render();
     let nodes = descendants(card.shadowRoot);
@@ -239,6 +270,8 @@ test("editing analysis inputs removes stale results and disables export", async 
     nodes = descendants(card.shadowRoot);
     const nav = nodes.find((node) => node.tag === "nav");
     assert.equal(nav.childNodes[0].attributes["aria-pressed"], "true");
+    assert.equal(nav.childNodes[1].childNodes[0].attributes.icon, "mdi:solar-power");
+    assert.equal(nav.childNodes[1].childNodes[1].textContent, "Garage roof");
     const coverageMeter = nodes.find((node) => node.attributes.role === "meter");
     assert.equal(coverageMeter.attributes["aria-valuenow"], "100");
     assert.ok(nodes.some((node) => node.className === "outlook-row"));

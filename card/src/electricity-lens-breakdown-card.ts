@@ -214,7 +214,14 @@ export class ElectricityLensBreakdownCard extends PeriodSumsCard {
 
   /** Whether the compared period is there to show. */
   private get _compared(): boolean {
-    return this._sums?.compare !== undefined;
+    const compared = this._sums?.compare;
+    return compared !== undefined && this._requiredIds().every((id) => compared[id] !== undefined);
+  }
+
+  private _requiredIds(): string[] {
+    return this._byStatistics
+      ? (this._config.statistics ?? []).map((item) => item.statistic)
+      : this._series().flatMap((series) => [...series.plus, ...series.minus]);
   }
 
   /** The entity behind statistics, if they are one entity's. */
@@ -301,7 +308,8 @@ export class ElectricityLensBreakdownCard extends PeriodSumsCard {
           const solar = of("solar");
           const cheap = of("cheap");
           const expensive = of("expensive");
-          part.energy = energy;
+          const available = (key: string) => (area.statistics[key] ?? []).every((id) => this._sums?.values?.[id] !== undefined);
+          if (available("energy")) part.energy = energy;
           // A bar of money splits by money: a kWh of solar power costs far less.
           const money = this._figure === "cost";
           const sources = {
@@ -309,7 +317,7 @@ export class ElectricityLensBreakdownCard extends PeriodSumsCard {
             cheap: money ? of("cheap_cost") : cheap,
             expensive: money ? of("expensive_cost") : expensive,
           };
-          part.mix = [
+          if ((money ? ["cost", "solar_cost", "cheap_cost", "expensive_cost"] : ["energy", "solar", "cheap", "expensive"]).every(available)) part.mix = [
             { source: "solar", color: colors.solar, value: sources.solar },
             { source: "cheap", color: colors.cheap, value: sources.cheap },
             {
@@ -533,6 +541,8 @@ export class ElectricityLensBreakdownCard extends PeriodSumsCard {
     else if (missing) body = html`<p class="summary">${t(this._info === null ? "editor_not_loaded" : "figures_unavailable")}</p>`;
     else if (this._sums && !this._sums.values) body = html`<p class="summary">${t("figures_failed")}</p>`;
     else if (!this._sums) body = html`<p class="summary">${t("loading")}</p>`;
+    else if (this._requiredIds().some((id) => this._sums?.values?.[id] === undefined))
+      body = html`<p class="summary">${t("figures_unavailable")}</p>`;
     else if (this._sharesProblem()) body = html`<p class="summary">${this._sharesProblem()}</p>`;
     else if (total <= 0) body = html`<p class="summary">${t("history_empty_figure")}</p>`;
     else body = display === "bars" ? this._bars(parts) : this._ring(this._occurring(parts));
@@ -541,6 +551,7 @@ export class ElectricityLensBreakdownCard extends PeriodSumsCard {
         <h2 class="title">${this._title()}</h2>
       </div>
       ${body}
+      ${this._sums?.compare && !this._compared ? html`<p class="summary">${t("breakdown_compare_missing")}</p>` : nothing}
     </ha-card>`;
   }
 

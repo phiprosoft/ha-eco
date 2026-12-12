@@ -383,10 +383,13 @@ export class ElectricityLensFiguresCard extends LensCard {
     });
   }
 
-  private _sum(ids: string[] | undefined): number {
+  private _sum(ids: string[] | undefined): number | null {
+    if (!ids?.length) return null;
     let total = 0;
-    for (const id of ids ?? []) {
-      for (const row of this._rows(id)) total += row.change ?? 0;
+    for (const id of ids) {
+      const rows = this._rows(id).filter((row) => row.change != null);
+      if (!rows.length) return null;
+      for (const row of rows) total += row.change ?? 0;
     }
     return total;
   }

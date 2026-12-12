@@ -257,6 +257,22 @@ scenario buttons, compact input groups and prominent results. Existing
 standalone cards use the same presentation. A manually taken-over dashboard
 keeps its stored layout; only strategy-managed views receive the new layout.
 
+For additive figures, select **Compare seasonal forecast (2 years)** to request
+an optional 757-day history analysis. HA Eco compares weekday averages over 28,
+90, 180 and 365 days with a 52-week adjusted model. It selects a longer model
+only when rolling validation beats the 28-day baseline by at least 5%; the final
+28 days remain an independent test. The result shows test errors, data coverage
+and empirical interval coverage. Ratio figures keep their existing analysis.
+This additional Recorder read runs only when selected. At least 757 calendar
+days and 26 complete validation weeks are required; missing hours remain
+missing. CSV and JSON exports include the optional forecast when available.
+
+When Home Assistant's energy dashboard has multiple solar production sources,
+the analytics card offers each source separately and keeps the existing total
+solar area. Home Assistant does not expose self-consumption and grid export by
+individual PV source, so savings and battery contributions remain household
+totals instead of being assigned to a plant without supporting measurements.
+
 Each available analysis figure also registers an optional seven-day forecast
 sensor. Enable the desired entities on the HA Eco integration page to use
 them in automations. They are disabled by default, poll at most hourly when
@@ -355,6 +371,16 @@ requires all seven daily totals. Sparse statistics may therefore not yield a
 forecast. Energy is in kWh, costs in the configured currency and distance in
 km. UTC day boundaries can differ from local day boundaries.
 
+An additive request may include `"long_term": true` to compare the 28-, 90-,
+180- and 365-day weekday means with the 52-week adjusted model. This reads 757
+days, uses up to 52 rolling validation weeks, requires at least 26 complete
+common validation weeks, and keeps the final 28 days as an independent test.
+`long_term` in the response includes the selected seven-day forecast, MAE, RMSE,
+bias, baseline metrics, history coverage and empirical 90% interval coverage.
+Longer models need at least a 5% validation MAE improvement. Ratio figures do
+not support this option. Requests without the flag keep their existing 28-day
+Recorder read.
+
 The command also supports ratios of sums where the relevant statistics exist:
 `cop`, `cost_per_kwh`, `heat_price`, `kwh_per_100km`,
 `cost_per_100km`, `solar_share` and `battery_throughput_ratio`
@@ -445,18 +471,27 @@ for cooling, or provide calibrated confidence intervals.
 
 ### Source-checked energy-label references
 
-Individual device energy analysis offers an offline EPREL catalogue snapshot
-of 54 exact models (14 washing machines, 10 dishwashers, 11 tumble dryers and
-19 fridges).
-Each record includes the original supplier-declared value, model, capacity,
-test basis, class, source document and verification date. The backend decision
-modes `reference_catalog` (optional search `query`) and `compare_reference`
-(exact `id`, optional `observed` complete-week kWh and confirmed `cycles`
+Individual device energy analysis offers an offline catalogue snapshot of 63
+references: 57 EPREL manufacturer declarations and six independent laboratory
+measurements across five washer model identities (20 washing-machine
+references, 3 washer-dryers, 10 dishwashers, 11 tumble dryers and 19 fridges).
+The versioned snapshot lives in `custom_components/electricity_lens/data/`;
+`references.schema.json` defines its record format. The current snapshot
+contains manufacturer declarations; the schema also supports independent
+measurements with their own source and test conditions. Each record includes
+the value, unit, model, capacity, test basis and conditions, source type,
+source link and verification date. Manufacturer declarations also include the
+applicable EU regulation and class. Validity dates remain explicitly unknown
+unless the source establishes them. The backend decision
+mode `reference_catalog` (optional search `query`, returns `catalog_version`)
+and `compare_reference` (exact `id`, optional `observed` complete-week kWh and confirmed `cycles`
 for cycle-based labels) expose the catalogue and comparable weekly estimates.
 The fridge annual label is scaled by 7/365. Cycle-based comparisons require
 the actual number of comparable eco cycles, not estimated operating periods.
 Washer declarations combine full and partial loads under standardized test
-conditions; they are not a measured value for each individual wash. Dryer
+conditions; they are not a measured value for each individual wash.
+Washer-dryer values represent one complete wash-and-dry cycle at the declared
+full/half load combination; confirm that the monitored cycle matches. Dryer
 declarations are weighted per drying cycle under standardized test
 conditions. Refrigerator annual values are evenly distributed references, not
 measured or seasonally adjusted weekly forecasts.
@@ -466,10 +501,16 @@ energy meter's registered device has a unique exact manufacturer/model match
 and proposes it. Confirm the model and that the meter measures that appliance;
 smart-plug metadata may describe the plug instead. External statistics and
 unlinked or ambiguous registry entries yield no proposal. Manual selection
-remains available, with a filter for brand, model or EPREL registration number.
+remains available, with a filter for brand, model or reference ID.
 The selected model remains visible while filtering. The comparison can populate the existing weekly reference
-and source fields, then be saved as a local profile. No automatic market-wide
-ranking, independent lab verification, or live EPREL synchronization.
+and source fields, then be saved as a local profile. Independent washer values
+come from the LARCO v6 dataset and its accompanying article; they are weighted
+Eco 40–60 measurements calculated from full and partial loads. The rated-load
+test used capacity minus 1 kg, and measurements were made at 16 ±2 °C and
+31 ±2 °C, rather than the regulation's 20 ±2 °C condition. Two KUBO units share
+one model identity and therefore remain ambiguous for automatic matching.
+Dataset attribution and license details are in [NOTICE](NOTICE.md). There is
+no automatic market-wide ranking or live EPREL synchronization.
 The `match_reference` decision mode accepts explicit `brand` and `model`
 strings and returns a candidate only for a unique exact catalogue match
 (case and repeated whitespace are ignored; punctuation and suffixes matter).
@@ -499,8 +540,11 @@ for the 28-day period, before annual maintenance (`annual_cost`). Annual
 net savings assume a constant rate; an optional `investment` gives simple
 payback. No savings are inferred from charge/discharge totals. The card
 supports YAML defaults with a `battery_` prefix for these optional inputs.
-The battery analysis currently covers all configured batteries together;
-supply aggregate usable capacity and representative aggregate SOC.
+When several batteries are configured in the Home Assistant energy dashboard,
+the card offers an analysis for each battery as well as a combined analysis.
+Capacity, boundary SOC, saving and investment inputs apply to the selected
+analysis; use aggregate values for the combined analysis and battery-specific
+values for an individual one.
 
 ### Device operating periods
 
@@ -1060,6 +1104,10 @@ They appear in Home Assistant's statistics pickers, for example in the
 | `electricity_lens:heat_pump_heat`, `…heat_pump_alternative_cost`, `…heat_pump_solar_saving` | The heat pump's heat (measured or estimated), what the former heating would have cost for it, and what its solar power adds to its saving |
 | `electricity_lens:wallbox_distance`, `…wallbox_alternative_cost`, `…wallbox_solar_saving` | The distance charged, what a combustion car would have paid for fuel, and what its solar power adds to its saving |
 
+Each additional heat pump or electric car has its own category statistics with
+its stable system ID in the statistic name. The first system keeps the existing
+IDs, and removing another system does not rename its statistics.
+
 Energy is in kWh, money in your currency. Hours in which a figure did not
 change are not stored; statistics cards carry the sum over them.
 
@@ -1072,10 +1120,15 @@ change are not stored; statistics cards carry the sum over them.
 | Standing charge | A new standing charge applies from the next full hour. |
 | Recompute | Computes everything again with the current data, the household and all categories, for example after you fixed a wrong reading in the statistics. All values stay. |
 
-Categories are config subentries. On the integration page each category has
-**Reconfigure** and **Delete**, and there are buttons to add the categories not
-set up yet; they lead through the same steps as the setup. **Reconfigure**
-opens a menu:
+Categories are config subentries. On the integration page each system has
+**Reconfigure** and **Delete**. Add buttons start the same setup steps; you may
+add more heat pumps and electric cars when they have separate meters.
+**Reconfigure** opens a menu:
+
+Add a separate heat-pump or electric-car subentry for each independently
+metered system. A device meter can belong to only one system. Home Assistant's
+energy dashboard exposes solar production and battery flow as household totals,
+so HA Eco keeps those in one PV subentry.
 
 | Option | What it does |
 |---|---|

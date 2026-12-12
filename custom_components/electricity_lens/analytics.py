@@ -5,9 +5,10 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from statistics import mean
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 from .adaptive import AdaptiveForecast, adaptive_forecast
+from .long_term import LongTermForecast
 
 HOURS_PER_DAY = 24
 DAYS_PER_WEEK = 7
@@ -57,16 +58,19 @@ class Analytics(TypedDict):
     scenario_30_days: float | None
     scenario_365_days: float | None
     adaptive: AdaptiveForecast | None
+    long_term: LongTermForecast | None
+    long_term_unavailable_reason: Literal["history", "coverage"] | None
 
 
 def hourly_totals(
     series: Mapping[str, Mapping[float, float]],
     ids: Sequence[str],
     start: float,
+    days: int = HISTORY_DAYS,
 ) -> list[float | None]:
-    """Align four weeks of statistics without replacing missing data by zero."""
+    """Align hourly statistics without replacing missing data by zero."""
     totals: list[float | None] = []
-    for index in range(HISTORY_DAYS * HOURS_PER_DAY):
+    for index in range(days * HOURS_PER_DAY):
         hour = start + index * HOUR
         values = [series.get(stat_id, {}).get(hour) for stat_id in ids]
         if values and all(
@@ -91,6 +95,11 @@ def _daily(hours: Sequence[float | None]) -> list[float | None]:
         _complete_sum(hours[index : index + HOURS_PER_DAY])
         for index in range(0, len(hours), HOURS_PER_DAY)
     ]
+
+
+def daily_totals(hours: Sequence[float | None]) -> list[float | None]:
+    """Sum complete UTC days while preserving missing hourly data."""
+    return _daily(hours)
 
 
 def _clean(hours: Sequence[float | None]) -> list[float | None]:
@@ -374,6 +383,8 @@ def _summarize(
         "scenario_30_days": _scenario(total, 30) if additive else None,
         "scenario_365_days": _scenario(total, 365) if additive else None,
         "adaptive": adaptive_forecast(days) if additive else None,
+        "long_term": None,
+        "long_term_unavailable_reason": None,
     }
 
 

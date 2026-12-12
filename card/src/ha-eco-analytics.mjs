@@ -27,14 +27,16 @@ const EN = {
   operationDuration: "Average duration", operationIdle: "Average idle power", operationActive: "Active hours",
   operationIdleHours: "Observed idle hours",
   operationIdleEnergy: "Observed idle energy",
-  catalogSearch: "Filter by brand, model or EPREL number",
+  catalogSearch: "Filter by brand, model or reference ID",
+  catalogIndependent: "Independent measurement",
+  catalogConditions: "Test conditions",
   catalogSearchNote: "The selected model remains visible while filtering.",
   catalogSearchNone: "No models match the filter.",
-  labelAnnual: "Annual label value", labelWasher: "Eco 40–60 programme, weighted loads", labelDishwasher: "Eco programme, cold water", labelDryer: "Weighted drying cycle", labelCycleUnit: "kWh/cycle",
+  labelAnnual: "Annual label value", labelWasher: "Eco 40–60 programme, weighted loads", labelWasherDryer: "Complete wash-and-dry cycle (full and half loads)", labelDishwasher: "Eco programme, cold water", labelDryer: "Weighted drying cycle", labelCycleUnit: "kWh/cycle",
   operationIdleNote: "Idle means below the selected threshold; it can include device activity and is not necessarily avoidable standby use.",
   operationNote: "Hourly estimates only: periods must be surrounded by measured idle hours. Gaps and boundary runs are excluded. Multiple short cycles within an hour cannot be resolved.",
   operationPowerNote: "Power sensor, last 7 days: readings are weighted by time. Coverage refers to the full seven days. Gaps over 15 minutes and periods at the history boundaries are excluded. These are operating periods, not verified appliance cycles.",
-  catalogTitle: "Energy-label reference", catalogLoad: "Load references", catalogSelect: "Select exact model", catalogCycles: "Confirmed comparable cycles in last 7 days", catalogCompare: "Compare with label", catalogApply: "Apply as weekly reference", catalogExpected: "Expected weekly energy", catalogDifference: "Difference from label", catalogNote: "Supplier declarations under standardized tests, not independent measurements. Confirm the model, programme and actual cycle count. Washer values combine full and partial loads; dryer values are weighted per drying cycle; refrigerator annual values are evenly scaled to a week. Actual use and standby can differ.",
+  catalogTitle: "Appliance reference", catalogLoad: "Load references", catalogSelect: "Select exact model", catalogCycles: "Confirmed comparable cycles in last 7 days", catalogCompare: "Compare with reference", catalogApply: "Apply as weekly reference", catalogExpected: "Expected weekly energy", catalogDifference: "Difference from reference", catalogNote: "References identify supplier declarations or independent measurements and link their source. Confirm the model, programme and actual cycle count; test conditions may differ from your use. Washer values combine full and partial loads; dryer values are weighted per drying cycle; refrigerator annual values are evenly scaled to a week.",
   catalogMatch: "A registered manufacturer and model matched. Verify that the meter measures this appliance before comparing.", catalogNoMatch: "No unique registered model found. Select a model manually if known.",
   catalogMatchUnavailable: "Registered model lookup is unavailable. Select a model manually if known.",
   profileLoad: "Load profile", profileSave: "Save profile", profileDelete: "Delete profile",
@@ -50,6 +52,9 @@ const EN = {
   selectionDays: "Week 3 validation days", selectionScores: "Model validation scores", selectionModel: "Candidate model", selectionMae: "MAE per day",
   mean: "Weekday average", recent_weighted: "Recent-weighted average", last_week: "Last week",
   adaptiveNote: "Selection uses week 3, evaluation uses week 4. The standard forecast remains unchanged. Errors are compared on the same available days. Bias is forecast minus observed: positive means overestimation.",
+  longTerm: "Compare seasonal forecast (2 years)", longTermTitle: "Long-term seasonal forecast", longTermModel: "Selected model", longTermCoverage: "History coverage", longTermValidation: "Validation weeks", longTermTest: "Independent test days", longTermMae: "Selected MAE/day", longTermBaseline: "28-day baseline MAE/day", longTermInterval: "Inside empirical 90% interval", longTermNote: "Uses 757 days: up to 52 rolling validation weeks select the model, then the final 28 days evaluate it. The empirical interval is calibrated from validation errors and checked only on that final holdout. Forecasts are estimates, not guarantees.",
+  longTermUnavailableHistory: "At least 757 UTC days are needed for an independent long-term comparison.", longTermUnavailableCoverage: "There are not enough complete overlapping days to validate a long-term model. Missing readings remain missing; the forecast needs 26 complete validation weeks.",
+  longTermModels: { "28_day": "28-day weekday mean", "90_day": "90-day weekday mean", "180_day": "180-day weekday mean", "365_day": "365-day weekday mean", "52_week_adjusted": "52-week adjusted" },
   date: "Date (UTC)", actual: "Observed", predicted: "Forecast", range: "Observed range",
   note: "The forecast uses the last 28 complete UTC days. The empirical band is not a guarantee, and observed weekday ranges are descriptive only. Longer scenarios assume an unchanged weekly rate.",
   tariffSavingNote: "This is the historical tariff saving from past price levels. Its rate scenario assumes the recent weekly value continues; future prices and behavior changes are not forecast.",
@@ -120,14 +125,16 @@ const DE = {
   operationDuration: "Mittlere Dauer", operationIdle: "Mittlere Leistung in Ruhephasen", operationActive: "Aktive Stunden",
   operationIdleHours: "Erfasste Ruhestunden",
   operationIdleEnergy: "Erfasster Ruheverbrauch",
-  catalogSearch: "Nach Hersteller, Modell oder EPREL-Nummer filtern",
+  catalogSearch: "Nach Hersteller, Modell oder Referenz-ID filtern",
+  catalogIndependent: "Unabhängige Messung",
+  catalogConditions: "Prüfbedingungen",
   catalogSearchNote: "Das ausgewählte Modell bleibt beim Filtern sichtbar.",
   catalogSearchNone: "Kein Modell entspricht dem Filter.",
-  labelAnnual: "Jahreswert laut Energielabel", labelWasher: "Eco-40–60-Programm, gewichtete Beladungen", labelDishwasher: "Eco-Programm, Kaltwasseranschluss", labelDryer: "Gewichteter Trocknungszyklus", labelCycleUnit: "kWh/Zyklus",
+  labelAnnual: "Jahreswert laut Energielabel", labelWasher: "Eco-40–60-Programm, gewichtete Beladungen", labelWasherDryer: "Vollständiger Wasch- und Trockenzyklus (volle und halbe Beladung)", labelDishwasher: "Eco-Programm, Kaltwasseranschluss", labelDryer: "Gewichteter Trocknungszyklus", labelCycleUnit: "kWh/Zyklus",
   operationIdleNote: "Ruhe bedeutet unterhalb der gewählten Schwelle; darin kann Gerätebetrieb enthalten sein. Der Verbrauch ist nicht zwangsläufig vermeidbarer Standby-Verbrauch.",
   operationNote: "Stündliche Schätzung: Phasen müssen von gemessenen Ruhe-Stunden begrenzt sein. Lücken und Randphasen werden ausgeschlossen. Mehrere kurze Zyklen in einer Stunde sind nicht unterscheidbar.",
   operationPowerNote: "Leistungssensor, letzte 7 Tage: Messwerte werden zeitgewichtet. Die Datenabdeckung bezieht sich auf die vollen sieben Tage. Lücken über 15 Minuten und Phasen am Rand des Zeitraums werden ausgeschlossen. Das sind Betriebsphasen, keine bestätigten Gerätezyklen.",
-  catalogTitle: "Energielabel-Referenz", catalogLoad: "Referenzen laden", catalogSelect: "Exaktes Modell auswählen", catalogCycles: "Bestätigte vergleichbare Zyklen in den letzten 7 Tagen", catalogCompare: "Mit Energielabel vergleichen", catalogApply: "Als Wochenreferenz übernehmen", catalogExpected: "Erwarteter Wochenverbrauch", catalogDifference: "Abweichung zum Label", catalogNote: "Herstellerangaben unter standardisierten Prüfbedingungen, keine unabhängigen Messungen. Modell, Programm und tatsächliche Zyklenzahl bestätigen. Waschmaschinenwerte kombinieren volle und teilweise Beladungen; Trocknerwerte sind gewichtete Angaben je Trocknungszyklus; Kühlschrank-Jahreswerte werden gleichmäßig auf eine Woche umgerechnet. Nutzung und Standby können abweichen.",
+  catalogTitle: "Geräte-Referenz", catalogLoad: "Referenzen laden", catalogSelect: "Exaktes Modell auswählen", catalogCycles: "Bestätigte vergleichbare Zyklen in den letzten 7 Tagen", catalogCompare: "Mit Referenz vergleichen", catalogApply: "Als Wochenreferenz übernehmen", catalogExpected: "Erwarteter Wochenverbrauch", catalogDifference: "Abweichung zur Referenz", catalogNote: "Referenzen kennzeichnen Herstellerangaben oder unabhängige Messungen und verlinken ihre Quelle. Modell, Programm und tatsächliche Zyklenzahl bestätigen; Prüfbedingungen können von der Nutzung abweichen. Waschmaschinenwerte kombinieren volle und teilweise Beladungen; Trocknerwerte sind je Trocknungszyklus gewichtet; Kühlschrank-Jahreswerte werden gleichmäßig auf eine Woche umgerechnet.",
   catalogMatch: "Registrierter Hersteller und Modell stimmen überein. Vor dem Vergleich prüfen, ob der Zähler dieses Gerät misst.", catalogNoMatch: "Kein eindeutiges registriertes Modell gefunden. Ein bekanntes Modell kann manuell ausgewählt werden.",
   catalogMatchUnavailable: "Die Suche nach dem registrierten Modell ist nicht verfügbar. Ein bekanntes Modell kann manuell ausgewählt werden.",
   profileLoad: "Profil laden", profileSave: "Profil speichern", profileDelete: "Profil löschen",
@@ -143,6 +150,9 @@ const DE = {
   selectionDays: "Validierungstage Woche 3", selectionScores: "Modellvergleich in Woche 3", selectionModel: "Vergleichsmodell", selectionMae: "MAE pro Tag",
   mean: "Wochentagsmittel", recent_weighted: "Gewichtetes Mittel", last_week: "Letzte Woche",
   adaptiveNote: "Die Auswahl nutzt Woche 3, der Test Woche 4. Die Standardprognose bleibt unverändert. Fehler werden an denselben verfügbaren Tagen verglichen. Bias ist Prognose minus Messwert: positiv bedeutet Überschätzung.",
+  longTerm: "Saisonprognose vergleichen (2 Jahre)", longTermTitle: "Saisonale Langzeitprognose", longTermModel: "Gewähltes Modell", longTermCoverage: "Historische Abdeckung", longTermValidation: "Validierungswochen", longTermTest: "Unabhängige Testtage", longTermMae: "MAE des Modells/Tag", longTermBaseline: "MAE der 28-Tage-Basis/Tag", longTermInterval: "Im empirischen 90%-Intervall", longTermNote: "Nutzt 757 Tage: Bis zu 52 rollierende Validierungswochen wählen das Modell, die letzten 28 Tage prüfen es unabhängig. Das empirische Intervall wird aus Validierungsfehlern kalibriert und nur an diesem letzten Zeitraum geprüft. Prognosen sind Schätzungen, keine Garantie.",
+  longTermUnavailableHistory: "Für den unabhängigen Langzeitvergleich werden mindestens 757 UTC-Tage benötigt.", longTermUnavailableCoverage: "Es gibt nicht genügend gemeinsame vollständige Tage für die Modellprüfung. Messlücken bleiben offen; nötig sind 26 vollständige Validierungswochen.",
+  longTermModels: { "28_day": "28-Tage-Wochentagsmittel", "90_day": "90-Tage-Wochentagsmittel", "180_day": "180-Tage-Wochentagsmittel", "365_day": "365-Tage-Wochentagsmittel", "52_week_adjusted": "52-Wochen-Korrektur" },
   date: "Datum (UTC)", actual: "Ist", predicted: "Prognose", range: "Beobachtete Spanne",
   note: "Die Prognose nutzt die letzten 28 vollständigen UTC-Tage. Das empirische Band ist keine Garantie; beobachtete Wochentagsspannen sind nur beschreibend. Längere Szenarien setzen eine unveränderte Wochenrate voraus.",
   tariffSavingNote: "Das ist die Tarifersparnis aus den vergangenen Preisstufen. Das Ratenszenario schreibt den zuletzt beobachteten Wochenwert fort; künftige Preise und Verhaltensänderungen werden nicht prognostiziert.",
@@ -248,15 +258,17 @@ export function utcDay(start, offset) {
 }
 
 export function csvRows(result) {
-  const rows = ["date_utc,observed,forecast,forecast_low,forecast_high,observed_low,observed_high"];
+  const rows = ["date_utc,observed,forecast,forecast_low,forecast_high,observed_low,observed_high,long_term_forecast,long_term_low,long_term_high"];
   for (let i = 0; i < result.daily_history.length; i++) {
-    rows.push([utcDay(result.history_start, i), result.daily_history[i] ?? "", "", "", "", "", ""].join(","));
+    rows.push([utcDay(result.history_start, i), result.daily_history[i] ?? "", "", "", "", "", "", "", "", ""].join(","));
   }
   for (let i = 0; i < result.next_week.length; i++) {
     rows.push([
       utcDay(result.forecast_start, i), "", result.next_week[i] ?? "",
       result.forecast_low?.[i] ?? "", result.forecast_high?.[i] ?? "",
       result.historical_low[i] ?? "", result.historical_high[i] ?? "",
+      result.long_term?.daily?.[i] ?? "", result.long_term?.low?.[i] ?? "",
+      result.long_term?.high?.[i] ?? "",
     ].join(","));
   }
   return rows.join("\n") + "\n";
@@ -268,6 +280,13 @@ function language(hass) {
 
 function texts(hass) {
   return language(hass).startsWith("de") ? DE : EN;
+}
+
+export function referenceSourcePrefix(sourceKind, locale = "en") {
+  if (sourceKind === "independent_measurement") {
+    return locale.startsWith("de") ? "Unabhängige Messung" : "Independent measurement";
+  }
+  return "EPREL";
 }
 
 function el(tag, value, className) {
@@ -505,8 +524,10 @@ const ANALYTICS_STYLE = `
   @container(max-width:350px) { .dashboard .hero { grid-template-columns:1fr; } }
 `;
 
-function areaIcon(id) {
-  return ({ household: "mdi:home-lightning-bolt-outline", grid: "mdi:transmission-tower", solar: "mdi:solar-power", battery: "mdi:battery-high", heat_pump: "mdi:heat-pump-outline", wallbox: "mdi:car-electric-outline" })[id] || "mdi:power-plug-outline";
+function areaIcon(id, kind) {
+  if (kind === "battery") return "mdi:battery-high";
+  if (kind === "solar") return "mdi:solar-power";
+  return ({ household: "mdi:home-lightning-bolt-outline", grid: "mdi:transmission-tower", solar: "mdi:solar-power", heat_pump: "mdi:heat-pump-outline", wallbox: "mdi:car-electric-outline" })[id] || "mdi:power-plug-outline";
 }
 
 function qualityPanel(result, t, format) {
@@ -582,6 +603,7 @@ function register() {
       this._catalogSearch = "";
       this._area = config.area || "household";
       this._figure = config.figure || "energy";
+      this._longTerm = config.long_term === true;
       this._reference = config.reference == null ? "" : String(config.reference);
       this._budget = config.budget == null ? "" : String(config.budget);
       this._quantity = config.quantity == null ? "" : String(config.quantity);
@@ -651,6 +673,7 @@ function register() {
         if (this._reference.trim()) request.reference = this._reference.trim();
         if (this._budget.trim() && ["cost", "import_cost"].includes(this._figure)) request.budget = this._budget.trim();
         if (this._quantity.trim()) request.quantity = this._quantity.trim();
+        if (this._longTerm && ["energy", "cost", "heat", "export", "saving", "import_cost", "cheap_saving", "distance", "charge", "discharge", "battery_saving"].includes(this._figure)) request.long_term = true;
         const result = await this._hass.callWS(request);
         if (generation !== this._generation) return;
         this._result = result;
@@ -698,12 +721,13 @@ function register() {
     }
 
     async _analyzeBattery() {
-      if (!this._hass || this._busy || this._area !== "battery") return;
+      const area = this._areas.find((item) => item.id === this._area);
+      if (!this._hass || this._busy || area?.kind !== "battery") return;
       const generation = ++this._generation;
       this._busy = true; this._battery = undefined; this._batteryError = false; this._render();
       try {
         const [charge, discharge] = await Promise.all(["charge", "discharge"].map((figure) =>
-          this._hass.callWS({ type: DOMAIN + "/analytics", area: "battery", figure })
+          this._hass.callWS({ type: DOMAIN + "/analytics", area: this._area, figure })
         ));
         if (generation !== this._generation) return;
         if (charge.history_start !== discharge.history_start || charge.forecast_start !== discharge.forecast_start)
@@ -905,15 +929,17 @@ function register() {
       };
       const navigation = el("nav", undefined, "area-nav");
       navigation.setAttribute("aria-label", t.areaNavigation);
-      for (const id of ["household", "grid", "solar", "battery", "heat_pump", "wallbox"]) {
-        const item = this._areas.find((a) => a.id === id);
-        if (!item) continue;
+      const navigationAreas = this._areas.filter((item) =>
+        ["household", "grid", "solar", "battery", "heat_pump", "wallbox"].includes(item.id) ||
+        ["battery", "solar"].includes(item.kind),
+      );
+      for (const item of navigationAreas) {
         const button = el("button");
         button.disabled = this._busy;
-        button.setAttribute("aria-pressed", String(this._area === id));
-        const icon = el("ha-icon"); icon.setAttribute("icon", areaIcon(id));
-        button.append(icon, el("span", id === "battery" ? t.battery : item.name));
-        button.addEventListener("click", () => changeArea(id));
+        button.setAttribute("aria-pressed", String(this._area === item.id));
+        const icon = el("ha-icon"); icon.setAttribute("icon", areaIcon(item.id, item.kind));
+        button.append(icon, el("span", item.id === "battery" ? t.battery : item.name));
+        button.addEventListener("click", () => changeArea(item.id));
         navigation.append(button);
       }
       if (navigation.childNodes.length) body.append(navigation);
@@ -921,6 +947,7 @@ function register() {
       const area = this._areas.find((a) => a.id === this._area);
       select(t.figure, (area?.figures || []).map((f) => [f, labelFor(f, this._area, t)]), this._figure, (figure) => {
         this._figure = figure;
+        this._longTerm = false;
         this._reference = "";
         this._budget = "";
         this._quantity = "";
@@ -965,13 +992,15 @@ function register() {
       textInput(t.profileSource, this._profileSource, 500, (v) => { this._profileSource = v; });
       textInput(t.profileUnit, this._quantityUnit, 40, (v) => { this._quantityUnit = v; invalidateAnalysis(); });
       if (area?.kind === "device") numeric(t.operationThreshold, this._operationThreshold, (v) => { this._operationThreshold = v; invalidateSupplements(); });
-      const heating = ["energy", "heat"].includes(this._figure) && !["solar", "grid", "wallbox", "battery"].includes(this._area);
+      const heating = ["energy", "heat"].includes(this._figure) &&
+        !["solar", "grid", "wallbox"].includes(this._area) &&
+        !["battery", "solar"].includes(area?.kind);
       if (heating) {
         textInput(t.weatherSensor, this._weatherSensor, 255, (v) => { this._weatherSensor = v; invalidateSupplements(); });
         textInput(t.weatherEntity, this._weatherEntity, 255, (v) => { this._weatherEntity = v; invalidateSupplements(); });
         numeric(t.weatherBase, this._weatherBase, (v) => { this._weatherBase = v; invalidateSupplements(); });
       }
-      if (this._area === "battery") {
+      if (area?.kind === "battery") {
         for (const [key, label] of [["capacity_kwh", "batteryCapacity"], ["start_soc", "batteryStartSoc"], ["end_soc", "batteryEndSoc"], ["period_saving", "batterySaving"], ["investment", "batteryInvestment"], ["annual_cost", "batteryAnnualCost"]]) {
           numeric(t[label], this._batteryInputs[key] || "", (v) => { this._batteryInputs[key] = v; invalidateSupplements(); });
         }
@@ -981,9 +1010,26 @@ function register() {
       const refresh = el("button", t.refresh, "primary");
       refresh.disabled = this._busy;
       refresh.addEventListener("click", () => void this._load(true));
-      const toolbar = el("div", undefined, "actions"); toolbar.append(refresh);
+      const toolbar = el("div", undefined, "actions");
+      const additive = ["energy", "cost", "heat", "export", "saving", "import_cost", "cheap_saving", "distance", "charge", "discharge", "battery_saving"].includes(this._figure);
+      if (additive) {
+        const longTermLabel = el("label");
+        const longTermToggle = el("input");
+        longTermToggle.type = "checkbox";
+        longTermToggle.checked = this._longTerm === true;
+        longTermToggle.disabled = this._busy;
+        longTermToggle.addEventListener("change", () => {
+          this._longTerm = longTermToggle.checked;
+          void this._load();
+        });
+        longTermLabel.append(longTermToggle, el("span", t.longTerm));
+        toolbar.append(longTermLabel);
+      } else {
+        this._longTerm = false;
+      }
+      toolbar.append(refresh);
       filterPanel.append(toolbar);
-      if (this._area === "battery") {
+      if (area?.kind === "battery") {
         const button = el("button", t.batteryRun); button.disabled = this._busy;
         button.addEventListener("click", () => void this._analyzeBattery()); actions.append(button);
       }
@@ -1038,7 +1084,8 @@ function register() {
           const empty = el("option", "—"); empty.value = ""; select.append(empty);
           const filterable = [];
           for (const reference of this._catalog) {
-            const option = el("option", reference.brand + " " + reference.model + " · " + reference.capacity);
+            const provenance = reference.source_kind === "independent_measurement" ? " · " + t.catalogIndependent : "";
+            const option = el("option", reference.brand + " " + reference.model + " · " + reference.capacity + provenance);
             option.value = reference.id; select.append(option);
             filterable.push({ option, text: (reference.brand + " " + reference.model + " " + reference.id).toLocaleLowerCase() });
           }
@@ -1054,10 +1101,12 @@ function register() {
           label.append(select); settings.append(label);
           const chosen = this._catalog.find((item) => item.id === this._catalogId);
           if (chosen) {
-            const source = el("a", "EPREL " + chosen.id + " · " + chosen.checked);
+            const sourcePrefix = referenceSourcePrefix(chosen.source_kind, language(this._hass));
+            const source = el("a", sourcePrefix + " " + chosen.id + " · " + chosen.checked);
             source.href = chosen.source; source.target = "_blank"; source.rel = "noopener noreferrer";
-            const basis = { annual_kwh: t.labelAnnual, eco_40_60_cycle: t.labelWasher, eco_cold_fill_cycle: t.labelDishwasher, weighted_drying_cycle: t.labelDryer }[chosen.basis] || t.missing;
-            settings.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " " + t.labelCycleUnit) + " · " + basis + " · " + chosen.energy_class), source);
+            const basis = { annual_kwh: t.labelAnnual, eco_40_60_cycle: t.labelWasher, eco_cold_fill_cycle: t.labelDishwasher, weighted_drying_cycle: t.labelDryer, wash_dry_cycle: t.labelWasherDryer }[chosen.basis] || t.missing;
+            settings.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " " + t.labelCycleUnit) + " · " + basis + (chosen.energy_class ? " · " + chosen.energy_class : "")), source);
+            if (chosen.source_kind === "independent_measurement" && chosen.test_conditions) settings.append(el("p", t.catalogConditions + ": " + chosen.test_conditions));
             if (chosen.basis !== "annual_kwh") {
               const cycleLabel = el("label", t.catalogCycles);
               const cycles = el("input"); cycles.type = "number"; cycles.min = "1"; cycles.step = "1";
@@ -1082,7 +1131,8 @@ function register() {
             if (this._catalogComparison !== comparison) { this._render(); return; }
             this._reference = String(comparison.expected_week_kwh);
             this._quantity = ""; this._quantityUnit = "";
-            this._profileSource = "EPREL " + comparison.reference.id + " · " + comparison.reference.model + " · " + comparison.reference.source;
+            const sourcePrefix = referenceSourcePrefix(comparison.reference.source_kind, language(this._hass));
+            this._profileSource = sourcePrefix + " " + comparison.reference.id + " · " + comparison.reference.model + " · " + comparison.reference.source;
             void this._load();
           }); comparisonOutput.append(apply);
         }
@@ -1117,8 +1167,8 @@ function register() {
         }
         additional.append(stats, el("p", operation.method === "power_sensor" ? t.operationPowerNote : t.operationNote), el("p", t.operationIdleNote));
       }
-      if (this._area === "battery" && this._batteryError) additional.append(announce(el("p", t.error), "alert"));
-      if (this._area === "battery" && this._battery) {
+      if (area?.kind === "battery" && this._batteryError) additional.append(announce(el("p", t.error), "alert"));
+      if (area?.kind === "battery" && this._battery) {
         const battery = this._battery;
         additional.append(el("h3", t.batteryTitle), el("p", utcDay(battery.start, 0) + " – " + utcDay(battery.end, -1) + " (UTC)"));
         const stats = el("div", undefined, "stats");
@@ -1163,6 +1213,50 @@ function register() {
         const analysisLabel = el("div", undefined, "analysis-label");
         analysisLabel.append(el("h3", (area?.name || result.area) + " · " + labelFor(result.figure, result.area, t)), el("p", t.periodLabel + ": " + utcDay(result.history_start, 0) + " – " + utcDay(result.forecast_start, -1)));
         analysisOutput.append(analysisLabel, stats);
+        if (result.long_term) {
+          const forecast = result.long_term;
+          const longTermPanel = el("section", undefined, "diagnostic");
+          longTermPanel.append(el("h3", t.longTermTitle));
+          const longTermStats = el("div", undefined, "stats");
+          for (const [label, value, suffix] of [
+            [t.longTermModel, t.longTermModels[forecast.model] || forecast.model, ""],
+            [t.longTermCoverage, forecast.coverage_percent, "%"],
+            [t.longTermValidation, forecast.validation_windows, ""],
+            [t.longTermTest, forecast.test_days, " / 28"],
+            [t.future, forecast.total, unit],
+            [t.longTermMae, forecast.test_mae, unit],
+            [t.longTermBaseline, forecast.baseline_test_mae, unit],
+            [t.rmse, forecast.test_rmse, unit],
+            [t.bias, forecast.test_bias, unit],
+            [t.longTermInterval, forecast.interval_test_percent, "%"],
+          ]) {
+            const item = el("div", undefined, "stat");
+            item.append(
+              el("span", label),
+              el("strong", typeof value === "string" ? value : format(value, suffix)),
+            );
+            longTermStats.append(item);
+          }
+          const daily = el("ul", undefined, "daily-forecast");
+          forecast.daily.forEach((value, index) => {
+            const item = el("li");
+            item.append(
+              el("span", utcDay(result.forecast_start, index)),
+              el("strong", format(value, unit)),
+              el("small", formatRange(forecast.low[index], forecast.high[index])),
+            );
+            daily.append(item);
+          });
+          longTermPanel.append(longTermStats, daily, el("p", t.longTermNote));
+          analysisOutput.append(longTermPanel);
+        } else if (result.long_term_unavailable_reason) {
+          const longTermPanel = el("section", undefined, "diagnostic");
+          const reason = result.long_term_unavailable_reason === "history"
+            ? t.longTermUnavailableHistory
+            : t.longTermUnavailableCoverage;
+          longTermPanel.append(el("h3", t.longTermTitle), el("p", reason));
+          analysisOutput.append(longTermPanel);
+        }
         const dates = [...result.daily_history.map((_, i) => utcDay(result.history_start, i).slice(5)), ...result.next_week.map((_, i) => utcDay(result.forecast_start, i).slice(5))];
         const analysisGrid = el("div", undefined, "analysis-grid");
         const chart = dailyChart(result.daily_history, result.next_week, dates, t, format, unit, t.chartTitle, t.actual, result.forecast_low || [], result.forecast_high || []);

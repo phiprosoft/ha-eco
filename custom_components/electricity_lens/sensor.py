@@ -356,13 +356,14 @@ class CategorySensor(ElectricityLensEntity, SensorEntity):  # pyright: ignore[re
         """Return since when the saving counts and the price it uses now."""
         if (result := self._result) is None:
             return None
-        historical_until = self.coordinator.configs[self._subentry_id].historical_until
+        config = self.coordinator.configs[self._subentry_id]
+        historical_until = config.historical_until
         if self.entity_description.key != "saving":
             attributes_fn = self.entity_description.attributes_fn
             return attributes_fn(result) if attributes_fn else None
         attributes: dict[str, Any] = {
             "category": self._category,
-            "statistic_id": saving_statistic_id(self._category),
+            "statistic_id": saving_statistic_id(self._category, config.system_id),
             "calculating": result.calculating,
             "counting_since": (
                 result.counting_since.isoformat() if result.counting_since else None

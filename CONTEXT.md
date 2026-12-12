@@ -35,6 +35,7 @@ from their bills and devices.
 | Amortisation, amortisiert | Payback, paid back | The share of the investment the savings have covered | |
 | Rendite | Return | What the savings earn a year beyond the investment | |
 | Gerät | Device | An individual device of the energy dashboard | "Verbraucher", "consumer" |
+| Waschtrockner | Washer-dryer | One appliance that washes and dries in a complete cycle | "Waschmaschine mit Trockner", a standalone washer and dryer pair |
 | Sonstiges | Other | Consumption without a device of its own | |
 | Bereich | Area | What a figure belongs to: household, grid, PV / solar, heat pump, car, a device | "Kategorie" on cards, in editors, setup, and entities |
 | Gesamt | Total | The row of sums under a table, and the total of a chart | "Summe" |

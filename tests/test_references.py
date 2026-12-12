@@ -379,7 +379,11 @@ def test_model_match_requires_unique_complete_identity() -> None:
         (match["reference"], match["reference"]),
     ):
         ambiguous = match_reference({"brand": "Beko", "model": "BDIS36120Q 7671502635"})
-    assert ambiguous == {"reference": None, "candidates": 2}
+    assert ambiguous == {
+        "catalog_version": CATALOG_VERSION,
+        "reference": None,
+        "candidates": 2,
+    }
 
 
 @pytest.mark.parametrize(

@@ -58,6 +58,19 @@ to the result to distinguish the candidate from other builds with the same
 manifest version. The local protocol check with the actual planning function
 passed. The clean-install and upgrade runs in Home Assistant are still open.
 
+## Live Nord Pool price import
+
+The exact package at commit `936ad2a2bc1f96b03e06aa257dce9570f7d6321d`
+(SHA-256 `fe5c9ed48b6570c1187f79dd778384b563632e46617d69dd26f33cf87bc9371c`)
+was installed in isolated HA OS 18.4 / Core 2026.12.2. The built-in Nord Pool
+integration was configured for SE3 and EUR. The planning card called
+`nordpool.get_prices_for_date` for 2026-12-12, normalized four live 15-minute
+rates with a 1.2 spot factor and EUR 0.02/kWh fee, then loaded those values.
+Each displayed price matched `price_per_MWh / 1000 * 1.2 + 0.02` to the stored
+precision. The exact source intervals and expected/observed values are in
+[`936ad2a-nordpool-live.json`](evidence/936ad2a-nordpool-live.json). No device
+commands were issued; this was not a production Home Assistant installation.
+
 ## Isolated test environment
 
 Home Assistant OS 18.4 boots in a local QEMU virtual machine with the web

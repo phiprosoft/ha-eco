@@ -1,0 +1,64 @@
+{
+  "commit": "936ad2a2bc1f96b03e06aa257dce9570f7d6321d",
+  "package_sha256": "fe5c9ed48b6570c1187f79dd778384b563632e46617d69dd26f33cf87bc9371c",
+  "environment": {
+    "ha_os": "18.4",
+    "home_assistant_core": "2026.12.2",
+    "instance": "isolated QEMU acceptance instance"
+  },
+  "source": {
+    "integration": "Home Assistant Nord Pool",
+    "action": "nordpool.get_prices_for_date",
+    "date": "2026-12-12",
+    "area": "SE3",
+    "currency": "EUR"
+  },
+  "adjustment": {
+    "spot_factor": 1.2,
+    "fee_currency_per_kwh": 0.02
+  },
+  "input_slots": 4,
+  "intervals": [
+    {
+      "start": "2026-12-12T01:45:00.000Z",
+      "end": "2026-12-12T02:00:00.000Z",
+      "source_start": "2026-12-12T01:45:00+00:00",
+      "source_end": "2026-12-12T02:00:00+00:00",
+      "source_price_currency_per_mwh": 113.04,
+      "expected_currency_per_kwh": 0.15564799999999998,
+      "actual_currency_per_kwh": 0.15564799999999998
+    },
+    {
+      "start": "2026-12-12T02:00:00.000Z",
+      "end": "2026-12-12T02:15:00.000Z",
+      "source_start": "2026-12-12T02:00:00+00:00",
+      "source_end": "2026-12-12T02:15:00+00:00",
+      "source_price_currency_per_mwh": 114.65,
+      "expected_currency_per_kwh": 0.15758,
+      "actual_currency_per_kwh": 0.15758
+    },
+    {
+      "start": "2026-12-12T02:15:00.000Z",
+      "end": "2026-12-12T02:30:00.000Z",
+      "source_start": "2026-12-12T02:15:00+00:00",
+      "source_end": "2026-12-12T02:30:00+00:00",
+      "source_price_currency_per_mwh": 109.18,
+      "expected_currency_per_kwh": 0.151016,
+      "actual_currency_per_kwh": 0.151016
+    },
+    {
+      "start": "2026-12-12T02:30:00.000Z",
+      "end": "2026-12-12T02:45:00.000Z",
+      "source_start": "2026-12-12T02:30:00+00:00",
+      "source_end": "2026-12-12T02:45:00+00:00",
+      "source_price_currency_per_mwh": 109.99,
+      "expected_currency_per_kwh": 0.15198799999999998,
+      "actual_currency_per_kwh": 0.15198799999999998
+    }
+  ],
+  "result": "passed",
+  "limits": [
+    "One isolated config entry; no production HA access",
+    "No device commands were issued"
+  ]
+}

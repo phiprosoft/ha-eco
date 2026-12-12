@@ -615,6 +615,20 @@ async def test_long_term_analytics_is_opt_in_and_keeps_recent_view(
 
 
 @pytest.mark.usefixtures("energy")
+async def test_long_term_ratio_is_rejected(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    await setup_entry(hass, make_entry(("heat_pump", HEAT_PUMP_DATA)))
+
+    response = await _analytics(
+        hass, hass_ws_client, "heat_pump", "cop", long_term=True
+    )
+
+    assert response["error"]["code"] == "invalid_input"
+    assert "additive statistic" in response["error"]["message"]
+
+
+@pytest.mark.usefixtures("energy")
 async def test_analytics_ratio(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:

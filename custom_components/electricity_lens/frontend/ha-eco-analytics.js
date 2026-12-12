@@ -27,14 +27,16 @@ const EN = {
   operationDuration: "Average duration", operationIdle: "Average idle power", operationActive: "Active hours",
   operationIdleHours: "Observed idle hours",
   operationIdleEnergy: "Observed idle energy",
-  catalogSearch: "Filter by brand, model or EPREL number",
+  catalogSearch: "Filter by brand, model or reference ID",
+  catalogIndependent: "Independent measurement",
+  catalogConditions: "Test conditions",
   catalogSearchNote: "The selected model remains visible while filtering.",
   catalogSearchNone: "No models match the filter.",
-  labelAnnual: "Annual label value", labelWasher: "Eco 40–60 programme, weighted loads", labelDishwasher: "Eco programme, cold water", labelDryer: "Weighted drying cycle", labelCycleUnit: "kWh/cycle",
+  labelAnnual: "Annual label value", labelWasher: "Eco 40–60 programme, weighted loads", labelWasherDryer: "Complete wash-and-dry cycle (full and half loads)", labelDishwasher: "Eco programme, cold water", labelDryer: "Weighted drying cycle", labelCycleUnit: "kWh/cycle",
   operationIdleNote: "Idle means below the selected threshold; it can include device activity and is not necessarily avoidable standby use.",
   operationNote: "Hourly estimates only: periods must be surrounded by measured idle hours. Gaps and boundary runs are excluded. Multiple short cycles within an hour cannot be resolved.",
   operationPowerNote: "Power sensor, last 7 days: readings are weighted by time. Coverage refers to the full seven days. Gaps over 15 minutes and periods at the history boundaries are excluded. These are operating periods, not verified appliance cycles.",
-  catalogTitle: "Energy-label reference", catalogLoad: "Load references", catalogSelect: "Select exact model", catalogCycles: "Confirmed comparable cycles in last 7 days", catalogCompare: "Compare with label", catalogApply: "Apply as weekly reference", catalogExpected: "Expected weekly energy", catalogDifference: "Difference from label", catalogNote: "Supplier declarations under standardized tests, not independent measurements. Confirm the model, programme and actual cycle count. Washer values combine full and partial loads; dryer values are weighted per drying cycle; refrigerator annual values are evenly scaled to a week. Actual use and standby can differ.",
+  catalogTitle: "Appliance reference", catalogLoad: "Load references", catalogSelect: "Select exact model", catalogCycles: "Confirmed comparable cycles in last 7 days", catalogCompare: "Compare with reference", catalogApply: "Apply as weekly reference", catalogExpected: "Expected weekly energy", catalogDifference: "Difference from reference", catalogNote: "References identify supplier declarations or independent measurements and link their source. Confirm the model, programme and actual cycle count; test conditions may differ from your use. Washer values combine full and partial loads; dryer values are weighted per drying cycle; refrigerator annual values are evenly scaled to a week.",
   catalogMatch: "A registered manufacturer and model matched. Verify that the meter measures this appliance before comparing.", catalogNoMatch: "No unique registered model found. Select a model manually if known.",
   catalogMatchUnavailable: "Registered model lookup is unavailable. Select a model manually if known.",
   profileLoad: "Load profile", profileSave: "Save profile", profileDelete: "Delete profile",
@@ -120,14 +122,16 @@ const DE = {
   operationDuration: "Mittlere Dauer", operationIdle: "Mittlere Leistung in Ruhephasen", operationActive: "Aktive Stunden",
   operationIdleHours: "Erfasste Ruhestunden",
   operationIdleEnergy: "Erfasster Ruheverbrauch",
-  catalogSearch: "Nach Hersteller, Modell oder EPREL-Nummer filtern",
+  catalogSearch: "Nach Hersteller, Modell oder Referenz-ID filtern",
+  catalogIndependent: "Unabhängige Messung",
+  catalogConditions: "Prüfbedingungen",
   catalogSearchNote: "Das ausgewählte Modell bleibt beim Filtern sichtbar.",
   catalogSearchNone: "Kein Modell entspricht dem Filter.",
-  labelAnnual: "Jahreswert laut Energielabel", labelWasher: "Eco-40–60-Programm, gewichtete Beladungen", labelDishwasher: "Eco-Programm, Kaltwasseranschluss", labelDryer: "Gewichteter Trocknungszyklus", labelCycleUnit: "kWh/Zyklus",
+  labelAnnual: "Jahreswert laut Energielabel", labelWasher: "Eco-40–60-Programm, gewichtete Beladungen", labelWasherDryer: "Vollständiger Wasch- und Trockenzyklus (volle und halbe Beladung)", labelDishwasher: "Eco-Programm, Kaltwasseranschluss", labelDryer: "Gewichteter Trocknungszyklus", labelCycleUnit: "kWh/Zyklus",
   operationIdleNote: "Ruhe bedeutet unterhalb der gewählten Schwelle; darin kann Gerätebetrieb enthalten sein. Der Verbrauch ist nicht zwangsläufig vermeidbarer Standby-Verbrauch.",
   operationNote: "Stündliche Schätzung: Phasen müssen von gemessenen Ruhe-Stunden begrenzt sein. Lücken und Randphasen werden ausgeschlossen. Mehrere kurze Zyklen in einer Stunde sind nicht unterscheidbar.",
   operationPowerNote: "Leistungssensor, letzte 7 Tage: Messwerte werden zeitgewichtet. Die Datenabdeckung bezieht sich auf die vollen sieben Tage. Lücken über 15 Minuten und Phasen am Rand des Zeitraums werden ausgeschlossen. Das sind Betriebsphasen, keine bestätigten Gerätezyklen.",
-  catalogTitle: "Energielabel-Referenz", catalogLoad: "Referenzen laden", catalogSelect: "Exaktes Modell auswählen", catalogCycles: "Bestätigte vergleichbare Zyklen in den letzten 7 Tagen", catalogCompare: "Mit Energielabel vergleichen", catalogApply: "Als Wochenreferenz übernehmen", catalogExpected: "Erwarteter Wochenverbrauch", catalogDifference: "Abweichung zum Label", catalogNote: "Herstellerangaben unter standardisierten Prüfbedingungen, keine unabhängigen Messungen. Modell, Programm und tatsächliche Zyklenzahl bestätigen. Waschmaschinenwerte kombinieren volle und teilweise Beladungen; Trocknerwerte sind gewichtete Angaben je Trocknungszyklus; Kühlschrank-Jahreswerte werden gleichmäßig auf eine Woche umgerechnet. Nutzung und Standby können abweichen.",
+  catalogTitle: "Geräte-Referenz", catalogLoad: "Referenzen laden", catalogSelect: "Exaktes Modell auswählen", catalogCycles: "Bestätigte vergleichbare Zyklen in den letzten 7 Tagen", catalogCompare: "Mit Referenz vergleichen", catalogApply: "Als Wochenreferenz übernehmen", catalogExpected: "Erwarteter Wochenverbrauch", catalogDifference: "Abweichung zur Referenz", catalogNote: "Referenzen kennzeichnen Herstellerangaben oder unabhängige Messungen und verlinken ihre Quelle. Modell, Programm und tatsächliche Zyklenzahl bestätigen; Prüfbedingungen können von der Nutzung abweichen. Waschmaschinenwerte kombinieren volle und teilweise Beladungen; Trocknerwerte sind je Trocknungszyklus gewichtet; Kühlschrank-Jahreswerte werden gleichmäßig auf eine Woche umgerechnet.",
   catalogMatch: "Registrierter Hersteller und Modell stimmen überein. Vor dem Vergleich prüfen, ob der Zähler dieses Gerät misst.", catalogNoMatch: "Kein eindeutiges registriertes Modell gefunden. Ein bekanntes Modell kann manuell ausgewählt werden.",
   catalogMatchUnavailable: "Die Suche nach dem registrierten Modell ist nicht verfügbar. Ein bekanntes Modell kann manuell ausgewählt werden.",
   profileLoad: "Profil laden", profileSave: "Profil speichern", profileDelete: "Profil löschen",
@@ -268,6 +272,13 @@ function language(hass) {
 
 function texts(hass) {
   return language(hass).startsWith("de") ? DE : EN;
+}
+
+export function referenceSourcePrefix(sourceKind, locale = "en") {
+  if (sourceKind === "independent_measurement") {
+    return locale.startsWith("de") ? "Unabhängige Messung" : "Independent measurement";
+  }
+  return "EPREL";
 }
 
 function el(tag, value, className) {
@@ -505,8 +516,10 @@ const ANALYTICS_STYLE = `
   @container(max-width:350px) { .dashboard .hero { grid-template-columns:1fr; } }
 `;
 
-function areaIcon(id) {
-  return ({ household: "mdi:home-lightning-bolt-outline", grid: "mdi:transmission-tower", solar: "mdi:solar-power", battery: "mdi:battery-high", heat_pump: "mdi:heat-pump-outline", wallbox: "mdi:car-electric-outline" })[id] || "mdi:power-plug-outline";
+function areaIcon(id, kind) {
+  if (kind === "battery") return "mdi:battery-high";
+  if (kind === "solar") return "mdi:solar-power";
+  return ({ household: "mdi:home-lightning-bolt-outline", grid: "mdi:transmission-tower", solar: "mdi:solar-power", heat_pump: "mdi:heat-pump-outline", wallbox: "mdi:car-electric-outline" })[id] || "mdi:power-plug-outline";
 }
 
 function qualityPanel(result, t, format) {
@@ -698,12 +711,13 @@ function register() {
     }
 
     async _analyzeBattery() {
-      if (!this._hass || this._busy || this._area !== "battery") return;
+      const area = this._areas.find((item) => item.id === this._area);
+      if (!this._hass || this._busy || area?.kind !== "battery") return;
       const generation = ++this._generation;
       this._busy = true; this._battery = undefined; this._batteryError = false; this._render();
       try {
         const [charge, discharge] = await Promise.all(["charge", "discharge"].map((figure) =>
-          this._hass.callWS({ type: DOMAIN + "/analytics", area: "battery", figure })
+          this._hass.callWS({ type: DOMAIN + "/analytics", area: this._area, figure })
         ));
         if (generation !== this._generation) return;
         if (charge.history_start !== discharge.history_start || charge.forecast_start !== discharge.forecast_start)
@@ -905,15 +919,17 @@ function register() {
       };
       const navigation = el("nav", undefined, "area-nav");
       navigation.setAttribute("aria-label", t.areaNavigation);
-      for (const id of ["household", "grid", "solar", "battery", "heat_pump", "wallbox"]) {
-        const item = this._areas.find((a) => a.id === id);
-        if (!item) continue;
+      const navigationAreas = this._areas.filter((item) =>
+        ["household", "grid", "solar", "battery", "heat_pump", "wallbox"].includes(item.id) ||
+        ["battery", "solar"].includes(item.kind),
+      );
+      for (const item of navigationAreas) {
         const button = el("button");
         button.disabled = this._busy;
-        button.setAttribute("aria-pressed", String(this._area === id));
-        const icon = el("ha-icon"); icon.setAttribute("icon", areaIcon(id));
-        button.append(icon, el("span", id === "battery" ? t.battery : item.name));
-        button.addEventListener("click", () => changeArea(id));
+        button.setAttribute("aria-pressed", String(this._area === item.id));
+        const icon = el("ha-icon"); icon.setAttribute("icon", areaIcon(item.id, item.kind));
+        button.append(icon, el("span", item.id === "battery" ? t.battery : item.name));
+        button.addEventListener("click", () => changeArea(item.id));
         navigation.append(button);
       }
       if (navigation.childNodes.length) body.append(navigation);
@@ -965,13 +981,15 @@ function register() {
       textInput(t.profileSource, this._profileSource, 500, (v) => { this._profileSource = v; });
       textInput(t.profileUnit, this._quantityUnit, 40, (v) => { this._quantityUnit = v; invalidateAnalysis(); });
       if (area?.kind === "device") numeric(t.operationThreshold, this._operationThreshold, (v) => { this._operationThreshold = v; invalidateSupplements(); });
-      const heating = ["energy", "heat"].includes(this._figure) && !["solar", "grid", "wallbox", "battery"].includes(this._area);
+      const heating = ["energy", "heat"].includes(this._figure) &&
+        !["solar", "grid", "wallbox"].includes(this._area) &&
+        !["battery", "solar"].includes(area?.kind);
       if (heating) {
         textInput(t.weatherSensor, this._weatherSensor, 255, (v) => { this._weatherSensor = v; invalidateSupplements(); });
         textInput(t.weatherEntity, this._weatherEntity, 255, (v) => { this._weatherEntity = v; invalidateSupplements(); });
         numeric(t.weatherBase, this._weatherBase, (v) => { this._weatherBase = v; invalidateSupplements(); });
       }
-      if (this._area === "battery") {
+      if (area?.kind === "battery") {
         for (const [key, label] of [["capacity_kwh", "batteryCapacity"], ["start_soc", "batteryStartSoc"], ["end_soc", "batteryEndSoc"], ["period_saving", "batterySaving"], ["investment", "batteryInvestment"], ["annual_cost", "batteryAnnualCost"]]) {
           numeric(t[label], this._batteryInputs[key] || "", (v) => { this._batteryInputs[key] = v; invalidateSupplements(); });
         }
@@ -983,7 +1001,7 @@ function register() {
       refresh.addEventListener("click", () => void this._load(true));
       const toolbar = el("div", undefined, "actions"); toolbar.append(refresh);
       filterPanel.append(toolbar);
-      if (this._area === "battery") {
+      if (area?.kind === "battery") {
         const button = el("button", t.batteryRun); button.disabled = this._busy;
         button.addEventListener("click", () => void this._analyzeBattery()); actions.append(button);
       }
@@ -1038,7 +1056,8 @@ function register() {
           const empty = el("option", "—"); empty.value = ""; select.append(empty);
           const filterable = [];
           for (const reference of this._catalog) {
-            const option = el("option", reference.brand + " " + reference.model + " · " + reference.capacity);
+            const provenance = reference.source_kind === "independent_measurement" ? " · " + t.catalogIndependent : "";
+            const option = el("option", reference.brand + " " + reference.model + " · " + reference.capacity + provenance);
             option.value = reference.id; select.append(option);
             filterable.push({ option, text: (reference.brand + " " + reference.model + " " + reference.id).toLocaleLowerCase() });
           }
@@ -1054,10 +1073,12 @@ function register() {
           label.append(select); settings.append(label);
           const chosen = this._catalog.find((item) => item.id === this._catalogId);
           if (chosen) {
-            const source = el("a", "EPREL " + chosen.id + " · " + chosen.checked);
+            const sourcePrefix = referenceSourcePrefix(chosen.source_kind, language(this._hass));
+            const source = el("a", sourcePrefix + " " + chosen.id + " · " + chosen.checked);
             source.href = chosen.source; source.target = "_blank"; source.rel = "noopener noreferrer";
-            const basis = { annual_kwh: t.labelAnnual, eco_40_60_cycle: t.labelWasher, eco_cold_fill_cycle: t.labelDishwasher, weighted_drying_cycle: t.labelDryer }[chosen.basis] || t.missing;
-            settings.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " " + t.labelCycleUnit) + " · " + basis + " · " + chosen.energy_class), source);
+            const basis = { annual_kwh: t.labelAnnual, eco_40_60_cycle: t.labelWasher, eco_cold_fill_cycle: t.labelDishwasher, weighted_drying_cycle: t.labelDryer, wash_dry_cycle: t.labelWasherDryer }[chosen.basis] || t.missing;
+            settings.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " " + t.labelCycleUnit) + " · " + basis + (chosen.energy_class ? " · " + chosen.energy_class : "")), source);
+            if (chosen.source_kind === "independent_measurement" && chosen.test_conditions) settings.append(el("p", t.catalogConditions + ": " + chosen.test_conditions));
             if (chosen.basis !== "annual_kwh") {
               const cycleLabel = el("label", t.catalogCycles);
               const cycles = el("input"); cycles.type = "number"; cycles.min = "1"; cycles.step = "1";
@@ -1082,7 +1103,8 @@ function register() {
             if (this._catalogComparison !== comparison) { this._render(); return; }
             this._reference = String(comparison.expected_week_kwh);
             this._quantity = ""; this._quantityUnit = "";
-            this._profileSource = "EPREL " + comparison.reference.id + " · " + comparison.reference.model + " · " + comparison.reference.source;
+            const sourcePrefix = referenceSourcePrefix(comparison.reference.source_kind, language(this._hass));
+            this._profileSource = sourcePrefix + " " + comparison.reference.id + " · " + comparison.reference.model + " · " + comparison.reference.source;
             void this._load();
           }); comparisonOutput.append(apply);
         }
@@ -1117,8 +1139,8 @@ function register() {
         }
         additional.append(stats, el("p", operation.method === "power_sensor" ? t.operationPowerNote : t.operationNote), el("p", t.operationIdleNote));
       }
-      if (this._area === "battery" && this._batteryError) additional.append(announce(el("p", t.error), "alert"));
-      if (this._area === "battery" && this._battery) {
+      if (area?.kind === "battery" && this._batteryError) additional.append(announce(el("p", t.error), "alert"));
+      if (area?.kind === "battery" && this._battery) {
         const battery = this._battery;
         additional.append(el("h3", t.batteryTitle), el("p", utcDay(battery.start, 0) + " – " + utcDay(battery.end, -1) + " (UTC)"));
         const stats = el("div", undefined, "stats");

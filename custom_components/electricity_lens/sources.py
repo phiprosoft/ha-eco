@@ -8,6 +8,7 @@ EnergyInterfaceError instead of producing wrong numbers.
 
 from __future__ import annotations
 
+import hashlib
 import math
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -75,6 +76,28 @@ class Battery:
 
     discharge_stat: str
     charge_stat: str
+    name: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SolarSource:
+    """One solar production source in the energy dashboard."""
+
+    stat: str
+    name: str | None = None
+
+
+def solar_area_id(source: SolarSource) -> str:
+    """Return a stable analytics area ID for one solar production statistic."""
+    suffix = hashlib.sha256(source.stat.encode()).hexdigest()[:12]
+    return f"solar_{suffix}"
+
+
+def battery_area_id(battery: Battery) -> str:
+    """Return a stable analytics area ID for one energy-dashboard battery."""
+    identity = f"{battery.discharge_stat}\0{battery.charge_stat}"
+    suffix = hashlib.sha256(identity.encode()).hexdigest()[:12]
+    return f"battery_{suffix}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +144,8 @@ class EnergySetup:
     """Power sensors of the PV plants."""
     battery_power: tuple[str, ...] = ()
     """Power sensors of the batteries, positive while discharging."""
+    solar_sources: tuple[SolarSource, ...] = ()
+    """Individually named PV production sources, where HA provides names."""
 
     @property
     def priced_grids(self) -> tuple[GridSource, ...]:
@@ -197,6 +222,7 @@ def parse_preferences(prefs: Mapping[str, Any] | None) -> EnergySetup:
     try:
         grids: list[GridSource] = []
         solar: list[str] = []
+        solar_sources: list[SolarSource] = []
         batteries: list[Battery] = []
         forecasts: list[str] = []
         # Home Assistant keeps each source's power in stat_rate with one sign
@@ -215,11 +241,21 @@ def parse_preferences(prefs: Mapping[str, Any] | None) -> EnergySetup:
                 case "grid":
                     grids.append(_grid_from_unified(source))
                 case "solar":
-                    solar.append(source["stat_energy_from"])
+                    statistic = source["stat_energy_from"]
+                    solar.append(statistic)
+                    name = source.get("name")
+                    solar_sources.append(
+                        SolarSource(statistic, name if isinstance(name, str) else None)
+                    )
                     forecasts.extend(source.get("config_entry_solar_forecast") or ())
                 case "battery":
+                    name = source.get("name")
                     batteries.append(
-                        Battery(source["stat_energy_from"], source["stat_energy_to"])
+                        Battery(
+                            source["stat_energy_from"],
+                            source["stat_energy_to"],
+                            name if isinstance(name, str) else None,
+                        )
                     )
                 case _:
                     pass
@@ -247,6 +283,7 @@ def parse_preferences(prefs: Mapping[str, Any] | None) -> EnergySetup:
         grid_power=tuple(power["grid"]),
         solar_power=tuple(power["solar"]),
         battery_power=tuple(power["battery"]),
+        solar_sources=tuple(solar_sources),
     )
 
 
@@ -659,23 +696,42 @@ async def async_end_of_data(hass: HomeAssistant, stat_id: str) -> float | None:
     return float(stat_rows[0]["start"]) + HOUR  # pyright: ignore[reportTypedDictNotRequiredAccess]
 
 
-def category_statistic_id(category: str, figure: str) -> str:
-    """Return the id of the statistic that holds a figure of a category."""
-    return f"{DOMAIN}:{category}_{figure}"
+def category_statistic_id(
+    category: str, figure: str, system_id: str | None = None
+) -> str:
+    """Return a category statistic ID, retaining legacy IDs for the first system."""
+    suffix = f"{system_id}_" if system_id else ""
+    return f"{DOMAIN}:{category}_{suffix}{figure}"
 
 
-def saving_statistic_id(category: str) -> str:
+def saving_statistic_id(category: str, system_id: str | None = None) -> str:
     """Return the id of the statistic that holds a category's saving."""
-    return category_statistic_id(category, "saving")
+    return category_statistic_id(category, "saving", system_id)
+
+
+def statistic_namespace(statistic_id: str) -> tuple[str, str | None] | None:
+    """Return the category and optional system ID encoded by a category statistic."""
+    figure = statistic_id.removeprefix(f"{DOMAIN}:")
+    for category in CATEGORIES:
+        prefix = f"{category}_"
+        if not figure.startswith(prefix):
+            continue
+        rest = figure.removeprefix(prefix)
+        system_id, separator, _ = rest.partition("_")
+        if (
+            separator
+            and len(system_id) == 8
+            and all(char in "0123456789abcdef" for char in system_id)
+        ):
+            return category, system_id
+        return category, None
+    return None
 
 
 def statistic_category(statistic_id: str) -> str | None:
     """Return the category a statistic of the integration belongs to, if any."""
-    figure = statistic_id.removeprefix(f"{DOMAIN}:")
-    return next(
-        (category for category in CATEGORIES if figure.startswith(f"{category}_")),
-        None,
-    )
+    namespace = statistic_namespace(statistic_id)
+    return namespace[0] if namespace else None
 
 
 def household_statistic_id(key: str) -> str:

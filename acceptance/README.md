@@ -1,5 +1,47 @@
 # Home Assistant acceptance for v0.38
 
+## v0.45 multi-PV candidate installation
+
+The exact PR #41 code at commit `9a293d8922b98a4403b231a2e4a2ec631ce03fb0`
+was packaged with SHA-256
+`5ecf747c3eeb43350f583bc4286bb73d2d3ebb38688ec396350eb303a7bde0f6` and
+installed in isolated HA OS 18.4 / Core 2026.12.2. The QA archive retains the
+repository manifest version 0.38.2; it is not a published release. The frontend
+bundle hash matched, and HA Eco loaded after the Core restart.
+
+Two named synthetic solar sources appeared as separate analytics areas beside
+the existing aggregate. Their production statistics were
+`sensor.synthetic_pv_east` and `sensor.synthetic_pv_garage`; the aggregate and
+both source areas were returned by the live `electricity_lens/figures`
+WebSocket command. The original Energy preferences were restored and compared
+exactly after the check. The sources had no Recorder readings, so this runtime
+check validates HA configuration parsing and area exposure, not numeric totals;
+those are covered by the Linux Recorder tests. Browser rendering remains open.
+See [`v045-9a293d8-ha.json`](evidence/v045-9a293d8-ha.json).
+
+## v0.43 multi-system candidate installation
+
+The QA-only archive for candidate `6b93003` (SHA-256
+`5cd6f4c23df444fb56312ab02385452706c1902a0b4dcdfb20411a829d604960`) was
+installed in isolated HA OS 18.4 / Core 2026.12.2. The package and frontend
+bundle hashes were verified in the guest; Core restarted and the HA Eco entry
+loaded. The previous integration directory is preserved at
+`/mnt/data/ha-eco-acceptance/integration-before-v043`.
+
+For the live check, four synthetic device meters were temporarily added to the
+Energy dashboard. The actual HA subentry flows created two heat pumps and two
+wallboxes; all four category areas and saving statistic IDs were distinct, and
+used meters were excluded from another heat-pump flow. The integration stayed
+loaded. The temporary meters and subentries were then removed and the original
+grid source was verified restored. Exact results are in
+[`v043-6b93003-ha.json`](evidence/v043-6b93003-ha.json). The runtime smoke
+verified HA flow and registry behavior; its synthetic meters had no history. Numeric calculations are separately covered by the Linux HA
+integration suite: its Recorder fixture gives the legacy wallbox 1.0 kWh/h and
+the second 0.2 kWh/h, yielding EUR 15.51 and EUR 3.102 over 47 counted hours.
+The test also confirms that removing the second system leaves the legacy
+statistic intact. This is synthetic test data, not evidence from a real home.
+Browser rendering and real household device behavior remain unverified.
+
 Use a disposable Home Assistant instance with the Energy dashboard configured.
 Record its Core version and the package SHA-256 and commit before installation.
 For the upgrade, configure v0.37.1 first and take a snapshot of the config

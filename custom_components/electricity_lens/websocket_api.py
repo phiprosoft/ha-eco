@@ -48,6 +48,7 @@ from .coordinator import (
     restore_computed_zeros,
 )
 from .forecast_inputs import forecast_inputs, forecast_interval_inputs, solar_estimate
+from .models import CategoryConfig
 from .operation import analyze_operation, analyze_power_operation
 from .planning import (
     InputError,
@@ -60,17 +61,21 @@ from .planning import (
 from .profiles import validate_profile
 from .references import compare_reference, match_reference, reference_catalog
 from .sources import (
+    Battery,
     EnergyInterfaceError,
     EnergySetup,
+    SolarSource,
     async_get_energy_setup,
     async_hourly_changes,
     async_power_changes,
     async_solar_hourly_maps,
+    battery_area_id,
     category_statistic_id,
     device_area,
     device_identity,
     household_statistic_id,
     saving_statistic_id,
+    solar_area_id,
 )
 from .weather_model import weather_estimate
 
@@ -175,108 +180,155 @@ async def async_figures(
             ),
         ),
     ]
-    categories = {
-        config.category: (subentry_id, config)
-        for subentry_id, config in coordinator.configs.items()
-    }
+    categories: dict[str, list[tuple[str, CategoryConfig]]] = {}
+    for subentry_id, config in coordinator.configs.items():
+        categories.setdefault(config.category, []).append((subentry_id, config))
     if setup.solar:
         solar: dict[str, Any] = {
             "energy": list(setup.solar),
             "self_used": [household_statistic_id(f"{AREA_HOUSEHOLD}_solar")],
         }
-        if CATEGORY_PV in categories:
-            solar["saving"] = [saving_statistic_id(CATEGORY_PV)]
+        if pv_entries := categories.get(CATEGORY_PV):
+            pv_config = pv_entries[0][1]
+            solar["saving"] = [saving_statistic_id(CATEGORY_PV, pv_config.system_id)]
             if setup.batteries:
                 # The battery's part of the PV plant's saving.
                 solar["battery_saving"] = [
-                    category_statistic_id(CATEGORY_PV, "battery_saving")
+                    category_statistic_id(
+                        CATEGORY_PV, "battery_saving", pv_config.system_id
+                    )
                 ]
         areas.append(
             {
                 **area("solar", "solar", text("area_solar"), **solar),
                 "forecast": bool(setup.forecasts),
-                "investment": CATEGORY_PV in categories
-                and bool(categories[CATEGORY_PV][1].total_investment),
+                "investment": bool(pv_entries)
+                and bool(pv_entries[0][1].total_investment),
             }
         )
+        solar_sources = setup.solar_sources or tuple(
+            SolarSource(statistic) for statistic in setup.solar
+        )
+        if len(solar_sources) > 1:
+            source_names = [
+                source.name
+                or (
+                    state.name
+                    if (state := hass.states.get(source.stat)) is not None
+                    else source.stat
+                )
+                for source in solar_sources
+            ]
+            for source, display_name in zip(solar_sources, source_names, strict=True):
+                label = display_name
+                if source_names.count(display_name) > 1:
+                    label = f"{display_name} · {source.stat}"
+                areas.append(
+                    area(
+                        "solar",
+                        solar_area_id(source),
+                        label,
+                        energy=[source.stat],
+                    )
+                )
     parents = {device.stat: device.included_in for device in setup.devices}
     power = {device.stat: device.power for device in setup.devices if device.power}
-    for category, (subentry_id, config) in categories.items():
+    for category, entries in categories.items():
         if category == CATEGORY_PV:
             continue
-        meters = effective_meters(config.meters, parents)
-        devices = [device_area(meter) for meter in meters]
-        areas.append(
-            {
-                "power": [power[meter] for meter in meters if meter in power],
-                **area(
-                    "category",
-                    category,
-                    coordinator.config_entry.subentries[subentry_id].title,
-                    energy=meters,
-                    solar=[
-                        household_statistic_id(f"{device}_solar") for device in devices
-                    ],
-                    cost=[
-                        household_statistic_id(f"{device}_cost") for device in devices
-                    ],
-                    solar_cost=[
-                        household_statistic_id(f"{device}_solar_cost")
-                        for device in devices
-                    ],
-                    **{
-                        key: [
-                            household_statistic_id(f"{device}_{key}")
+        for subentry_id, config in entries:
+            meters = effective_meters(config.meters, parents)
+            devices = [device_area(meter) for meter in meters]
+            area_id = f"{category}_{config.system_id}" if config.system_id else category
+            areas.append(
+                {
+                    "power": [power[meter] for meter in meters if meter in power],
+                    **area(
+                        "category",
+                        area_id,
+                        coordinator.config_entry.subentries[subentry_id].title,
+                        energy=meters,
+                        solar=[
+                            household_statistic_id(f"{device}_solar")
                             for device in devices
-                        ]
-                        for level in levels
-                        for key in (level, f"{level}_cost")
-                    },
-                    # Without a comparison there is no saving, only its own figures.
-                    **(
-                        {
-                            "saving": [saving_statistic_id(category)],
-                            **{
-                                figure: [category_statistic_id(category, figure)]
-                                for figure in CATEGORY_FIGURES[category]
-                            },
-                        }
-                        if config.is_compared
-                        else {
-                            figure: [category_statistic_id(category, figure)]
-                            for figure in UNCOMPARED_FIGURES[category]
-                        }
+                        ],
+                        cost=[
+                            household_statistic_id(f"{device}_cost")
+                            for device in devices
+                        ],
+                        solar_cost=[
+                            household_statistic_id(f"{device}_solar_cost")
+                            for device in devices
+                        ],
+                        **{
+                            key: [
+                                household_statistic_id(f"{device}_{key}")
+                                for device in devices
+                            ]
+                            for level in levels
+                            for key in (level, f"{level}_cost")
+                        },
+                        **(
+                            {
+                                "saving": [
+                                    saving_statistic_id(category, config.system_id)
+                                ],
+                                **{
+                                    figure: [
+                                        category_statistic_id(
+                                            category, figure, config.system_id
+                                        )
+                                    ]
+                                    for figure in CATEGORY_FIGURES[category]
+                                },
+                            }
+                            if config.is_compared
+                            else {
+                                figure: [
+                                    category_statistic_id(
+                                        category, figure, config.system_id
+                                    )
+                                ]
+                                for figure in UNCOMPARED_FIGURES[category]
+                            }
+                        ),
+                        **(
+                            {"heat_meters": list(config.heat_meters)}
+                            if config.heat_meters
+                            else {}
+                        ),
                     ),
-                    **(
-                        {"heat_meters": list(config.heat_meters)}
-                        if config.heat_meters
-                        else {}
-                    ),
-                ),
-                "investment": bool(config.investment),
-            }
-        )
+                    "investment": bool(config.investment),
+                }
+            )
     # Only top-level devices add up to the household, beside "Other".
     top_level = set(effective_meters(parents, parents))
-    paired_heat: dict[str, str] = {}
-    heat_compared = False
-    if CATEGORY_HEAT_PUMP in categories:
-        hp_config = categories[CATEGORY_HEAT_PUMP][1]
+    paired_heat: dict[str, tuple[str, bool, str | None]] = {}
+    for _, hp_config in categories.get(CATEGORY_HEAT_PUMP, []):
         hp_meters = effective_meters(hp_config.meters, parents)
-        heat_compared = hp_config.is_compared
         if len(hp_config.heat_meters) == len(hp_meters) > 1:
-            paired_heat = dict(zip(hp_meters, hp_config.heat_meters, strict=True))
+            paired_heat.update(
+                {
+                    meter: (heat_meter, hp_config.is_compared, hp_config.system_id)
+                    for meter, heat_meter in zip(
+                        hp_meters, hp_config.heat_meters, strict=True
+                    )
+                }
+            )
 
     def heat_figures(device: str) -> dict[str, list[str]]:
         """Return a heat pump device's heat, and with a comparison its saving."""
         if device not in paired_heat:
             return {}
-        figures = {"heat": [paired_heat[device]]}
+        heat_meter, heat_compared, system_id = paired_heat[device]
+        figures = {"heat": [heat_meter]}
         if heat_compared:
             for name in ("saving", "alternative_cost", "solar_saving"):
                 figures[name] = [
                     category_statistic_id(
-                        CATEGORY_HEAT_PUMP, f"{device_area(device)}_{name}"
+                        CATEGORY_HEAT_PUMP,
+                        f"{device_area(device)}_{name}",
+                        system_id,
                     )
                 ]
         return figures
@@ -311,7 +363,21 @@ async def async_figures(
         "progress": coordinator.progress(),
         "levels": {level: seen.get(level) for level in (LEVEL_CHEAP, LEVEL_EXPENSIVE)},
         "areas": areas,
-        "analytics_areas": _analytics_catalog(areas, bool(setup.batteries)),
+        "analytics_areas": _analytics_catalog(
+            areas,
+            [
+                (
+                    battery,
+                    battery.name
+                    or (
+                        state.name
+                        if (state := hass.states.get(battery.charge_stat))
+                        else battery.charge_stat
+                    ),
+                )
+                for battery in setup.batteries
+            ],
+        ),
         # The sensors of the power right now: the grid's positive while
         # importing, the batteries' positive while discharging.
         "power": {
@@ -353,7 +419,7 @@ _ANALYTICS_RATIOS: dict[str, tuple[str, str, float]] = {
 
 
 def _analytics_catalog(
-    areas: list[dict[str, Any]], has_battery: bool
+    areas: list[dict[str, Any]], batteries: list[tuple[Battery, str]]
 ) -> list[dict[str, Any]]:
     """Expose supported analysis figures without changing the existing areas."""
     result: list[dict[str, Any]] = []
@@ -376,7 +442,7 @@ def _analytics_catalog(
                     "figures": available,
                 }
             )
-    if has_battery:
+    if batteries:
         result.append(
             {
                 "id": "battery",
@@ -385,6 +451,20 @@ def _analytics_catalog(
                 "figures": ["charge", "discharge", "battery_throughput_ratio"],
             }
         )
+    if len(batteries) > 1:
+        names = [name for _, name in batteries]
+        for battery, display_name in batteries:
+            label = display_name
+            if names.count(display_name) > 1:
+                label = f"{display_name} · {battery.charge_stat}"
+            result.append(
+                {
+                    "id": battery_area_id(battery),
+                    "name": label,
+                    "kind": "battery",
+                    "figures": ["charge", "discharge", "battery_throughput_ratio"],
+                }
+            )
     return result
 
 
@@ -401,13 +481,28 @@ def analytics_selection(
         if area["id"] == area_id:
             statistics = area["statistics"]
             break
-    if area_id == "battery" and coordinator.setup is not None:
-        statistics = {
-            "charge": [battery.charge_stat for battery in coordinator.setup.batteries],
-            "discharge": [
-                battery.discharge_stat for battery in coordinator.setup.batteries
-            ],
-        }
+    if coordinator.setup is not None:
+        if area_id == "battery":
+            statistics = {
+                "charge": [
+                    battery.charge_stat for battery in coordinator.setup.batteries
+                ],
+                "discharge": [
+                    battery.discharge_stat for battery in coordinator.setup.batteries
+                ],
+            }
+        elif battery := next(
+            (
+                candidate
+                for candidate in coordinator.setup.batteries
+                if battery_area_id(candidate) == area_id
+            ),
+            None,
+        ):
+            statistics = {
+                "charge": [battery.charge_stat],
+                "discharge": [battery.discharge_stat],
+            }
     ratio = _ANALYTICS_RATIOS.get(figure)
     ids = statistics.get(ratio[0] if ratio else figure, [])
     denominator_ids = statistics.get(ratio[1], []) if ratio else []

@@ -1,6 +1,72 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alignTemperature, chartGeometry, csvRows, jsonExport, metricUnit, parseSeries, serializeSeries, utcDay } from "../src/ha-eco-analytics.mjs";
+import { alignTemperature, chartGeometry, csvRows, jsonExport, metricUnit, parseSeries, referenceSourcePrefix, serializeSeries, utcDay } from "../src/ha-eco-analytics.mjs";
+
+test("reference sources retain their provenance in English and German", () => {
+  assert.equal(referenceSourcePrefix("manufacturer_declaration", "en"), "EPREL");
+  assert.equal(referenceSourcePrefix("independent_measurement", "en"), "Independent measurement");
+  assert.equal(referenceSourcePrefix("independent_measurement", "de"), "Unabhängige Messung");
+});
+
+test("battery analysis requests the selected battery statistics", async () => {
+  const definitions = new Map();
+  const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
+  globalThis.HTMLElement = class { attachShadow() { this.shadowRoot = {}; } };
+  globalThis.customElements = registry;
+  globalThis.window = { customElements: registry, setInterval: () => 1 };
+  globalThis.document = { documentElement: { lang: "en" } };
+  try {
+    await import("../src/ha-eco-analytics.mjs?battery-selection-test");
+    const AnalyticsCard = definitions.get("ha-eco-analytics-card");
+    AnalyticsCard.prototype._render = () => {};
+    const card = new AnalyticsCard();
+    card._area = "battery_123";
+    card._areas = [{ id: "battery_123", name: "Garage battery", kind: "battery" }];
+    const requestedFigures = [];
+    card._hass = { callWS: async (request) => {
+      if (request.type.endsWith("/analytics")) {
+        assert.equal(request.area, "battery_123");
+        requestedFigures.push(request.figure);
+        return { daily_history: [1], history_start: "2026-01-01", forecast_start: "2026-01-02" };
+      }
+      return { result: { charge: 1 }, currency: "EUR" };
+    } };
+    await card._analyzeBattery();
+    assert.deepEqual(requestedFigures.sort(), ["charge", "discharge"]);
+    assert.equal(card._batteryError, false);
+    assert.equal(card._battery.charge, 1);
+  } finally {
+    delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
+  }
+});
+
+test("PV analytics requests the selected production source", async () => {
+  const definitions = new Map();
+  const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
+  globalThis.HTMLElement = class { attachShadow() { this.shadowRoot = {}; } };
+  globalThis.customElements = registry;
+  globalThis.window = { customElements: registry, setInterval: () => 1 };
+  globalThis.document = { documentElement: { lang: "en" } };
+  try {
+    await import("../src/ha-eco-analytics.mjs?solar-selection-test");
+    const AnalyticsCard = definitions.get("ha-eco-analytics-card");
+    AnalyticsCard.prototype._render = () => {};
+    const card = new AnalyticsCard();
+    card.setConfig({ area: "solar_ab12", figure: "energy" });
+    card._areas = [{ id: "solar_ab12", name: "Garage roof", kind: "solar", figures: ["energy"] }];
+    let request;
+    card._hass = { callWS: async (value) => {
+      request = value;
+      return { daily_history: [1], history_start: "2026-01-01", forecast_start: "2026-01-02" };
+    } };
+    await card._load();
+    assert.equal(request.area, "solar_ab12");
+    assert.equal(request.figure, "energy");
+    assert.equal(card._status, "");
+  } finally {
+    delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
+  }
+});
 
 test("forecast series retain missing values, including a single missing hour", () => {
   for (const values of [[null], [0, null, -0.1]]) {
@@ -184,7 +250,10 @@ test("editing analysis inputs removes stale results and disables export", async 
     const card = new AnalyticsCard();
     card.setConfig({ area: "household", figure: "energy" });
     card._hass = { language: "en" };
-    card._areas = [{ id: "household", name: "Household", figures: ["energy"] }];
+    card._areas = [
+      { id: "household", name: "Household", figures: ["energy"] },
+      { id: "solar_ab12", name: "Garage roof", kind: "solar", figures: ["energy"] },
+    ];
     card._status = "error";
     card._render();
     let nodes = descendants(card.shadowRoot);
@@ -201,6 +270,8 @@ test("editing analysis inputs removes stale results and disables export", async 
     nodes = descendants(card.shadowRoot);
     const nav = nodes.find((node) => node.tag === "nav");
     assert.equal(nav.childNodes[0].attributes["aria-pressed"], "true");
+    assert.equal(nav.childNodes[1].childNodes[0].attributes.icon, "mdi:solar-power");
+    assert.equal(nav.childNodes[1].childNodes[1].textContent, "Garage roof");
     const coverageMeter = nodes.find((node) => node.attributes.role === "meter");
     assert.equal(coverageMeter.attributes["aria-valuenow"], "100");
     assert.ok(nodes.some((node) => node.className === "outlook-row"));
@@ -239,11 +310,26 @@ test("editing analysis inputs removes stale results and disables export", async 
     nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent === "Apply as weekly reference"));
     assert.ok(nodes.some((node) => node.textContent?.includes("Eco 40–60 programme, weighted loads")));
-    card._catalog.push({ id: "2", brand: "Other", model: "B", capacity: "7 kg", basis: "eco_40_60_cycle", value: 1, energy_class: "A", source: "https://example.com", checked: "2026-01-01" });
+    card._catalog[0].basis = "wash_dry_cycle";
     card._render();
     nodes = descendants(card.shadowRoot);
-    const filter = nodes.find((node) => node.tag === "label" && node.textContent === "Filter by brand, model or EPREL number").childNodes[0];
-    const options = nodes.find((node) => node.tag === "label" && node.textContent === "Select exact model").childNodes[0].childNodes;
+    assert.ok(nodes.some((node) => node.textContent?.includes("Complete wash-and-dry cycle (full and half loads)")));
+    card._catalog[0].basis = "eco_40_60_cycle";
+    card._catalog.push({ id: "2", brand: "Other", model: "B", capacity: "7 kg", basis: "eco_40_60_cycle", value: 1, energy_class: null, source_kind: "independent_measurement", test_conditions: "Measured at 16 °C", source: "https://example.com", checked: "2026-01-01" });
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    let filter = nodes.find((node) => node.tag === "label" && node.textContent === "Filter by brand, model or reference ID").childNodes[0];
+    let options = nodes.find((node) => node.tag === "label" && node.textContent === "Select exact model").childNodes[0].childNodes;
+    assert.ok(options[2].textContent.includes("Independent measurement"));
+    card._catalogId = "2";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent === "Test conditions: Measured at 16 °C"));
+    card._catalogId = "1";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    filter = nodes.find((node) => node.tag === "label" && node.textContent === "Filter by brand, model or reference ID").childNodes[0];
+    options = nodes.find((node) => node.tag === "label" && node.textContent === "Select exact model").childNodes[0].childNodes;
     filter.value = "2"; filter.listeners.input();
     assert.equal(options[1].hidden, false); // The selected model remains visible.
     assert.equal(options[2].hidden, false);
@@ -261,6 +347,11 @@ test("editing analysis inputs removes stale results and disables export", async 
     card._render();
     nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent?.includes("Eco-40–60-Programm, gewichtete Beladungen")));
+    card._catalog[0].basis = "wash_dry_cycle";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent?.includes("Vollständiger Wasch- und Trockenzyklus (volle und halbe Beladung)")));
+    card._catalog[0].basis = "eco_40_60_cycle";
     assert.ok(nodes.some((node) => node.textContent?.includes("kWh/Zyklus")));
     card._hass.language = "en";
     card._operation.method = "hourly_statistics";

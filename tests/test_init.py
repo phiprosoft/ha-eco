@@ -12,7 +12,7 @@ from homeassistant.components.recorder.statistics import (
     get_metadata,
 )
 from homeassistant.components.sensor import SensorEntity
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState, ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
@@ -30,6 +30,7 @@ from pytest_homeassistant_custom_component.components.recorder.common import (
 from custom_components.electricity_lens import coordinator as coordinator_module
 from custom_components.electricity_lens.calculation import HOUR, LEVEL_CHEAP
 from custom_components.electricity_lens.const import (
+    CONF_SYSTEM_ID,
     DOMAIN,
     SIGNAL_ENERGY_PREFS_UPDATED,
     VALUE_EV_CONSUMPTION,
@@ -78,6 +79,33 @@ def _hp_hour(
 
 def _subentry(entry: MockConfigEntry, category: str) -> Any:
     return next(s for s in entry.subentries.values() if s.subentry_type == category)
+
+
+def _entry_with_two_heat_pumps(system_id: str) -> MockConfigEntry:
+    """Return an entry with one legacy and one independently named heat pump."""
+    return MockConfigEntry(
+        domain=DOMAIN,
+        title="HA Eco",
+        data={},
+        subentries_data=[
+            ConfigSubentryData(
+                subentry_type="heat_pump",
+                title="Heat pump",
+                data=HEAT_PUMP_DATA,
+                unique_id="heat_pump",
+            ),
+            ConfigSubentryData(
+                subentry_type="heat_pump",
+                title="Heat pump · Wallbox",
+                data={
+                    **HEAT_PUMP_DATA,
+                    "meters": ["sensor.wallbox"],
+                    CONF_SYSTEM_ID: system_id,
+                },
+                unique_id=f"heat_pump_{system_id}",
+            ),
+        ],
+    )
 
 
 async def _update(
@@ -566,6 +594,61 @@ async def test_removed_category_loses_its_statistics(
     await hass.async_block_till_done(wait_background_tasks=True)
     await async_wait_recording_done(hass)
     assert await statistic_sums(hass, "electricity_lens:pv_saving", data_start) == []
+
+
+@pytest.mark.usefixtures("energy")
+async def test_removing_extra_system_preserves_legacy_statistics(
+    hass: HomeAssistant, data_start: datetime
+) -> None:
+    """Removing a second system clears only its scoped statistics."""
+    system_id = "a1b2c3d4"
+    entry = _entry_with_two_heat_pumps(system_id)
+    await setup_entry(hass, entry)
+    legacy = "electricity_lens:heat_pump_saving"
+    extra = f"electricity_lens:heat_pump_{system_id}_saving"
+    legacy_sums = await statistic_sums(hass, legacy, data_start)
+    extra_sums = await statistic_sums(hass, extra, data_start)
+    assert legacy_sums
+    assert extra_sums
+    assert extra_sums[-1] == pytest.approx(legacy_sums[-1] * 2)
+
+    extra_subentry = next(
+        subentry
+        for subentry in entry.subentries.values()
+        if subentry.data.get(CONF_SYSTEM_ID) == system_id
+    )
+    hass.config_entries.async_remove_subentry(entry, extra_subentry.subentry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await async_wait_recording_done(hass)
+
+    assert await statistic_sums(hass, legacy, data_start)
+    assert await statistic_sums(hass, extra, data_start) == []
+
+
+@pytest.mark.usefixtures("energy")
+async def test_removing_legacy_system_keeps_extra_statistic_id(
+    hass: HomeAssistant, data_start: datetime
+) -> None:
+    """The remaining system keeps its stable ID when the legacy one is removed."""
+    system_id = "a1b2c3d4"
+    entry = _entry_with_two_heat_pumps(system_id)
+    await setup_entry(hass, entry)
+    legacy = "electricity_lens:heat_pump_saving"
+    extra = f"electricity_lens:heat_pump_{system_id}_saving"
+    assert await statistic_sums(hass, legacy, data_start)
+    assert await statistic_sums(hass, extra, data_start)
+
+    legacy_subentry = next(
+        subentry
+        for subentry in entry.subentries.values()
+        if subentry.unique_id == "heat_pump"
+    )
+    hass.config_entries.async_remove_subentry(entry, legacy_subentry.subentry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await async_wait_recording_done(hass)
+
+    assert await statistic_sums(hass, legacy, data_start) == []
+    assert await statistic_sums(hass, extra, data_start)
 
 
 @pytest.mark.usefixtures("energy")

@@ -1075,6 +1075,10 @@ They appear in Home Assistant's statistics pickers, for example in the
 | `electricity_lens:heat_pump_heat`, `…heat_pump_alternative_cost`, `…heat_pump_solar_saving` | The heat pump's heat (measured or estimated), what the former heating would have cost for it, and what its solar power adds to its saving |
 | `electricity_lens:wallbox_distance`, `…wallbox_alternative_cost`, `…wallbox_solar_saving` | The distance charged, what a combustion car would have paid for fuel, and what its solar power adds to its saving |
 
+Each additional heat pump or electric car has its own category statistics with
+its stable system ID in the statistic name. The first system keeps the existing
+IDs, and removing another system does not rename its statistics.
+
 Energy is in kWh, money in your currency. Hours in which a figure did not
 change are not stored; statistics cards carry the sum over them.
 
@@ -1087,10 +1091,15 @@ change are not stored; statistics cards carry the sum over them.
 | Standing charge | A new standing charge applies from the next full hour. |
 | Recompute | Computes everything again with the current data, the household and all categories, for example after you fixed a wrong reading in the statistics. All values stay. |
 
-Categories are config subentries. On the integration page each category has
-**Reconfigure** and **Delete**, and there are buttons to add the categories not
-set up yet; they lead through the same steps as the setup. **Reconfigure**
-opens a menu:
+Categories are config subentries. On the integration page each system has
+**Reconfigure** and **Delete**. Add buttons start the same setup steps; you may
+add more heat pumps and electric cars when they have separate meters.
+**Reconfigure** opens a menu:
+
+Add a separate heat-pump or electric-car subentry for each independently
+metered system. A device meter can belong to only one system. Home Assistant's
+energy dashboard exposes solar production and battery flow as household totals,
+so HA Eco keeps those in one PV subentry.
 
 | Option | What it does |
 |---|---|

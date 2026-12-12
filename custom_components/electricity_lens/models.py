@@ -29,6 +29,7 @@ from .const import (
     CONF_RECOMPUTE,
     CONF_SETUP_AT,
     CONF_STANDING_CHARGE,
+    CONF_SYSTEM_ID,
     HEATING_GAS,
     HEATING_NONE,
     HISTORICAL_SINCE,
@@ -69,6 +70,7 @@ class CategoryConfig:
     """What the user entered for one category."""
 
     category: str
+    system_id: str | None = None
     investment: float | None = None
     battery_investment: float | None = None
     """The PV plant's battery on its own, beside the plant's investment."""
@@ -97,6 +99,7 @@ class CategoryConfig:
         recompute = data.get(CONF_RECOMPUTE)
         return cls(
             category=category,
+            system_id=data.get(CONF_SYSTEM_ID),
             investment=float(investment) if investment is not None else None,
             battery_investment=float(battery) if battery is not None else None,
             meters=tuple(data.get(CONF_METERS, ())),

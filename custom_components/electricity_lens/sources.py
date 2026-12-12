@@ -659,23 +659,42 @@ async def async_end_of_data(hass: HomeAssistant, stat_id: str) -> float | None:
     return float(stat_rows[0]["start"]) + HOUR  # pyright: ignore[reportTypedDictNotRequiredAccess]
 
 
-def category_statistic_id(category: str, figure: str) -> str:
-    """Return the id of the statistic that holds a figure of a category."""
-    return f"{DOMAIN}:{category}_{figure}"
+def category_statistic_id(
+    category: str, figure: str, system_id: str | None = None
+) -> str:
+    """Return a category statistic ID, retaining legacy IDs for the first system."""
+    suffix = f"{system_id}_" if system_id else ""
+    return f"{DOMAIN}:{category}_{suffix}{figure}"
 
 
-def saving_statistic_id(category: str) -> str:
+def saving_statistic_id(category: str, system_id: str | None = None) -> str:
     """Return the id of the statistic that holds a category's saving."""
-    return category_statistic_id(category, "saving")
+    return category_statistic_id(category, "saving", system_id)
+
+
+def statistic_namespace(statistic_id: str) -> tuple[str, str | None] | None:
+    """Return the category and optional system ID encoded by a category statistic."""
+    figure = statistic_id.removeprefix(f"{DOMAIN}:")
+    for category in CATEGORIES:
+        prefix = f"{category}_"
+        if not figure.startswith(prefix):
+            continue
+        rest = figure.removeprefix(prefix)
+        system_id, separator, _ = rest.partition("_")
+        if (
+            separator
+            and len(system_id) == 8
+            and all(char in "0123456789abcdef" for char in system_id)
+        ):
+            return category, system_id
+        return category, None
+    return None
 
 
 def statistic_category(statistic_id: str) -> str | None:
     """Return the category a statistic of the integration belongs to, if any."""
-    figure = statistic_id.removeprefix(f"{DOMAIN}:")
-    return next(
-        (category for category in CATEGORIES if figure.startswith(f"{category}_")),
-        None,
-    )
+    namespace = statistic_namespace(statistic_id)
+    return namespace[0] if namespace else None
 
 
 def household_statistic_id(key: str) -> str:

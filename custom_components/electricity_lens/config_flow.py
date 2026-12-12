@@ -15,7 +15,8 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterable, Mapping
 from datetime import datetime
-from typing import Any, Literal, override
+from typing import Any, Literal, cast, override
+from uuid import uuid4
 
 import probatio
 from homeassistant.config_entries import (
@@ -71,6 +72,7 @@ from .const import (
     CONF_RECOMPUTE,
     CONF_SETUP_AT,
     CONF_STANDING_CHARGE,
+    CONF_SYSTEM_ID,
     DOMAIN,
     FUELS,
     HEATING_GAS,
@@ -964,7 +966,7 @@ class CategorySubentryFlow(ConfigSubentryFlow):
         """Add a category: the same steps as in the first setup."""
         category = self._category
         if user_input is None:
-            if any(
+            if category == CATEGORY_PV and any(
                 subentry.subentry_type == category
                 for subentry in self._get_entry().subentries.values()
             ):
@@ -1009,10 +1011,51 @@ class CategorySubentryFlow(ConfigSubentryFlow):
         return await self.async_step_user(user_input)
 
     async def _async_create(self, data: dict[str, Any]) -> SubentryFlowResult:
+        existing = [
+            subentry
+            for subentry in self._get_entry().subentries.values()
+            if subentry.subentry_type == self._category
+        ]
+        if self._category == CATEGORY_PV and existing:
+            return self.async_abort(reason="already_configured")
+        meters = data.get(CONF_METERS, [])
+        selected_meters: set[str] = (
+            {meter for meter in cast(list[object], meters) if isinstance(meter, str)}
+            if isinstance(meters, list)
+            else set()
+        )
+        if selected_meters.intersection(self._taken()):
+            return self.async_abort(reason="meters_in_use")
+        unique_id = self._category
+        title = await async_category_title(self.hass, self._category)
+        saved = dict(data)
+        if existing:
+            system_id = uuid4().hex[:8]
+            saved[CONF_SYSTEM_ID] = system_id
+            unique_id = f"{self._category}_{system_id}"
+            meter_names: list[str] = []
+            meters = saved.get(CONF_METERS, [])
+            if isinstance(meters, list):
+                for meter in cast(list[object], meters):
+                    if not isinstance(meter, str):
+                        continue
+                    device = self._setup.device(meter)
+                    state = self.hass.states.get(meter)
+                    meter_names.append(
+                        device.name
+                        if device and device.name
+                        else state.name
+                        if state
+                        else meter
+                    )
+            if meter_names:
+                title = f"{title} · {', '.join(meter_names[:2])}"
+            else:
+                title = f"{title} {len(existing) + 1}"
         return self.async_create_entry(
-            title=await async_category_title(self.hass, self._category),
-            data={CONF_SETUP_AT: next_full_hour(), **data},
-            unique_id=self._category,
+            title=title,
+            data={CONF_SETUP_AT: next_full_hour(), **saved},
+            unique_id=unique_id,
         )
 
     async def _async_take_meters(self, data: dict[str, Any]) -> None:

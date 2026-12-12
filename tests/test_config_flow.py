@@ -35,6 +35,7 @@ from custom_components.electricity_lens.const import (
     CATEGORY_HEAT_PUMP,
     CATEGORY_WALLBOX,
     COMPARISON_COMBUSTION,
+    CONF_SYSTEM_ID,
     DOMAIN,
     HEATING_GAS,
     VALUE_SCOP,
@@ -480,6 +481,40 @@ async def test_add_category(hass: HomeAssistant) -> None:
         "wallbox",
     }
     assert hass.states.get("sensor.electric_car_saving") is not None
+
+
+async def test_add_second_heat_pump_with_scoped_statistics(hass: HomeAssistant) -> None:
+    """A second heat pump gets a distinct identity and does not replace the first."""
+    entry = make_entry(("heat_pump", HEAT_PUMP_DATA))
+    await setup_entry(hass, entry)
+    first = next(iter(entry.subentries.values()))
+
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "heat_pump"), context={"source": SOURCE_USER}
+    )
+    assert [option["value"] for option in _options(result, "meters")] == [
+        "sensor.wallbox",
+        "sensor.washer",
+    ]
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"meters": ["sensor.wallbox"], "heating": "gas"}
+    )
+    assert result["step_id"] == "heat_pump_values_gas_scop"
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], HEAT_PUMP_VALUES
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    second = next(
+        subentry
+        for subentry in entry.subentries.values()
+        if subentry.subentry_id != first.subentry_id
+    )
+    system_id = second.data[CONF_SYSTEM_ID]
+    assert len(system_id) == 8
+    assert first.data.get(CONF_SYSTEM_ID) is None
+    assert second.unique_id == f"heat_pump_{system_id}"
+    assert "Wallbox" in second.title
 
 
 async def test_pv_with_battery_asks_for_its_cost(hass: HomeAssistant) -> None:

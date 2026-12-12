@@ -604,6 +604,7 @@
       "abort": {
         "energy_interface": "The energy dashboard cannot be read. This version of Home Assistant is not supported yet; please look for an update of HA Eco.",
         "already_configured": "This is already set up. You can change it with Reconfigure.",
+        "meters_in_use": "One or more selected meters are assigned to another HA Eco system. Choose different meters.",
         "not_available": "The energy dashboard does not provide the data for this. Solar needs solar production, heat pump and electric car need individual devices.",
         "values_from": "The new values apply from {time}.",
         "recomputing": "It is being computed again. This usually takes less than a minute.",
@@ -1259,6 +1260,7 @@
       "abort": {
         "energy_interface": "The energy dashboard cannot be read. This version of Home Assistant is not supported yet; please look for an update of HA Eco.",
         "already_configured": "This is already set up. You can change it with Reconfigure.",
+        "meters_in_use": "One or more selected meters are assigned to another HA Eco system. Choose different meters.",
         "not_available": "The energy dashboard does not provide the data for this. Solar needs solar production, heat pump and electric car need individual devices.",
         "values_from": "The new values apply from {time}.",
         "recomputing": "It is being computed again. This usually takes less than a minute.",
@@ -1437,6 +1439,7 @@
       "abort": {
         "energy_interface": "The energy dashboard cannot be read. This version of Home Assistant is not supported yet; please look for an update of HA Eco.",
         "already_configured": "This is already set up. You can change it with Reconfigure.",
+        "meters_in_use": "One or more selected meters are assigned to another HA Eco system. Choose different meters.",
         "not_available": "The energy dashboard does not provide the data for this. Solar needs solar production, heat pump and electric car need individual devices.",
         "values_from": "The new values apply from {time}.",
         "recomputing": "It is being computed again. This usually takes less than a minute.",

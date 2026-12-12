@@ -74,14 +74,14 @@ CATALOG_VERSION, CATALOG = _load_catalog()
 
 
 class CatalogResult(TypedDict):
-    """Matching declarations; never a guessed device identity."""
+    """Matching appliance references; never a guessed device identity."""
 
     catalog_version: str
     references: list[Reference]
 
 
 class Comparison(TypedDict):
-    """Comparison against the selected declaration at the supplied usage."""
+    """Comparison against the selected appliance reference at supplied usage."""
 
     reference: Reference
     expected_week_kwh: float
@@ -158,7 +158,7 @@ def reference_catalog(data: Mapping[str, object]) -> CatalogResult:
 
 
 def compare_reference(data: Mapping[str, object]) -> Comparison:
-    """Compare a complete measured week with an explicitly chosen label.
+    """Compare a complete measured week with an explicitly chosen reference.
 
     Cycle labels require a user-confirmed count for the same week and
     comparable eco programme; washer values are weighted over full and

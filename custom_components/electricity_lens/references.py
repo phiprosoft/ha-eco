@@ -28,13 +28,23 @@ class Reference(TypedDict):
     id: str
     brand: str
     model: str
-    category: str
+    category: Literal[
+        "washer", "dishwasher", "refrigerator", "tumble_dryer", "washer_dryer"
+    ]
     capacity: str
     value: float
-    basis: str
+    basis: Literal[
+        "annual_kwh",
+        "eco_40_60_cycle",
+        "eco_cold_fill_cycle",
+        "weighted_drying_cycle",
+        "wash_dry_cycle",
+    ]
     energy_class: str
     source: str
     checked: str
+    test_conditions: str
+    test_standard: str
     unit: Literal["kWh/year", "kWh/cycle"]
     source_kind: Literal["manufacturer_declaration", "independent_measurement"]
     validity: ReferenceValidity

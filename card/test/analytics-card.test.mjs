@@ -239,6 +239,11 @@ test("editing analysis inputs removes stale results and disables export", async 
     nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent === "Apply as weekly reference"));
     assert.ok(nodes.some((node) => node.textContent?.includes("Eco 40–60 programme, weighted loads")));
+    card._catalog[0].basis = "wash_dry_cycle";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent?.includes("Complete wash-and-dry cycle (full and half loads)")));
+    card._catalog[0].basis = "eco_40_60_cycle";
     card._catalog.push({ id: "2", brand: "Other", model: "B", capacity: "7 kg", basis: "eco_40_60_cycle", value: 1, energy_class: "A", source: "https://example.com", checked: "2026-01-01" });
     card._render();
     nodes = descendants(card.shadowRoot);
@@ -261,6 +266,11 @@ test("editing analysis inputs removes stale results and disables export", async 
     card._render();
     nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent?.includes("Eco-40–60-Programm, gewichtete Beladungen")));
+    card._catalog[0].basis = "wash_dry_cycle";
+    card._render();
+    nodes = descendants(card.shadowRoot);
+    assert.ok(nodes.some((node) => node.textContent?.includes("Vollständiger Wasch- und Trockenzyklus (volle und halbe Beladung)")));
+    card._catalog[0].basis = "eco_40_60_cycle";
     assert.ok(nodes.some((node) => node.textContent?.includes("kWh/Zyklus")));
     card._hass.language = "en";
     card._operation.method = "hourly_statistics";

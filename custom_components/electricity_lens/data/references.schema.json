@@ -16,18 +16,20 @@
     "reference": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "brand", "model", "category", "capacity", "value", "basis", "energy_class", "source", "checked", "unit", "source_kind", "validity"],
+      "required": ["id", "brand", "model", "category", "capacity", "value", "basis", "energy_class", "source", "checked", "test_conditions", "test_standard", "unit", "source_kind", "validity"],
       "properties": {
         "id": {"type": "string", "minLength": 1},
         "brand": {"type": "string", "minLength": 1},
         "model": {"type": "string", "minLength": 1},
-        "category": {"enum": ["washer", "dishwasher", "refrigerator", "tumble_dryer"]},
+        "category": {"enum": ["washer", "dishwasher", "refrigerator", "tumble_dryer", "washer_dryer"]},
         "capacity": {"type": "string", "minLength": 1},
         "value": {"type": "number", "exclusiveMinimum": 0},
-        "basis": {"enum": ["annual_kwh", "eco_40_60_cycle", "eco_cold_fill_cycle", "weighted_drying_cycle"]},
+        "basis": {"enum": ["annual_kwh", "eco_40_60_cycle", "eco_cold_fill_cycle", "weighted_drying_cycle", "wash_dry_cycle"]},
         "energy_class": {"type": "string", "minLength": 1},
         "source": {"type": "string", "format": "uri", "pattern": "^https://eprel\\.ec\\.europa\\.eu/"},
         "checked": {"type": "string", "format": "date"},
+        "test_conditions": {"type": "string", "minLength": 1},
+        "test_standard": {"type": "string", "format": "uri", "pattern": "^https://eur-lex\\.europa\\.eu/eli/reg_del/"},
         "unit": {"enum": ["kWh/year", "kWh/cycle"]},
         "source_kind": {"enum": ["manufacturer_declaration", "independent_measurement"]},
         "validity": {

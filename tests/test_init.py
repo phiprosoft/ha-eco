@@ -599,6 +599,60 @@ async def test_removed_category_loses_its_statistics(
 
 
 @pytest.mark.usefixtures("energy")
+async def test_multiple_wallboxes_keep_independent_saving_statistics(
+    hass: HomeAssistant, data_start: datetime
+) -> None:
+    """Two wallboxes compute their own sums and keep the first ID unchanged."""
+    system_id = "a1b2c3d4"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="HA Eco",
+        data={},
+        version=1,
+        minor_version=4,
+        subentries_data=[
+            ConfigSubentryData(
+                subentry_type="wallbox",
+                title="Electric car",
+                data=WALLBOX_DATA,
+                unique_id="wallbox",
+            ),
+            ConfigSubentryData(
+                subentry_type="wallbox",
+                title="Electric car · Car 2",
+                data={
+                    **WALLBOX_DATA,
+                    "meters": ["sensor.washer"],
+                    CONF_SYSTEM_ID: system_id,
+                },
+                unique_id=f"wallbox_{system_id}",
+            ),
+        ],
+    )
+
+    await setup_entry(hass, entry)
+
+    legacy = "electricity_lens:wallbox_saving"
+    extra = f"electricity_lens:wallbox_{system_id}_saving"
+    legacy_sums = await statistic_sums(hass, legacy, data_start)
+    extra_sums = await statistic_sums(hass, extra, data_start)
+    assert legacy_sums[-1] == pytest.approx(COUNTED * WALLBOX_PER_HOUR)
+    assert extra_sums[-1] == pytest.approx(COUNTED * WALLBOX_PER_HOUR * 0.2)
+
+    extra_subentry = next(
+        subentry
+        for subentry in entry.subentries.values()
+        if subentry.data.get(CONF_SYSTEM_ID) == system_id
+    )
+    hass.config_entries.async_remove_subentry(entry, extra_subentry.subentry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await async_wait_recording_done(hass)
+
+    assert await statistic_sums(hass, legacy, data_start)
+    assert await statistic_sums(hass, extra, data_start) == []
+
+
+@pytest.mark.usefixtures("energy")
 async def test_removing_extra_system_preserves_legacy_statistics(
     hass: HomeAssistant, data_start: datetime
 ) -> None:

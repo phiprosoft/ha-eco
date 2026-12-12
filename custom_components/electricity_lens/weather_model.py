@@ -1,4 +1,4 @@
-"""Temperature-dependent daily energy estimates with an independent test week."""
+"""Temperature-dependent daily energy estimates with leakage-free validation."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ from .planning import InputError
 
 HISTORY_DAYS = 28
 TEST_DAYS = 7
+VALIDATION_DAYS = 7
+SELECTION_TRAIN_DAYS = HISTORY_DAYS - TEST_DAYS - VALIDATION_DAYS
 HOURS = 24
 MIN_TRAIN = 14
 MIN_TEST = 5
@@ -27,10 +29,14 @@ class HeatingModel(TypedDict):
 
 
 class WeatherEstimate(TypedDict):
-    """An optional heating model, predictions and comparable holdout errors."""
+    """An optional heating model and separate selection and test evidence."""
 
     model: HeatingModel | None
     train_days: int
+    selection_train_days: int
+    selection_days: int
+    selection_mae: float | None
+    baseline_selection_mae: float | None
     test_days: int
     test_mae: float | None
     baseline_mae: float | None
@@ -119,10 +125,11 @@ def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
 
     Past hourly temperatures and daily demand cover 28 UTC days; future
     temperatures cover the following seven UTC days. No missing day is
-    filled. The first 21 days train the holdout model, the last seven test it
-    against a constant training mean on identical observed days. Refit on
-    all days for a forecast only if the independent model was identifiable.
-    This is an estimate, not a calibrated uncertainty interval.
+    filled. The first 14 days fit the weather model and constant-demand
+    baseline; the following seven select whether the weather model is useful.
+    The final seven days remain untouched for an independent comparison. If
+    validation selects the weather model, it is refit on all 28 days for the
+    forecast. This is an estimate, not a calibrated uncertainty interval.
 
     Raises:
         InputError: The input lengths or heating base temperature are invalid.
@@ -141,8 +148,31 @@ def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
     future = _degree_days(
         _values(data.get("future_c"), TEST_DAYS * HOURS, low=-90, high=65), base
     )
+    selection_training = _pairs(
+        demand[:SELECTION_TRAIN_DAYS], past[:SELECTION_TRAIN_DAYS]
+    )
+    selection = _pairs(
+        demand[SELECTION_TRAIN_DAYS:-TEST_DAYS],
+        past[SELECTION_TRAIN_DAYS:-TEST_DAYS],
+    )
     training = _pairs(demand[:-TEST_DAYS], past[:-TEST_DAYS])
     testing = _pairs(demand[-TEST_DAYS:], past[-TEST_DAYS:])
+    selection_model = _fit(selection_training)
+    selection_errors: list[float] = []
+    selection_baseline: list[float] = []
+    if selection_model is not None and selection_training:
+        selection_average = mean(y for _, y in selection_training)
+        selection_errors = [
+            _predict(selection_model, degrees) - observed
+            for degrees, observed in selection
+        ]
+        selection_baseline = [selection_average - observed for _, observed in selection]
+    validated = len(selection_errors) >= MIN_TEST and mean(
+        map(abs, selection_errors)
+    ) <= mean(map(abs, selection_baseline))
+
+    # This final week is measured after selection and does not decide whether
+    # the model is enabled.
     held_out = _fit(training)
     errors: list[float] = []
     baseline: list[float] = []
@@ -150,11 +180,6 @@ def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
         average = mean(y for _, y in training)
         errors = [_predict(held_out, x) - y for x, y in testing]
         baseline = [average - y for _, y in testing]
-    # Keep the weather projection only when its untouched week demonstrates
-    # at least as much accuracy as the constant-demand baseline.
-    validated = len(errors) >= MIN_TEST and mean(map(abs, errors)) <= mean(
-        map(abs, baseline)
-    )
     model = _fit(_pairs(demand, past)) if held_out is not None and validated else None
     predictions = [
         _predict(model, x) if model is not None and x is not None else None
@@ -170,6 +195,12 @@ def weather_estimate(data: Mapping[str, object]) -> WeatherEstimate:
     return {
         "model": model,
         "train_days": len(training),
+        "selection_train_days": len(selection_training),
+        "selection_days": len(selection_errors),
+        "selection_mae": mean(map(abs, selection_errors)) if selection_errors else None,
+        "baseline_selection_mae": mean(map(abs, selection_baseline))
+        if selection_baseline
+        else None,
         "test_days": len(errors),
         "test_mae": mean(map(abs, errors)) if errors else None,
         "baseline_mae": mean(map(abs, baseline)) if baseline else None,

@@ -1,5 +1,24 @@
 # Home Assistant acceptance for v0.38
 
+## v0.46 Recorder performance probe
+
+The loopback-only `performance.mjs` creates uniquely named synthetic hourly
+statistics in an isolated Home Assistant instance, queries 28-day, 1-year,
+5-year and 10-year windows three times, verifies row counts and energy totals,
+and clears its test statistics. It records median and p95 WebSocket round-trip
+latency. The exact isolated run against the v0.45 package is in
+[`v046-performance-9a293d8-ha.json`](evidence/v046-performance-9a293d8-ha.json).
+
+Set `HA_PERFORMANCE_ISOLATED=1` in addition to the package identifiers and
+loopback `HA_TEST_URL` / `HA_TEST_TOKEN` described above, then run:
+
+    node acceptance/performance.mjs
+
+The test refuses non-loopback hosts and uses only namespaced test statistics.
+It measures Recorder query latency only. It does not measure HA Eco's analytics
+computation, UI rendering, or full-system behavior, and its one-vCPU QEMU
+latencies are not a hardware-independent performance target.
+
 ## v0.45 multi-PV candidate installation
 
 The exact PR #41 code at commit `9a293d8922b98a4403b231a2e4a2ec631ce03fb0`

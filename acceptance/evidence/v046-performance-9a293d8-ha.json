@@ -1,0 +1,87 @@
+{
+  "scope": "Recorder statistics query latency only; no HA Eco forecast, analytics WebSocket, browser, or whole-system load measurement",
+  "schema": "ha-eco-performance-v1",
+  "cleanup": "unique synthetic statistic IDs cleared",
+  "previous_probe_cleanup": 0,
+  "fixture": {
+    "sha256": "0fe5111bd0395d884e952905f554aea9e495d8b792591ee35623471949261a3a",
+    "resolution": "hourly",
+    "statistic_ids": 20,
+    "span_years": 10,
+    "rows": 87660,
+    "synthetic": true
+  },
+  "imported_metadata_entries": 20,
+  "home_assistant": {
+    "core": "2026.12.2",
+    "runtime": "isolated QEMU, one virtual CPU, loopback only",
+    "os": "18.4"
+  },
+  "recorder_query": [
+    {
+      "p95_ms": 8.3506,
+      "passed": true,
+      "total_kwh": 67.20000000000046,
+      "rows": 672,
+      "expected_rows": 672,
+      "years": 0.07665982203969883,
+      "median_ms": 7.8105,
+      "samples_ms": [
+        8.3506,
+        7.8105,
+        7.6396
+      ],
+      "expected_kwh": 67.2
+    },
+    {
+      "p95_ms": 41.8455,
+      "passed": true,
+      "total_kwh": 876.6000000001308,
+      "rows": 8766,
+      "expected_rows": 8766,
+      "years": 1,
+      "median_ms": 41.2633,
+      "samples_ms": [
+        41.8455,
+        38.2639,
+        41.2633
+      ],
+      "expected_kwh": 876.6
+    },
+    {
+      "p95_ms": 173.6577,
+      "passed": true,
+      "total_kwh": 4382.999999998414,
+      "rows": 43830,
+      "expected_rows": 43830,
+      "years": 5,
+      "median_ms": 163.3763,
+      "samples_ms": [
+        173.6577,
+        162.9362,
+        163.3763
+      ],
+      "expected_kwh": 4383
+    },
+    {
+      "p95_ms": 552.8566,
+      "passed": true,
+      "total_kwh": 8766.00000001436,
+      "rows": 87660,
+      "expected_rows": 87660,
+      "years": 10,
+      "median_ms": 314.3264,
+      "samples_ms": [
+        552.8566,
+        312.7795,
+        314.3264
+      ],
+      "expected_kwh": 8766
+    }
+  ],
+  "candidate": {
+    "manifest_version": "0.38.2",
+    "package_sha256": "5ecf747c3eeb43350f583bc4286bb73d2d3ebb38688ec396350eb303a7bde0f6",
+    "commit": "9a293d8922b98a4403b231a2e4a2ec631ce03fb0"
+  }
+}

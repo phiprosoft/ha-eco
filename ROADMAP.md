@@ -25,11 +25,11 @@ These are not claimed as tested.
 
 ## Integrated release candidate
 
-**PR #45, commit `b06bc11`: practically validated in isolated HA; release approval open.**
-It combines PRs #34–44 into one proposed v0.39.0 package. Linux quality,
-HACS, Hassfest and the [bundled HA acceptance](acceptance/evidence/integrated-b06bc11-ha.json)
+**PR #45, versioned candidate `36ffbdd`: practically validated in isolated HA;
+merge and release approval open.** It combines PRs #34–44 into v0.39.0.
+Linux quality, HACS, Hassfest and the [versioned HA acceptance](acceptance/evidence/v0.39.0-36ffbdd-ha.json)
 passed. The rows below describe development history, not separate releases.
-Version alignment, merge and publication await the required approvals.
+Versions and changelog are aligned; merge and publication await separate approval.
 
 ## After v0.38.0
 

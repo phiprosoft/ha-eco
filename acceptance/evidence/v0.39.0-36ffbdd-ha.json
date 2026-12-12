@@ -1,0 +1,39 @@
+{
+  "status": "passed in isolated Home Assistant; not merged or published",
+  "version": "0.39.0",
+  "source_commit": "36ffbdd3840dd14f9a6d4de5e06e06bdb3314218",
+  "package_sha256": "754f7f1a88c20adecd0c9d2f9832b21b928993212b08cbbaf069e553f1139e0e",
+  "analytics_bundle_sha256": "8b0506c29862211859e3936b988d71257c3da38e2240920a0232c2483dc22416",
+  "environment": "isolated QEMU Home Assistant OS 18.4, Core 2026.12.2, synthetic statistics",
+  "installation": {
+    "expected": "hash-checked archive and v0.39.0 manifest install with a rollback backup; HA Core and HA Eco load",
+    "actual": "archive and frontend hash matched; installer exited 0; installed manifest reported 0.39.0; HA Eco WebSocket loaded",
+    "deviation": null,
+    "result": "passed"
+  },
+  "combined_decisions": {
+    "input": "two 1 kWh devices at EUR 0.40/0.10 per hour; 28 days of temperature-linked heating demand; four Nord Pool quarter-hour slots at EUR 320.5/MWh plus EUR 0.02/kWh",
+    "expected": "combined device cost EUR 0.20 with both at slot 1; weather forecast 266 kWh and test MAE 0; four Nord Pool prices EUR 0.3405/kWh",
+    "actual": "combined device cost EUR 0.20 with both at slot 1; weather forecast 266 kWh and test MAE 0; four Nord Pool prices EUR 0.3405/kWh",
+    "deviation": null,
+    "result": "passed"
+  },
+  "browser": {
+    "input": "planning and analytics dashboard views at 390, 768 and 1280 px in actual light and dark HA themes",
+    "expected": "cards load, no browser exceptions or horizontal overflow; missing-hour explanation and forecast diagnostics appear",
+    "actual": "all 12 combinations loaded without browser exceptions or horizontal overflow; Analytics showed 24 of 672 missing hours and forecast diagnostics",
+    "deviation": null,
+    "result": "passed"
+  },
+  "keyboard": {
+    "expected": "Analytics daily forecast and data-quality details open with Enter and Space",
+    "actual": "both native disclosure controls opened with keyboard focus at 390 px",
+    "deviation": null,
+    "result": "passed"
+  },
+  "not_checked": [
+    "real household forecast quality and live external weather retrieval",
+    "complete screen-reader review",
+    "production installation and real device control"
+  ]
+}

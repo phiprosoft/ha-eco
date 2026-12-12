@@ -72,9 +72,20 @@
     "assigned_meters_excluded_from_another_heat_pump_flow": true,
     "cleanup": "Passed: temporary subentries and Energy dashboard device meters removed; the original grid source remained configured.",
     "limits": [
-      "Synthetic meters had no energy statistics, so calculated results were not validated.",
-      "Browser card rendering and real household device behavior were not tested."
-    ]
+      "The isolated HA runtime smoke itself had no historical energy statistics. Numeric behavior is covered in the Home Assistant integration test suite using imported synthetic Recorder statistics, not real household readings.",
+      "Browser rendering and real household device behavior were not tested."
+    ],
+    "automated_recorder_calculation": {
+      "result": "passed_in_linux_ci",
+      "validated_commit": "bf304a11ea9ba81cebdcfb05f30a36aa47fdae21",
+      "test": "tests/test_init.py::test_multiple_wallboxes_keep_independent_saving_statistics",
+      "synthetic_input": "47 hourly changes; legacy wallbox 1.0 kWh/h, second wallbox 0.2 kWh/h; same comparison values and EUR 0.30/kWh grid price.",
+      "expected_totals_eur": {
+        "legacy_wallbox": 15.51,
+        "second_wallbox": 3.102
+      },
+      "checked": "Distinct saving statistic IDs; each total matches its meter; removing the second subentry removes only its scoped statistic."
+    }
   },
   "limitations": [
     "This is a QA-only package with a manifest-version cache bust; repository release version files remain 0.38.2.",

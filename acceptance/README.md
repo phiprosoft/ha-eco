@@ -15,10 +15,13 @@ wallboxes; all four category areas and saving statistic IDs were distinct, and
 used meters were excluded from another heat-pump flow. The integration stayed
 loaded. The temporary meters and subentries were then removed and the original
 grid source was verified restored. Exact results are in
-[`v043-6b93003-ha.json`](evidence/v043-6b93003-ha.json). This verifies HA flow
-and registry behavior with synthetic configuration; the meters had no energy
-statistics, so calculations, browser rendering and real household behavior
-remain unverified.
+[`v043-6b93003-ha.json`](evidence/v043-6b93003-ha.json). The runtime smoke
+verified HA flow and registry behavior; its synthetic meters had no history. Numeric calculations are separately covered by the Linux HA
+integration suite: its Recorder fixture gives the legacy wallbox 1.0 kWh/h and
+the second 0.2 kWh/h, yielding EUR 15.51 and EUR 3.102 over 47 counted hours.
+The test also confirms that removing the second system leaves the legacy
+statistic intact. This is synthetic test data, not evidence from a real home.
+Browser rendering and real household device behavior remain unverified.
 
 Use a disposable Home Assistant instance with the Energy dashboard configured.
 Record its Core version and the package SHA-256 and commit before installation.

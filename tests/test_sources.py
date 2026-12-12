@@ -31,11 +31,31 @@ from custom_components.electricity_lens.sources import (
     async_power_changes,
     async_solar_forecast,
     async_solar_hourly_maps,
+    category_statistic_id,
     cost_stat,
     parse_preferences,
+    saving_statistic_id,
+    statistic_category,
+    statistic_namespace,
 )
 
 from .conftest import PREFS, import_hourly, import_hourly_mean
+
+
+def test_category_statistics_keep_legacy_ids_and_scope_extra_systems() -> None:
+    """Additional systems get unique statistics without renaming the first."""
+    legacy = "electricity_lens:heat_pump_saving"
+    extra = "electricity_lens:heat_pump_a1b2c3d4_saving"
+
+    assert saving_statistic_id("heat_pump") == legacy
+    assert saving_statistic_id("heat_pump", "a1b2c3d4") == extra
+    assert category_statistic_id("heat_pump", "heat", "a1b2c3d4") == (
+        "electricity_lens:heat_pump_a1b2c3d4_heat"
+    )
+    assert statistic_namespace(legacy) == ("heat_pump", None)
+    assert statistic_namespace(extra) == ("heat_pump", "a1b2c3d4")
+    assert statistic_category(extra) == "heat_pump"
+    assert statistic_namespace("electricity_lens:household_cost") is None
 
 
 @pytest.mark.usefixtures("energy")

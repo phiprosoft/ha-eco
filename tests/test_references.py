@@ -1,11 +1,16 @@
 """Tests for source-labelled reference selection and compatible normalization."""
 
+import json
+from datetime import date
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
 from custom_components.electricity_lens.planning import InputError
 from custom_components.electricity_lens.references import (
+    CATALOG,
+    CATALOG_VERSION,
     compare_reference,
     match_reference,
     reference_catalog,
@@ -14,15 +19,18 @@ from custom_components.electricity_lens.references import (
 
 def test_catalogue() -> None:
     entries = reference_catalog({})["references"]
-    assert len(entries) == 54
-    assert len({entry["id"] for entry in entries}) == 54
-    assert sum(entry["category"] == "washer" for entry in entries) == 14
+    assert len(entries) == 63
+    assert len({entry["id"] for entry in entries}) == 63
+    assert sum(entry["category"] == "washer" for entry in entries) == 20
     assert sum(entry["category"] == "dishwasher" for entry in entries) == 10
     assert sum(entry["category"] == "refrigerator" for entry in entries) == 19
     assert sum(entry["category"] == "tumble_dryer" for entry in entries) == 11
-    assert all(
-        entry["source"].startswith("https://eprel.ec.europa.eu/") for entry in entries
+    assert sum(entry["category"] == "washer_dryer" for entry in entries) == 3
+    assert (
+        sum(entry["source_kind"] == "independent_measurement" for entry in entries) == 6
     )
+    assert reference_catalog({})["catalog_version"] == "2026.12.12"
+    assert CATALOG_VERSION == "2026.12.12"
 
     assert len(reference_catalog({"query": " MIELE "})["references"]) == 2
     siemens_2024 = reference_catalog({"query": "1942205"})["references"][0]
@@ -57,6 +65,87 @@ def test_catalogue() -> None:
     assert reference_catalog({"query": "unknown"})["references"] == []
     with pytest.raises(InputError, match="Invalid reference query"):
         reference_catalog({"query": True})
+
+
+def test_catalogue_snapshot_provenance_and_units() -> None:
+    data_dir = Path(__file__).parents[1] / "custom_components/electricity_lens/data"
+    payload = json.loads((data_dir / "references.json").read_text(encoding="utf-8"))
+    schema = json.loads(
+        (data_dir / "references.schema.json").read_text(encoding="utf-8")
+    )
+
+    assert payload["schema_version"] == schema["properties"]["schema_version"]["const"]
+    assert payload["catalog_version"] == CATALOG_VERSION
+    assert len(payload["references"]) == len(CATALOG)
+    reference_schema = schema["$defs"]["reference"]
+    source_rules = reference_schema["allOf"]
+    manufacturer_rules = source_rules[0]["then"]["properties"]
+    independent_rules = source_rules[1]["then"]["properties"]
+    assert reference_schema["properties"]["source"]["pattern"] == "^https://"
+    assert manufacturer_rules["source"]["pattern"].startswith("^https://eprel")
+    assert manufacturer_rules["test_standard"]["pattern"].startswith("^https://eur-lex")
+    assert independent_rules["energy_class"]["type"] == ["string", "null"]
+    assert independent_rules["test_standard"]["type"] == ["string", "null"]
+    assert all(
+        set(entry) == set(schema["$defs"]["reference"]["required"])
+        for entry in payload["references"]
+    )
+    regulations = {
+        "washer": "2019/2014",
+        "dishwasher": "2019/2017",
+        "refrigerator": "2019/2016",
+        "tumble_dryer": "2023/2534",
+        "washer_dryer": "2019/2014",
+    }
+    for entry in payload["references"]:
+        assert entry["unit"] == (
+            "kWh/year" if entry["basis"] == "annual_kwh" else "kWh/cycle"
+        )
+        assert entry["test_conditions"]
+        if entry["source_kind"] == "manufacturer_declaration":
+            assert entry["source"].startswith("https://eprel.ec.europa.eu/")
+            assert f"/{regulations[entry['category']]}/oj" in entry["test_standard"]
+        else:
+            assert entry["source"].startswith("https://doi.org/")
+            assert entry["energy_class"] is None
+            assert entry["test_standard"] is None
+        assert date.fromisoformat(entry["checked"]).isoformat() == entry["checked"]
+        assert entry["validity"] == {
+            "status": "unknown",
+            "valid_from": None,
+            "valid_through": None,
+        }
+
+
+def test_independent_larco_washer_measurements() -> None:
+    expected = {
+        "larco-v6-becken-bwm5379ix": ("Becken", "BWM5379 IX", 0.345),
+        "larco-v6-becken-bwm5381ix": ("Becken", "BWM5381 IX", 0.563),
+        "larco-v6-kubo1-kbwm8321": ("KUBO", "KBWM8321", 0.659),
+        "larco-v6-kubo2-kbwm8321": ("KUBO", "KBWM8321", 0.954),
+        "larco-v6-kunft-kwm5317": ("Kunft", "KWM5317", 0.908),
+        "larco-v6-kunft-kwm5316": ("Kunft", "KWM5316", 0.853),
+    }
+    for reference_id, (brand, model, value) in expected.items():
+        entry = reference_catalog({"query": reference_id})["references"][0]
+        assert (entry["brand"], entry["model"], entry["value"]) == (
+            brand,
+            model,
+            value,
+        )
+        assert entry["source_kind"] == "independent_measurement"
+        assert entry["basis"] == "eco_40_60_cycle"
+        assert entry["unit"] == "kWh/cycle"
+        assert "16 ±2 °C" in entry["test_conditions"]
+        assert compare_reference({"id": reference_id, "cycles": 2})[
+            "expected_week_kwh"
+        ] == pytest.approx(value * 2)
+
+    assert match_reference({"brand": "KUBO", "model": "KBWM8321"}) == {
+        "catalog_version": CATALOG_VERSION,
+        "reference": None,
+        "candidates": 2,
+    }
 
 
 @pytest.mark.parametrize(
@@ -273,6 +362,7 @@ def test_weighted_dryer_cycle_declarations() -> None:
         "expected_week_kwh"
     ] == pytest.approx(2.8)
     matched = match_reference({"brand": "Candy", "model": "GD 9N2-80"})
+    assert matched["catalog_version"] == CATALOG_VERSION
     assert matched["reference"] is not None
     assert matched["reference"]["id"] == "2463570"
 
@@ -319,6 +409,61 @@ def test_added_2023_dryer_reference_sheets() -> None:
     ] == pytest.approx(3.06)
 
 
+@pytest.mark.parametrize(
+    ("registration", "brand", "model", "capacity", "value", "energy_class"),
+    [
+        (
+            "2203466",
+            "Whirlpool",
+            "FFWDD 107448 WBS IT",
+            "10 kg wash / 7 kg dry",
+            2.814,
+            "C",
+        ),
+        (
+            "2527920",
+            "Samsung",
+            "WD90HG5U34BE",
+            "9 kg wash / 6 kg dry",
+            3.078,
+            "D",
+        ),
+        (
+            "2205536",
+            "Cylinda",
+            "FTTK4585D",
+            "8 kg wash / 5 kg dry",
+            2.657,
+            "D",
+        ),
+    ],
+)
+def test_washer_dryer_complete_cycle_references(
+    *,
+    registration: str,
+    brand: str,
+    model: str,
+    capacity: str,
+    value: float,
+    energy_class: str,
+) -> None:
+    entry = reference_catalog({"query": registration})["references"][0]
+    assert (
+        entry["brand"],
+        entry["model"],
+        entry["capacity"],
+        entry["value"],
+        entry["energy_class"],
+    ) == (brand, model, capacity, value, energy_class)
+    assert entry["category"] == "washer_dryer"
+    assert entry["basis"] == "wash_dry_cycle"
+    assert entry["unit"] == "kWh/cycle"
+    assert "full and half loads" in entry["test_conditions"]
+    assert compare_reference({"id": registration, "cycles": 2})[
+        "expected_week_kwh"
+    ] == pytest.approx(value * 2)
+
+
 def test_model_match_requires_unique_complete_identity() -> None:
     match = match_reference({"brand": "  BEKO ", "model": "BDIS36120Q   7671502635"})
     assert match["candidates"] == 1
@@ -344,7 +489,11 @@ def test_model_match_requires_unique_complete_identity() -> None:
         (match["reference"], match["reference"]),
     ):
         ambiguous = match_reference({"brand": "Beko", "model": "BDIS36120Q 7671502635"})
-    assert ambiguous == {"reference": None, "candidates": 2}
+    assert ambiguous == {
+        "catalog_version": CATALOG_VERSION,
+        "reference": None,
+        "candidates": 2,
+    }
 
 
 @pytest.mark.parametrize(

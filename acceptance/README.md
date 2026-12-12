@@ -75,7 +75,9 @@ commands were issued; this was not a production Home Assistant installation.
 
 The exact package (SHA-256
 `257d15e477ab5727dffe80b2e2f61636d19f770089b4043b0526be5d7fa9da93`) was
-installed in isolated HA OS 18.4 / Core 2026.12.2. The **Combined devices**
+built from source commit
+`11c99b67ff9809236245ef8f7e654fcff4e9710e` and installed in isolated HA OS
+18.4 / Core 2026.12.2. The **Combined devices**
 planning mode was rendered in light and dark themes at 390, 768 and 1280 px.
 All six captures had no page or card horizontal overflow and no browser page
 errors. The axe scan found no violations in the planning card after its

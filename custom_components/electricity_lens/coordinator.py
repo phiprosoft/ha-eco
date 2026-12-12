@@ -111,6 +111,7 @@ from .sources import (
     device_area,
     household_statistic_id,
     statistic_category,
+    statistic_namespace,
 )
 
 if TYPE_CHECKING:
@@ -404,12 +405,14 @@ class ElectricityLensCoordinator(DataUpdateCoordinator[PaybackData]):
                 ),
             },
         )
-        configured = {config.category for config in self.configs.values()}
+        configured = {
+            (config.category, config.system_id) for config in self.configs.values()
+        }
         stale = [
             statistic_id
             for statistic_id in await async_statistic_ids(self.hass)
-            if (category := statistic_category(statistic_id)) is not None
-            and category not in configured
+            if (namespace := statistic_namespace(statistic_id)) is not None
+            and namespace not in configured
         ]
         async_remove_statistics(self.hass, stale)
         await self._async_save()
@@ -1331,7 +1334,7 @@ class ElectricityLensCoordinator(DataUpdateCoordinator[PaybackData]):
         for figure in {"saving", *CATEGORY_FIGURES.get(config.category, ())}:
             async_write_statistics(
                 self.hass,
-                category_statistic_id(config.category, figure),
+                category_statistic_id(config.category, figure, config.system_id),
                 (sensor.name if sensor else title)
                 if figure == "saving"
                 else f"{title} {text(figure)}",
@@ -1353,7 +1356,9 @@ class ElectricityLensCoordinator(DataUpdateCoordinator[PaybackData]):
                     figure = f"{device_area(meter)}_{name}"
                     async_write_statistics(
                         self.hass,
-                        category_statistic_id(config.category, figure),
+                        category_statistic_id(
+                            config.category, figure, config.system_id
+                        ),
                         f"{dev_name} {text(name)}",
                         self.hass.config.currency,
                         history.get(figure, []),

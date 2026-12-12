@@ -2,9 +2,9 @@
 
 ## v0.38.0 Advanced Analytics
 
-**Status: candidate ready; release approval pending.** PR #29 contains the
-versioned package at commit `b0736ec`. Manifest, Python package and card are
-aligned at 0.38.0.
+**Status: released at v0.38.0; latest maintenance release v0.38.2 (PR #32).**
+PR #29 contains the versioned package at commit `b0736ec`. Manifest, Python
+package and card were aligned at 0.38.0.
 
 **Release gates passed:** Linux quality gate, HACS, hassfest, exact-package
 install in isolated Home Assistant, and grouped smoke checks for loaded
@@ -28,8 +28,13 @@ These are not claimed as tested.
 | Milestone | Priority | Status | Acceptance and next step |
 | --- | --- | --- | --- |
 | v0.38.x | Next | Open | Use field reports to prioritize stability, dashboard usability, sensor management and measurable performance. |
-| v0.39.0 | Next feature release | Open | Compare simulated cross-device plans with a reference strategy using real tariff and forecast formats. Include storage limits, losses, comfort and cost. |
-| v0.40 and later | Planned | Open | Validate longer forecasts on identical independent windows, broaden versioned device references, support independent systems and preserve historical IDs through migrations. Measure actual HA resource use and latency across device and history sizes. |
+| v0.39.0 | PR #34 draft | Automated and isolated HA/UI checks passed | Simulated cross-device planning, tariff inputs and storage constraints. Merge/release approval remains separate. |
+| v0.40 | PR #35 draft | Automated and synthetic HA checks passed | Weather-model selection uses a validation week separate from its final test week; live weather retrieval remains open. |
+| v0.41 | PR #36 draft | Automated gates passed | Compare 28/90/180/365-day weather histories; live Recorder/weather retrieval and browser review remain open. |
+| v0.42 | PR #38 draft | Isolated HA and CI passed; browser review open | Added six attributed LARCO independent washer measurements alongside 57 EPREL declarations. Linux CI and isolated HA installation passed; live card display at supported widths and themes remains unverified. |
+| v0.43 | PR #39 draft | Automated gates and isolated synthetic multi-system HA flow passed; real readings and browser rendering open | Add multiple independently metered heat-pump and wallbox systems while retaining legacy statistic IDs. Linux CI passed on `bf304a1`: 424 Python tests, 82 card tests, 100% `config_flow.py` coverage, Ruff, formatting, Pyright, HACS and Hassfest. In isolated HA OS 18.4 / Core 2026.12.2, live flows created two heat pumps and two wallboxes with distinct areas/statistic IDs; used meters were excluded from reassignment. Temporary synthetic configuration was removed and the original grid setup verified restored. The live runtime fixture had no readings, but calculation behavior is covered by HA Recorder integration tests: 1.0 and 0.2 kWh/h wallbox inputs produce the expected independent totals over 47 hours, and removing the second preserves the legacy statistic. Browser rendering and real household behavior remain unverified. See [acceptance evidence](acceptance/evidence/v043-6b93003-ha.json). PV remains one household aggregate. |
+| v0.44 | Implemented; automated gates passed | PR #40 draft; isolated Home Assistant and browser validation open | Add independently selectable analysis for each battery while retaining the existing aggregate analysis. Linux CI passed on `368f3de`: 426 Python tests, 83 card tests, Ruff, formatting, Pyright, generated-file checks, HACS and Hassfest. Windows pytest remains unavailable because Home Assistant imports `fcntl`; the local card checks pass. Installable isolated HA validation and live rendering remain open. |
+| v0.45+ | Planned | Open | Measure real HA resource use and latency; continue long-term forecasting, device benchmarks and the remaining multi-system scope. |
 | v1.0.0 | Goal | Open | Demonstrate validated core features, accessible layouts, stable migrations and measured operational performance. Any real control requires separate approval and tested limits, override and fallback. |
 
 Earlier implementation and test records are in [ROADMAP-HISTORY.md](ROADMAP-HISTORY.md).

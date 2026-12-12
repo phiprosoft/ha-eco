@@ -1,0 +1,95 @@
+{
+  "candidate_commit": "6b930032db40be35cc35fc09d3cd7bcf649fe75c",
+  "qa_package_sha256": "5cd6f4c23df444fb56312ab02385452706c1902a0b4dcdfb20411a829d604960",
+  "qa_manifest_version": "0.43.0",
+  "frontend_bundle_sha256": "74ff9ff7c6c78117806bc41a125668c3881c59085363c80c1d7f8290f8808e36",
+  "environment": "isolated QEMU Home Assistant OS 18.4",
+  "core_version": "2026.12.2",
+  "installation": {
+    "result": "passed",
+    "checks": [
+      "candidate archive SHA-256 verified before transfer",
+      "manifest version 0.43.0 verified in the guest stage",
+      "frontend bundle SHA-256 verified in the guest stage",
+      "previous integration directory preserved at /mnt/data/ha-eco-acceptance/integration-before-v043",
+      "Home Assistant Core restarted and API returned successfully",
+      "HA Eco config entry state is loaded"
+    ]
+  },
+  "multi_system_runtime": {
+    "result": "passed_with_synthetic_meters",
+    "core_version": "2026.12.2",
+    "qa_manifest_version": "0.43.0",
+    "synthetic_device_meters": [
+      "sensor.synthetic_heat_pump_1",
+      "sensor.synthetic_heat_pump_2",
+      "sensor.synthetic_wallbox_1",
+      "sensor.synthetic_wallbox_2"
+    ],
+    "entry_state": "loaded",
+    "observed_entry_subentries": 4,
+    "subentries": [
+      {
+        "type": "heat_pump",
+        "unique_id": "heat_pump"
+      },
+      {
+        "type": "heat_pump",
+        "unique_id": "heat_pump_74e75236"
+      },
+      {
+        "type": "wallbox",
+        "unique_id": "wallbox"
+      },
+      {
+        "type": "wallbox",
+        "unique_id": "wallbox_d2348e6b"
+      }
+    ],
+    "observed_category_areas": [
+      {
+        "id": "heat_pump",
+        "meter": "sensor.synthetic_heat_pump_1",
+        "saving_statistic_id": "electricity_lens:heat_pump_saving"
+      },
+      {
+        "id": "heat_pump_74e75236",
+        "meter": "sensor.synthetic_heat_pump_2",
+        "saving_statistic_id": "electricity_lens:heat_pump_74e75236_saving"
+      },
+      {
+        "id": "wallbox",
+        "meter": "sensor.synthetic_wallbox_1",
+        "saving_statistic_id": "electricity_lens:wallbox_saving"
+      },
+      {
+        "id": "wallbox_d2348e6b",
+        "meter": "sensor.synthetic_wallbox_2",
+        "saving_statistic_id": "electricity_lens:wallbox_d2348e6b_saving"
+      }
+    ],
+    "saving_statistic_ids_unique": true,
+    "assigned_meters_excluded_from_another_heat_pump_flow": true,
+    "cleanup": "Passed: temporary subentries and Energy dashboard device meters removed; the original grid source remained configured.",
+    "limits": [
+      "The isolated HA runtime smoke itself had no historical energy statistics. Numeric behavior is covered in the Home Assistant integration test suite using imported synthetic Recorder statistics, not real household readings.",
+      "Browser rendering and real household device behavior were not tested."
+    ],
+    "automated_recorder_calculation": {
+      "result": "passed_in_linux_ci",
+      "validated_commit": "bf304a11ea9ba81cebdcfb05f30a36aa47fdae21",
+      "test": "tests/test_init.py::test_multiple_wallboxes_keep_independent_saving_statistics",
+      "synthetic_input": "47 hourly changes; legacy wallbox 1.0 kWh/h, second wallbox 0.2 kWh/h; same comparison values and EUR 0.30/kWh grid price.",
+      "expected_totals_eur": {
+        "legacy_wallbox": 15.51,
+        "second_wallbox": 3.102
+      },
+      "checked": "Distinct saving statistic IDs; each total matches its meter; removing the second subentry removes only its scoped statistic."
+    }
+  },
+  "limitations": [
+    "This is a QA-only package with a manifest-version cache bust; repository release version files remain 0.38.2.",
+    "No browser rendering or real household device behavior was tested.",
+    "The previous integration backup remains available for rollback."
+  ]
+}

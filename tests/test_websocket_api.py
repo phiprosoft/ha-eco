@@ -8,10 +8,16 @@ from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
+from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
-from custom_components.electricity_lens.sources import EnergyInterfaceError
+from custom_components.electricity_lens.const import CONF_SYSTEM_ID, DOMAIN
+from custom_components.electricity_lens.sources import (
+    EnergyInterfaceError,
+    async_statistic_ids,
+)
 from custom_components.electricity_lens.websocket_api import async_read_analytics_batch
 
 from .conftest import (
@@ -165,6 +171,54 @@ async def test_figures_levels(
     assert areas["heat_pump"]["statistics"]["cheap_cost"] == [
         "electricity_lens:device_sensor_heat_pump_cheap_cost"
     ]
+
+
+@pytest.mark.usefixtures("energy")
+async def test_figures_keep_multiple_heat_pumps_separate(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Two heat pumps expose distinct areas and preserve the first statistic IDs."""
+    system_id = "a1b2c3d4"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="HA Eco",
+        data={},
+        version=1,
+        minor_version=4,
+        subentries_data=[
+            ConfigSubentryData(
+                subentry_type="heat_pump",
+                title="Heat pump",
+                data=HEAT_PUMP_DATA,
+                unique_id="heat_pump",
+            ),
+            ConfigSubentryData(
+                subentry_type="heat_pump",
+                title="Heat pump · Wallbox",
+                data={
+                    **HEAT_PUMP_DATA,
+                    "meters": ["sensor.wallbox"],
+                    CONF_SYSTEM_ID: system_id,
+                },
+                unique_id=f"heat_pump_{system_id}",
+            ),
+        ],
+    )
+    await setup_entry(hass, entry)
+
+    response = await _figures(hass, hass_ws_client)
+    assert response["success"]
+    areas = {area["id"]: area for area in response["result"]["areas"]}
+    assert areas["heat_pump"]["statistics"]["saving"] == [
+        "electricity_lens:heat_pump_saving"
+    ]
+    assert areas[f"heat_pump_{system_id}"]["statistics"]["saving"] == [
+        f"electricity_lens:heat_pump_{system_id}_saving"
+    ]
+    assert areas[f"heat_pump_{system_id}"]["statistics"]["energy"] == ["sensor.wallbox"]
+    statistic_ids = await async_statistic_ids(hass)
+    assert "electricity_lens:heat_pump_saving" in statistic_ids
+    assert f"electricity_lens:heat_pump_{system_id}_saving" in statistic_ids
 
 
 @pytest.mark.usefixtures("energy")
@@ -540,6 +594,78 @@ async def test_analytics_battery(
     assert response["result"]["next_week_total"] == pytest.approx(80)
 
 
+@pytest.mark.usefixtures("energy")
+async def test_analytics_exposes_each_battery_and_keeps_aggregate(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    batteries = [
+        {
+            "type": "battery",
+            "name": "Garage battery",
+            "stat_energy_from": "sensor.discharge_garage",
+            "stat_energy_to": "sensor.charge_garage",
+        },
+        {
+            "type": "battery",
+            "name": "House battery",
+            "stat_energy_from": "sensor.discharge_house",
+            "stat_energy_to": "sensor.charge_house",
+        },
+    ]
+    await set_energy_prefs(
+        hass, {**PREFS, "energy_sources": [*PREFS["energy_sources"], *batteries]}
+    )
+    await setup_entry(hass, make_entry())
+
+    figures = await _figures(hass, hass_ws_client)
+    battery_areas = [
+        area
+        for area in figures["result"]["analytics_areas"]
+        if area["kind"] == "battery"
+    ]
+    aggregate = next(area for area in battery_areas if area["id"] == "battery")
+    individual = {
+        area["name"]: area for area in battery_areas if area["id"] != "battery"
+    }
+    assert aggregate["figures"] == ["charge", "discharge", "battery_throughput_ratio"]
+    assert set(individual) == {"Garage battery", "House battery"}
+    assert len({area["id"] for area in individual.values()}) == 2
+
+    requested: list[str] = []
+
+    async def hourly(
+        _hass: HomeAssistant, ids: list[str], start: float, _end: float
+    ) -> dict[str, dict[float, float]]:
+        requested.extend(ids)
+        return {
+            statistic: {start + hour * 3600: 0.25 for hour in range(672)}
+            for statistic in ids
+        }
+
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        aggregate_response = await _analytics(hass, hass_ws_client, "battery", "charge")
+
+    assert aggregate_response["success"]
+    assert requested == ["sensor.charge_garage", "sensor.charge_house"]
+    assert aggregate_response["result"]["next_week_total"] == pytest.approx(84)
+
+    requested.clear()
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
+        response = await _analytics(
+            hass, hass_ws_client, individual["House battery"]["id"], "charge"
+        )
+
+    assert response["success"]
+    assert requested == ["sensor.charge_house"]
+    assert response["result"]["next_week_total"] == pytest.approx(42)
+
+
 async def test_decision_command(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
@@ -750,6 +876,7 @@ async def test_registered_reference_match(
     ):
         response = await command("device_sensor_washer")
     assert response["result"] == {
+        "catalog_version": "2026.12.12",
         "identity_available": False,
         "reference": None,
         "candidates": 0,

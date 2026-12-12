@@ -31,10 +31,11 @@ These are not claimed as tested.
 | v0.39.0 | PR #34 draft | Automated and isolated HA/UI checks passed | Simulated cross-device planning, tariff inputs and storage constraints. Merge/release approval remains separate. |
 | v0.40 | PR #35 draft | Automated and synthetic HA checks passed | Weather-model selection uses a validation week separate from its final test week; live weather retrieval remains open. |
 | v0.41 | PR #36 draft | Automated gates passed | Compare 28/90/180/365-day weather histories; live Recorder/weather retrieval and browser review remain open. |
-| v0.42 | PR #38 draft | Automated gates passed | Added six attributed LARCO independent washer measurements to the existing 57 EPREL declarations, with source type and exact conditions in the UI. Linux CI passed on `f93a107`: 416 Python tests, 82 card tests, HACS and Hassfest; pytest reported one non-failing Python `inspect.py` SQLite `ResourceWarning`. Isolated HA installation and live card display check remain open, so this is not yet release-ready. |
+| v0.42 | PR #38 draft | Automated gates and isolated HA API acceptance passed; browser display check open | Added six attributed LARCO independent washer measurements to the existing 57 EPREL declarations, with source type and exact conditions in the UI. Linux CI passed on `011ba0e`: 416 Python tests, 82 card tests, HACS and Hassfest; pytest reported one non-failing SQLite `ResourceWarning`. Installed the exact-source QA package in HA OS 18.4 / Core 2026.12.2; preserved 13 entity IDs, 7 statistic IDs and the Energy source, and verified all six records plus the ambiguous KUBO match. Live screenshots, both themes, and 390/768/1280 px remain unchecked; not yet release-ready. |
 | v0.43+ | Planned | Open | Support independent systems, preserve historical IDs through migrations, and measure real HA resource use and latency. |
 | v1.0.0 | Goal | Open | Demonstrate validated core features, accessible layouts, stable migrations and measured operational performance. Any real control requires separate approval and tested limits, override and fallback. |
 
 Earlier implementation and test records are in [ROADMAP-HISTORY.md](ROADMAP-HISTORY.md).
 
 The [planning acceptance probe](acceptance/README.md) records the WebSocket result for a synthetic quarter-hour scenario with a missing tariff, a negative price and PV surplus.
+

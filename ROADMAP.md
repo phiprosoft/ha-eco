@@ -23,6 +23,14 @@ identity and measured cycles, live weather retrieval, anomaly behavior across a
 clock change, full keyboard/screen-reader review, and Raspberry Pi performance.
 These are not claimed as tested.
 
+## Integrated release candidate
+
+**PR #45, commit `b06bc11`: practically validated in isolated HA; release approval open.**
+It combines PRs #34–44 into one proposed v0.39.0 package. Linux quality,
+HACS, Hassfest and the [bundled HA acceptance](acceptance/evidence/integrated-b06bc11-ha.json)
+passed. The rows below describe development history, not separate releases.
+Version alignment, merge and publication await the required approvals.
+
 ## After v0.38.0
 
 | Milestone | Priority | Status | Acceptance and next step |

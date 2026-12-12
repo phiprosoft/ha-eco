@@ -750,7 +750,7 @@ async def test_registered_reference_match(
     ):
         response = await command("device_sensor_washer")
     assert response["result"] == {
-        "catalog_version": "2026.12.10",
+        "catalog_version": "2026.12.12",
         "identity_available": False,
         "reference": None,
         "candidates": 0,

@@ -183,6 +183,8 @@ async def test_figures_keep_multiple_heat_pumps_separate(
         domain=DOMAIN,
         title="HA Eco",
         data={},
+        version=1,
+        minor_version=4,
         subentries_data=[
             ConfigSubentryData(
                 subentry_type="heat_pump",

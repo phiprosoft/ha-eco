@@ -87,6 +87,8 @@ def _entry_with_two_heat_pumps(system_id: str) -> MockConfigEntry:
         domain=DOMAIN,
         title="HA Eco",
         data={},
+        version=1,
+        minor_version=4,
         subentries_data=[
             ConfigSubentryData(
                 subentry_type="heat_pump",

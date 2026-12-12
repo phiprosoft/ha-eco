@@ -59,6 +59,10 @@ const EN = {
   note: "The forecast uses the last 28 complete UTC days. The empirical band is not a guarantee, and observed weekday ranges are descriptive only. Longer scenarios assume an unchanged weekly rate.",
   tariffSavingNote: "This is the historical tariff saving from past price levels. Its rate scenario assumes the recent weekly value continues; future prices and behavior changes are not forecast.",
   gaps: "Missing statistics are not zero. Some HA Eco statistics omit unchanged hours; incomplete data can prevent a forecast.",
+  gapsHours: "{missing} of {expected} hours have no usable value for this figure. Check the selected sensors in Home Assistant's statistics tools; missing values are not zero.",
+  gapsNoHours: "No usable hourly values for this figure. Check its sensors in Home Assistant's statistics tools. Unchanged HA Eco statistics may omit hours.",
+  gapsRatio: "No usable hourly ratios. An input may be missing or the divisor may be zero; check the selected sensors in Home Assistant's statistics tools.",
+  gapsForecast: "A complete forecast needs at least two complete days for each weekday. Check the missing days in the history chart.",
   battery: "Battery", energy: "Consumption", cost: "Costs", heat: "Heat",
   cheap_saving: "Tariff saving",
   saving: "Saving", export_energy: "Feed-in", import_cost: "Grid costs", distance: "Estimated distance",
@@ -167,6 +171,10 @@ const DE = {
   note: "Die Prognose nutzt die letzten 28 vollständigen UTC-Tage. Das empirische Band ist keine Garantie; beobachtete Wochentagsspannen sind nur beschreibend. Längere Szenarien setzen eine unveränderte Wochenrate voraus.",
   tariffSavingNote: "Das ist die Tarifersparnis aus den vergangenen Preisstufen. Das Ratenszenario schreibt den zuletzt beobachteten Wochenwert fort; künftige Preise und Verhaltensänderungen werden nicht prognostiziert.",
   gaps: "Fehlende Statistikwerte sind nicht null. HA Eco speichert teilweise keine unveränderten Stunden; lückenhafte Daten können eine Prognose verhindern.",
+  gapsHours: "Für diese Kennzahl fehlen {missing} von {expected} Stundenwerten. Prüfe die gewählten Sensoren in den Statistikwerkzeugen von Home Assistant; fehlende Werte sind nicht null.",
+  gapsNoHours: "Für diese Kennzahl gibt es keine verwendbaren Stundenwerte. Prüfe ihre Sensoren in den Statistikwerkzeugen von Home Assistant. Unveränderte HA-Eco-Statistiken können Stunden auslassen.",
+  gapsRatio: "Keine verwendbaren Stundenverhältnisse. Ein Eingangswert kann fehlen oder der Nenner null sein; prüfe die gewählten Sensoren in den Statistikwerkzeugen von Home Assistant.",
+  gapsForecast: "Für eine vollständige Prognose sind mindestens zwei vollständige Tage je Wochentag nötig. Prüfe die fehlenden Tage im Verlauf.",
   battery: "Batteriespeicher", energy: "Verbrauch", cost: "Kosten", heat: "Wärme",
   cheap_saving: "Tarifersparnis",
   saving: "Ersparnis", export_energy: "Einspeisung", import_cost: "Netzkosten", distance: "Geschätzte Strecke",
@@ -555,6 +563,18 @@ function areaIcon(id, kind) {
   return ({ household: "mdi:home-lightning-bolt-outline", grid: "mdi:transmission-tower", solar: "mdi:solar-power", heat_pump: "mdi:heat-pump-outline", wallbox: "mdi:car-electric-outline" })[id] || "mdi:power-plug-outline";
 }
 
+export function qualityGuidance(result, t) {
+  const valid = result.valid_hours;
+  const expected = result.expected_hours;
+  const messages = [];
+  if (Number.isInteger(valid) && Number.isInteger(expected) && expected > 0) {
+    if (valid === 0) messages.push(result.model === "weekday_ratio" ? t.gapsRatio : t.gapsNoHours);
+    else if (valid < expected) messages.push(t.gapsHours.replace("{missing}", String(expected - valid)).replace("{expected}", String(expected)));
+  } else if (result.coverage_percent < 100) messages.push(t.gaps);
+  if (result.next_week_total == null) messages.push(t.gapsForecast);
+  return messages;
+}
+
 function qualityPanel(result, t, format) {
   const panel = el("section", undefined, "quality-panel");
   panel.append(el("h3", t.qualityTitle));
@@ -572,7 +592,7 @@ function qualityPanel(result, t, format) {
     track.append(fill); panel.append(track);
   } else panel.append(el("p", t.coverageMissing));
   panel.append(el("p", t.fullDays + ": " + format(result.complete_days, "/ 28")));
-  if (result.coverage_percent < 100 || result.next_week_total == null) panel.append(el("p", t.gaps));
+  for (const message of qualityGuidance(result, t)) panel.append(el("p", message));
   return panel;
 }
 

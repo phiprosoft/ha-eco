@@ -1,6 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alignTemperature, chartGeometry, csvRows, jsonExport, metricUnit, parseSeries, referenceSourcePrefix, serializeSeries, utcDay } from "../src/ha-eco-analytics.mjs";
+import { alignTemperature, chartGeometry, csvRows, jsonExport, metricUnit, parseSeries, qualityGuidance, referenceSourcePrefix, serializeSeries, utcDay } from "../src/ha-eco-analytics.mjs";
+
+test("data quality guidance distinguishes missing hours, zero divisors and forecast gaps", () => {
+  const text = {
+    gaps: "generic", gapsHours: "{missing} of {expected} missing", gapsNoHours: "no hours",
+    gapsRatio: "zero or missing divisor", gapsForecast: "two days per weekday",
+  };
+  assert.deepEqual(qualityGuidance({valid_hours:648,expected_hours:672,next_week_total:14}, text), ["24 of 672 missing"]);
+  assert.deepEqual(qualityGuidance({valid_hours:0,expected_hours:672,model:"weekday_ratio",next_week_total:null}, text), ["zero or missing divisor", "two days per weekday"]);
+  assert.deepEqual(qualityGuidance({valid_hours:672,expected_hours:672,next_week_total:14}, text), []);
+});
 
 test("reference sources retain their provenance in English and German", () => {
   assert.equal(referenceSourcePrefix("manufacturer_declaration", "en"), "EPREL");

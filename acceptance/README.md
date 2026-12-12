@@ -86,8 +86,11 @@ Home Assistant shell findings (`landmark-one-main`, `meta-viewport`,
 `page-has-heading-one` and the shell's `region`); these are not card findings.
 Manual screen-reader review remains open. See
 [`v0.39-portfolio-theme/result.json`](evidence/v0.39-portfolio-theme/result.json)
-and the six captures beside it. This was an isolated test instance, not a
-production installation.
+and the six captures beside it. A focused keyboard run in the German UI at
+390 px also passed mode selection, add-device focus, Tab order, Space activation
+of storage and focus restoration after removal; see
+[`keyboard.json`](evidence/v0.39-portfolio-theme/keyboard.json). This was an
+isolated test instance, not a production installation.
 
 ## Isolated test environment
 

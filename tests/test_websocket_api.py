@@ -646,6 +646,17 @@ async def test_analytics_exposes_each_battery_and_keeps_aggregate(
         "custom_components.electricity_lens.websocket_api.async_hourly_changes",
         side_effect=hourly,
     ):
+        aggregate_response = await _analytics(hass, hass_ws_client, "battery", "charge")
+
+    assert aggregate_response["success"]
+    assert requested == ["sensor.charge_garage", "sensor.charge_house"]
+    assert aggregate_response["result"]["next_week_total"] == pytest.approx(84)
+
+    requested.clear()
+    with patch(
+        "custom_components.electricity_lens.websocket_api.async_hourly_changes",
+        side_effect=hourly,
+    ):
         response = await _analytics(
             hass, hass_ws_client, individual["House battery"]["id"], "charge"
         )

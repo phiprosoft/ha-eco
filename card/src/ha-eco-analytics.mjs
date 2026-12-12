@@ -21,7 +21,7 @@ const EN = {
   rmse: "RMSE per day", bias: "Bias per day", unusual: "Days outside earlier range",
   scenario30: "30-day rate scenario", scenario365: "365-day rate scenario",
   batteryTitle: "Battery energy accounting", batteryRun: "Analyze battery", batteryCapacity: "Usable capacity (kWh)", batteryStartSoc: "SOC at period start (%)", batteryEndSoc: "SOC at period end (%)", batterySaving: "Net saving over 28 days", batteryInvestment: "Investment", batteryAnnualCost: "Annual maintenance cost", batteryMatched: "Matched complete days", batteryBalance: "Charge minus discharge", batteryThroughput: "Energy throughput", batteryCycles: "Equivalent discharge cycles", batteryAnnualCycles: "Annual cycle scenario", batteryDelta: "Estimated stored energy change", batteryLoss: "Estimated energy losses", batteryEfficiency: "Equal-SOC efficiency estimate", batteryAnnualSaving: "Annual net saving scenario", batteryPayback: "Simple payback (years)", batterySavingUnit: "Saving per discharged kWh", batteryNote: "Matched daily totals only. Capacity and boundary SOC are user assumptions. Losses require complete data and storage change; efficiency requires equal boundary SOC. Annual scenarios assume unchanged rates. Saving is supplied independently, not inferred from energy throughput.",
-  weatherTitle: "Weather-dependent heating forecast", weatherSensor: "Outdoor temperature sensor", weatherEntity: "Hourly weather entity", weatherBase: "Heating base (°C)", weatherRun: "Calculate weather forecast", weatherTrain: "Training days", weatherTest: "Test days", weatherSlope: "Demand per heating degree-day", weatherBaseLoad: "Estimated daily base demand", weatherNoModel: "No weather model had enough data and beat or matched the constant-demand baseline on the test week.", weatherExtrapolated: "Days outside training range", weatherNote: "Requires complete UTC days of energy and hourly temperature. Today may be incomplete. At least five test days must be complete, and test-week MAE must be no worse than the constant-demand baseline; extrapolation is uncertain. No device control.",
+  weatherTitle: "Weather-dependent heating forecast", weatherSensor: "Outdoor temperature sensor", weatherEntity: "Hourly weather entity", weatherBase: "Heating base (°C)", weatherRun: "Calculate weather forecast", weatherTrain: "Test training days", weatherSelectionTrain: "Selection training days", weatherSelectionDays: "Validation days", weatherSelectionMae: "Weather validation MAE", weatherBaselineSelectionMae: "Baseline validation MAE", weatherTest: "Independent test days", weatherWindow: "Best history window", weatherSelectedWindow: "Window used for forecast", weatherWindowComparison: "History-window comparison", weatherTrainingCoverage: "Training coverage", weatherValidation: "Validation", weatherIndependentTest: "Independent test", weatherSlope: "Demand per heating degree-day", weatherBaseLoad: "Estimated daily base demand", weatherNoModel: "A weather model could not be validated. Check for complete training and validation days and varied outdoor temperatures.", weatherExtrapolated: "Days outside training range", weatherNote: "Available 28-, 90-, 180- and 365-day windows share the same validation and independent test weeks. At least five validation days must be complete, training coverage must reach 70%, and weather MAE must be no worse than the constant-demand baseline. Extrapolation is uncertain. No device control.",
   operationTitle: "Operating periods", operationThreshold: "Active threshold (W)", operationRun: "Analyze operation",
   operationCount: "Complete periods", operationExcluded: "Excluded fragments", operationEnergy: "Average energy per period",
   operationDuration: "Average duration", operationIdle: "Average idle power", operationActive: "Active hours",
@@ -114,7 +114,7 @@ const DE = {
   rmse: "RMSE pro Tag", bias: "Bias pro Tag", unusual: "Tage außerhalb der bisherigen Spanne",
   scenario30: "30-Tage-Szenario", scenario365: "365-Tage-Szenario",
   batteryTitle: "Batteriespeicherbilanz", batteryRun: "Speicher analysieren", batteryCapacity: "Nutzbare Kapazität (kWh)", batteryStartSoc: "Ladezustand zu Beginn (%)", batteryEndSoc: "Ladezustand am Ende (%)", batterySaving: "Nettoersparnis in 28 Tagen", batteryInvestment: "Investition", batteryAnnualCost: "Jährliche Wartungskosten", batteryMatched: "Gemeinsame vollständige Tage", batteryBalance: "Ladung minus Entladung", batteryThroughput: "Energieumsatz", batteryCycles: "Äquivalente Entladezyklen", batteryAnnualCycles: "Jährliches Zyklen-Szenario", batteryDelta: "Geschätzte Speicherenergieänderung", batteryLoss: "Geschätzte Energieverluste", batteryEfficiency: "Wirkungsgrad bei gleichem Ladezustand", batteryAnnualSaving: "Jährliches Nettoersparnis-Szenario", batteryPayback: "Einfache Amortisation (Jahre)", batterySavingUnit: "Ersparnis je entladener kWh", batteryNote: "Nur gemeinsame vollständige Tage. Kapazität und Ladezustände sind eigene Angaben. Verluste benötigen vollständige Daten und die Speicheränderung; Wirkungsgrad benötigt gleiche Ladezustände. Jahresszenarien setzen unveränderte Raten voraus. Ersparnis wird separat angegeben und nicht aus Energieumsatz abgeleitet.",
-  weatherTitle: "Wetterabhängige Heizprognose", weatherSensor: "Außentemperatursensor", weatherEntity: "Wetter-Entität mit Stundenprognose", weatherBase: "Heizgrenze (°C)", weatherRun: "Wetterprognose berechnen", weatherTrain: "Trainingstage", weatherTest: "Testtage", weatherSlope: "Bedarf je Heizgradtag", weatherBaseLoad: "Geschätzter täglicher Grundbedarf", weatherNoModel: "Kein Wettermodell hatte genügend Daten und war in der Testwoche mindestens so genau wie der konstante Bedarf.", weatherExtrapolated: "Tage außerhalb des Trainingsbereichs", weatherNote: "Benötigt vollständige UTC-Tage mit Energie- und stündlichen Temperaturwerten. Heute kann unvollständig sein. Mindestens fünf Testtage müssen vollständig sein und das Testwochen-MAE darf nicht schlechter als der konstante Bedarf sein; Extrapolation ist unsicher. Keine Gerätesteuerung.",
+  weatherTitle: "Wetterabhängige Heizprognose", weatherSensor: "Außentemperatursensor", weatherEntity: "Wetter-Entität mit Stundenprognose", weatherBase: "Heizgrenze (°C)", weatherRun: "Wetterprognose berechnen", weatherTrain: "Trainingstage für den Test", weatherSelectionTrain: "Trainingstage für Auswahl", weatherSelectionDays: "Validierungstage", weatherSelectionMae: "Wetter-MAE (Validierung)", weatherBaselineSelectionMae: "Basis-MAE (Validierung)", weatherTest: "Unabhängige Testtage", weatherWindow: "Bester Zeitraum", weatherSelectedWindow: "Zeitraum der Prognose", weatherWindowComparison: "Vergleich der Zeiträume", weatherTrainingCoverage: "Trainingsabdeckung", weatherValidation: "Validierung", weatherIndependentTest: "Unabhängiger Test", weatherSlope: "Bedarf je Heizgradtag", weatherBaseLoad: "Geschätzter täglicher Grundbedarf", weatherNoModel: "Das Wettermodell ließ sich nicht validieren. Prüfe vollständige Trainings- und Validierungstage sowie unterschiedliche Außentemperaturen.", weatherExtrapolated: "Tage außerhalb des Trainingsbereichs", weatherNote: "Verfügbare Zeiträume von 28, 90, 180 und 365 Tagen teilen dieselben Validierungs- und unabhängigen Testwochen. Mindestens fünf Validierungstage müssen vollständig sein, die Trainingsabdeckung mindestens 70 % betragen und das Wetter-MAE darf nicht schlechter als der konstante Bedarf sein. Extrapolation ist unsicher. Keine Gerätesteuerung.",
   operationTitle: "Betriebsphasen", operationThreshold: "Aktiv-Schwelle (W)", operationRun: "Betrieb analysieren",
   operationCount: "Vollständige Phasen", operationExcluded: "Ausgeschlossene Teilstücke", operationEnergy: "Mittlere Energie je Phase",
   operationDuration: "Mittlere Dauer", operationIdle: "Mittlere Leistung in Ruhephasen", operationActive: "Aktive Stunden",
@@ -500,6 +500,11 @@ const ANALYTICS_STYLE = `
   .dashboard .disclosure[open] > summary { padding-bottom:12px; border-bottom:1px solid var(--divider-color); }
   .dashboard .status { background:var(--card-background-color); }
   .dashboard .legend { gap:12px; }
+  .weather-windows { display:grid; gap:8px; }
+  .weather-windows h4 { margin:0; font-size:14px; }
+  .weather-window { display:grid; gap:4px; padding:10px 12px; border:1px solid var(--divider-color); border-radius:10px; min-width:0; }
+  .weather-window strong { font-size:13px; font-variant-numeric:tabular-nums; }
+  .weather-window p { overflow-wrap:anywhere; }
   @container(max-width:940px) { .analysis-grid { grid-template-columns:minmax(0,1fr); } .analysis-aside { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   @container(max-width:680px) { .filter-panel { grid-template-columns:1fr; } .filter-panel .actions { justify-content:flex-start; } .analysis-aside { grid-template-columns:1fr; } .dashboard .hero .stat { min-height:86px; } .area-nav { grid-template-columns:repeat(2,minmax(0,1fr)); } .dashboard .chart-panel,.quality-panel,.outlook-panel { padding:14px; } }
   @container(max-width:350px) { .dashboard .hero { grid-template-columns:1fr; } }
@@ -729,7 +734,6 @@ function register() {
     async _analyzeWeather() {
       if (!this._hass || !this._result || this._busy) return;
       const generation = ++this._generation;
-      const history = this._result;
       this._busy = true; this._weather = undefined; this._weatherError = false; this._render();
       try {
         const sensor = this._weatherSensor.trim();
@@ -738,6 +742,10 @@ function register() {
         const weatherState = this._hass.states[weather];
         if (!sensor.startsWith("sensor.") || sensorState?.attributes?.device_class !== "temperature" ||
             !weather.startsWith("weather.") || !weatherState) throw new Error("Select temperature and weather entities");
+        const history = await this._hass.callWS({
+          type: DOMAIN + "/weather_history", area: this._area, figure: this._figure,
+        });
+        if (generation !== this._generation) return;
         const rows = await this._hass.callWS({
           type: "recorder/statistics_during_period", start_time: history.history_start,
           end_time: history.forecast_start, statistic_ids: [sensor], period: "hour",
@@ -752,15 +760,15 @@ function register() {
         const forecast = response.response?.[weather]?.forecast;
         if (!Array.isArray(forecast)) throw new Error("No hourly forecast");
         const payload = {
-          demand: history.daily_history,
-          past_c: alignTemperature(rows[sensor] || [], history.history_start, 672, "start", "mean", "°C"),
+          demand: history.daily_demand,
+          past_c: alignTemperature(rows[sensor] || [], history.history_start, history.expected_days * 24, "start", "mean", "°C"),
           future_c: alignTemperature(forecast, history.forecast_start, 168, "datetime", "temperature", weatherState.attributes.temperature_unit),
           base_c: Number(this._weatherBase),
         };
         const result = await this._hass.callWS({
           type: DOMAIN + "/decision", mode: "weather_estimate", payload: JSON.stringify(payload),
         });
-        if (generation === this._generation) this._weather = { ...result.result, inputs: { temperature_sensor: sensor, weather_entity: weather, base_c: payload.base_c } };
+        if (generation === this._generation) this._weather = { ...result.result, inputs: { temperature_sensor: sensor, weather_entity: weather, base_c: payload.base_c }, history_coverage_percent: history.complete_days / history.expected_days * 100 };
       } catch {
         if (generation === this._generation) this._weatherError = true;
       } finally {
@@ -856,6 +864,8 @@ function register() {
       const style = el("style");
       style.textContent = DASHBOARD_STYLE + ANALYTICS_STYLE;
       const card = el("ha-card");
+      card.setAttribute("role", "region");
+      card.setAttribute("aria-label", this._config.title || t.title);
       const body = el("div", undefined, "body dashboard");
       const analysisOutput = el("div", undefined, "body"); analysisOutput.style.padding = "0";
       const additional = el("div", undefined, "body"); additional.style.padding = "0";
@@ -1267,7 +1277,16 @@ function register() {
             const node = el("div", undefined, "stat");
             node.append(el("span", name), el("strong", format(value, suffix))); summary.append(node);
           };
-          item(t.weatherTrain, weather.train_days, "/ 21"); item(t.weatherTest, weather.test_days, "/ 7");
+          const bestWindowDays = weather.best_window_days || 28;
+          const bestWindow = weather.window_comparisons?.find((row) => row.window_days === weather.best_window_days);
+          item(t.weatherWindow, weather.best_window_days, "d");
+          item(t.weatherSelectedWindow, weather.selected_window_days, "d");
+          item(t.weatherTrainingCoverage, bestWindow?.training_coverage_percent, "%");
+          item(t.weatherSelectionTrain, weather.selection_train_days, `/ ${bestWindowDays - 14}`);
+          item(t.weatherSelectionDays, weather.selection_days, "/ 7");
+          item(t.weatherSelectionMae, weather.selection_mae, unit);
+          item(t.weatherBaselineSelectionMae, weather.baseline_selection_mae, unit);
+          item(t.weatherTrain, weather.train_days, `/ ${bestWindowDays - 7}`); item(t.weatherTest, weather.test_days, "/ 7");
           item(t.mae, weather.test_mae, unit); item(t.baselineError, weather.baseline_mae, unit);
           item(t.rmse, weather.test_rmse, unit); item(t.baselineRmse, weather.baseline_rmse, unit);
           item(t.bias, weather.test_bias, unit); item(t.baselineBias, weather.baseline_bias, unit);
@@ -1275,7 +1294,22 @@ function register() {
           item(t.weatherBaseLoad, weather.model?.base_kwh, "kWh");
           item(t.future, weather.total, unit); item(t.weatherExtrapolated, weather.extrapolated_days.length);
           for (let day = 0; day < weather.daily.length; day++) item(utcDay(result.forecast_start, day), weather.daily[day], unit);
-          additional.append(summary, el("p", t.weatherNote), el("p", t.weatherBiasNote));
+          additional.append(summary);
+          if (weather.window_comparisons?.length > 1) {
+            const comparisons = el("section", undefined, "weather-windows");
+            comparisons.append(el("h4", t.weatherWindowComparison));
+            for (const window of weather.window_comparisons) {
+              const row = el("div", undefined, "weather-window");
+              row.append(
+                el("strong", `${window.window_days} d · ${format(window.training_coverage_percent, "%")}`),
+                el("p", `${t.weatherValidation} (${window.validation_days}/7): ${format(window.validation_mae, unit)} / ${format(window.baseline_validation_mae, unit)}`),
+                el("p", `${t.weatherIndependentTest} (${window.test_days}/7): ${format(window.test_mae, unit)} / ${format(window.baseline_test_mae, unit)}`),
+              );
+              comparisons.append(row);
+            }
+            additional.append(comparisons);
+          }
+          additional.append(el("p", t.weatherNote), el("p", t.weatherBiasNote));
         }
         if (result.adaptive) {
           const adaptive = result.adaptive;

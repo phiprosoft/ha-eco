@@ -29,7 +29,9 @@ These are not claimed as tested.
 | --- | --- | --- | --- |
 | v0.38.x | Next | Open | Use field reports to prioritize stability, dashboard usability, sensor management and measurable performance. |
 | v0.39.0 | Next feature release | Open | Compare simulated cross-device plans with a reference strategy using real tariff and forecast formats. Include storage limits, losses, comfort and cost. |
-| v0.40 and later | Planned | Open | Validate longer forecasts on identical independent windows, broaden versioned device references, support independent systems and preserve historical IDs through migrations. Measure actual HA resource use and latency across device and history sizes. |
+| v0.40 | PR #35 draft; GitHub checks passed | In development | The weather model now selects on a validation week separate from its final test week. Synthetic API scenarios passed on isolated HA; the analytics card passed six width/theme captures with no card-targeted axe findings. Live weather retrieval remains open. Next: validate that path, then compare longer forecast histories on identical independent windows. |
+| v0.41 | PR #36 draft; automated gates passed | In development | Add Recorder-backed 28/90/180/365-day weather windows compared on shared validation and test weeks, with a 70% training coverage gate. GitHub passed 420 tests, HACS, hassfest and the full quality gate; `websocket_api.py` coverage is 96%. Live Recorder/weather retrieval and browser layout review remain open. |
+| v0.41+ | Planned | Open | Broaden versioned device references, support independent systems, preserve historical IDs through migrations, and measure HA resource use and latency across device and history sizes. |
 | v1.0.0 | Goal | Open | Demonstrate validated core features, accessible layouts, stable migrations and measured operational performance. Any real control requires separate approval and tested limits, override and fallback. |
 
 Earlier implementation and test records are in [ROADMAP-HISTORY.md](ROADMAP-HISTORY.md).

@@ -72,7 +72,7 @@ from .sources import (
     household_statistic_id,
     saving_statistic_id,
 )
-from .weather_model import weather_estimate
+from .weather_model import MAX_HISTORY_DAYS, weather_estimate
 
 
 @callback
@@ -80,6 +80,7 @@ def async_register(hass: HomeAssistant) -> None:
     """Register the websocket command."""
     websocket_api.async_register_command(hass, ws_figures)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_analytics)  # pyright: ignore[reportUnknownMemberType]
+    websocket_api.async_register_command(hass, ws_weather_history)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_decision)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_profile)  # pyright: ignore[reportUnknownMemberType]
     websocket_api.async_register_command(hass, ws_operation)  # pyright: ignore[reportUnknownMemberType]
@@ -590,6 +591,73 @@ async def ws_analytics(
             if budget is not None and projected is not None
             else None,
             "currency": hass.config.currency,
+        },
+    )
+
+
+@websocket_api.websocket_command(  # pyright: ignore[reportPrivateImportUsage, reportUnknownMemberType]
+    {
+        probatio.Required("type"): f"{DOMAIN}/weather_history",
+        probatio.Required("area"): str,
+        probatio.Required("figure"): str,
+    }
+)
+@websocket_api.async_response  # pyright: ignore[reportPrivateImportUsage]
+async def ws_weather_history(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,  # pyright: ignore[reportPrivateImportUsage]
+    msg: dict[str, Any],
+) -> None:
+    """Return complete UTC daily energy inputs for longer weather windows."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "HA Eco is not loaded")
+        return
+    coordinator: ElectricityLensCoordinator = entries[0].runtime_data
+    try:
+        figures = await async_figures(hass, coordinator)
+    except EnergyInterfaceError as err:
+        connection.send_error(msg["id"], "energy_interface", str(err))
+        return
+    selection = analytics_selection(coordinator, figures, msg["area"], msg["figure"])
+    if selection is None or selection[1] or msg["figure"] not in {"energy", "heat"}:
+        connection.send_error(
+            msg["id"], "unsupported_figure", "Choose an energy or heating figure"
+        )
+        return
+    if figures["calculating"]:
+        connection.send_error(msg["id"], "calculating", "Statistics are being computed")
+        return
+    statistic_ids = selection[0]
+    end = dt_util.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    start = end - timedelta(days=MAX_HISTORY_DAYS)
+    query_ids, evidence = computed_hourly_query(statistic_ids, coordinator)
+    rows = await async_hourly_changes(
+        hass, query_ids, start.timestamp(), end.timestamp()
+    )
+    restore_computed_zeros(rows, evidence)
+    daily: list[float | None] = []
+    for day in range(MAX_HISTORY_DAYS):
+        total = 0.0
+        complete = True
+        for offset in range(24):
+            hour = start.timestamp() + (day * 24 + offset) * 3600
+            values = [
+                rows.get(statistic_id, {}).get(hour) for statistic_id in statistic_ids
+            ]
+            if any(value is None or not math.isfinite(value) for value in values):
+                complete = False
+                break
+            total += sum(value for value in values if value is not None)
+        daily.append(total if complete and math.isfinite(total) else None)
+    connection.send_result(
+        msg["id"],
+        {
+            "history_start": start.isoformat(),
+            "forecast_start": end.isoformat(),
+            "expected_days": MAX_HISTORY_DAYS,
+            "complete_days": sum(value is not None for value in daily),
+            "daily_demand": daily,
         },
     )
 

@@ -1,0 +1,80 @@
+{
+  "commit": "d60f5b296b6d02045acf23317219041c4aa539ec",
+  "package_sha256": "12e0735faf05c85627debda8f49b319c775fb1fa7ef4f0e82be53da63abe3f6c",
+  "frontend_sha256": "ebb701b78045755f7b6297bdc17de27ccb83eb9174985e82999b7485eb5ee102",
+  "environment": {
+    "home_assistant_os": "18.4",
+    "core": "2026.12.2",
+    "instance": "isolated QEMU test VM",
+    "endpoint": "authenticated electricity_lens/decision over WebSocket"
+  },
+  "scenarios": [
+    {
+      "name": "separate validation and test weeks",
+      "input": "28 daily temperatures repeat [2,4,6,8,10,12,14] C; demand is 2 + 3*(18 - temperature) kWh/day; future 168 hours at 6 C.",
+      "expected": "weather model selected; forecast 38 kWh/day and 266 kWh total; validation and independent test MAE 0.",
+      "actual": {
+        "model": {
+          "base_kwh": 2,
+          "kwh_per_degree_day": 3,
+          "min_degree_days": 4,
+          "max_degree_days": 16
+        },
+        "train_days": 21,
+        "selection_train_days": 14,
+        "selection_days": 7,
+        "selection_mae": 0,
+        "baseline_selection_mae": 10.285714285714286,
+        "test_days": 7,
+        "test_mae": 0,
+        "baseline_mae": 10.285714285714286,
+        "test_rmse": 0,
+        "baseline_rmse": 12,
+        "test_bias": 0,
+        "baseline_bias": 0,
+        "daily": [
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38
+        ],
+        "extrapolated_days": [],
+        "total": 266
+      },
+      "result": "passed"
+    },
+    {
+      "name": "test week cannot select model",
+      "input": "first 14 days follow the temperature formula; validation week is constant 32 kWh/day; independent final week follows the temperature formula.",
+      "expected": "baseline wins validation and the weather model stays unavailable even if the later independent test favors it.",
+      "actual": {
+        "selection_days": 7,
+        "selection_mae": 10.285714285714286,
+        "baseline_selection_mae": 0,
+        "test_days": 7,
+        "test_mae": 3.4285714285714284,
+        "baseline_mae": 10.285714285714286,
+        "model": null,
+        "total": null
+      },
+      "result": "passed"
+    },
+    {
+      "name": "minimum complete validation days",
+      "input": "same as linear scenario, but hourly temperatures are missing on validation days 14–16.",
+      "expected": "four validation days are insufficient; model unavailable; final test remains separately reported.",
+      "actual": {
+        "selection_days": 4,
+        "selection_mae": 0,
+        "test_days": 7,
+        "test_mae": 0,
+        "model": null,
+        "total": null
+      },
+      "result": "passed"
+    }
+  ]
+}

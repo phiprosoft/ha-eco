@@ -8,6 +8,66 @@ test("forecast series retain missing values, including a single missing hour", (
   }
 });
 
+test("weather analysis requests long Recorder history and submits aligned inputs", async () => {
+  const definitions = new Map();
+  const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
+  globalThis.HTMLElement = class { attachShadow() { this.shadowRoot = {}; } };
+  globalThis.customElements = registry;
+  globalThis.window = { customElements: registry, setInterval: () => 1 };
+  globalThis.document = { documentElement: { lang: "en" } };
+  try {
+    await import("../src/ha-eco-analytics.mjs?long-weather-history-test");
+    const AnalyticsCard = definitions.get("ha-eco-analytics-card");
+    const card = new AnalyticsCard();
+    card._render = () => {};
+    card._area = "household";
+    card._figure = "energy";
+    card._result = {};
+    card._weatherSensor = "sensor.outdoor";
+    card._weatherEntity = "weather.house";
+    let statisticsRequest;
+    let decisionPayload;
+    card._hass = {
+      language: "en",
+      states: {
+        "sensor.outdoor": { attributes: { device_class: "temperature" } },
+        "weather.house": { attributes: { temperature_unit: "°C" } },
+      },
+      callWS: async (request) => {
+        if (request.type === "electricity_lens/weather_history") return {
+          history_start: "2025-12-01T00:00:00+00:00",
+          forecast_start: "2026-12-15T00:00:00+00:00",
+          expected_days: 379,
+          complete_days: 365,
+          daily_demand: Array(379).fill(1),
+        };
+        if (request.type === "recorder/statistics_during_period") {
+          statisticsRequest = request;
+          return { "sensor.outdoor": [] };
+        }
+        if (request.type === "call_service") return {
+          response: { "weather.house": { forecast: [{ datetime: "2026-12-15T00:00:00Z", temperature: 6 }] } },
+        };
+        decisionPayload = JSON.parse(request.payload);
+        return { result: { daily: [], extrapolated_days: [] } };
+      },
+    };
+
+    await card._analyzeWeather();
+
+    assert.equal(statisticsRequest.statistic_ids[0], "sensor.outdoor");
+    assert.equal(decisionPayload.demand.length, 379);
+    assert.equal(decisionPayload.past_c.length, 379 * 24);
+    assert.equal(decisionPayload.future_c.length, 168);
+    assert.equal(card._weather.history_coverage_percent, 365 / 379 * 100);
+  } finally {
+    delete globalThis.HTMLElement;
+    delete globalThis.customElements;
+    delete globalThis.window;
+    delete globalThis.document;
+  }
+});
+
 test("planning sends an unknown single-hour surplus to the backend", async () => {
   const definitions = new Map();
   const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
@@ -194,9 +254,12 @@ test("editing analysis inputs removes stale results and disables export", async 
     card._status = "";
     card._result = { area: "household", figure: "energy", currency: "EUR", daily_history: [1], next_week: [2], history_start: "2026-01-01T00:00:00Z", forecast_start: "2026-01-02T00:00:00Z", historical_low: [1], historical_high: [2], unusual_days: [], coverage_percent: 100, next_week_total: 2 };
     const originalResult = card._result;
-    card._weather = { model: null, train_days: 21, test_days: 5, test_mae: 1, baseline_mae: 2,
+    card._weather = { model: null, best_window_days: 90, selected_window_days: 90, selection_train_days: 76, selection_days: 7, selection_mae: 1.2, baseline_selection_mae: 2, train_days: 83, test_days: 5, test_mae: 1, baseline_mae: 2, history_coverage_percent: 82,
       test_rmse: 1.5, baseline_rmse: 2.5, test_bias: -0.5, baseline_bias: 0.5,
-      total: null, extrapolated_days: [], daily: [] };
+      total: null, extrapolated_days: [], daily: [], window_comparisons: [
+        { window_days: 28, training_coverage_percent: 100, validation_days: 7, validation_mae: 1.2, baseline_validation_mae: 2, test_days: 5, test_mae: 1, baseline_test_mae: 2 },
+        { window_days: 90, training_coverage_percent: 82, validation_days: 7, validation_mae: 1.2, baseline_validation_mae: 2, test_days: 5, test_mae: 1, baseline_test_mae: 2 },
+      ] };
     card._render();
     nodes = descendants(card.shadowRoot);
     const nav = nodes.find((node) => node.tag === "nav");
@@ -208,6 +271,11 @@ test("editing analysis inputs removes stale results and disables export", async 
     const weatherSummary = weatherStats.find((node) => node.className === "stats");
     assert.ok(weatherSummary.childNodes.some((node) => node.childNodes[0].textContent === "RMSE per day" && node.childNodes[1].textContent === "1.5 kWh"));
     assert.ok(weatherSummary.childNodes.some((node) => node.childNodes[0].textContent === "Baseline bias/day" && node.childNodes[1].textContent === "0.5 kWh"));
+    assert.ok(weatherSummary.childNodes.some((node) => node.childNodes[0].textContent === "Weather validation MAE" && node.childNodes[1].textContent === "1.2 kWh"));
+    assert.ok(weatherSummary.childNodes.some((node) => node.childNodes[0].textContent === "Independent test days" && node.childNodes[1].textContent === "5 / 7"));
+    assert.ok(weatherSummary.childNodes.some((node) => node.childNodes[0].textContent === "Best history window" && node.childNodes[1].textContent === "90 d"));
+    const windowComparison = nodes.find((node) => node.className === "weather-windows");
+    assert.ok(nodes.some((node) => node.tag === "strong" && node.textContent === "90 d · 82 %"));
     assert.ok(nodes.some((node) => node.textContent?.includes("positive means overestimation")));
     assert.ok(nodes.some((node) => node.textContent === "Weather-dependent heating forecast"));
     const weatherLabel = nodes.find((node) => node.tag === "label" && node.textContent === "Outdoor temperature sensor");

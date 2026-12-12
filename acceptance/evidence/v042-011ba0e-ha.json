@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-12",
+  "source_commit": "011ba0e7505d3f879e963a3a49d39531896c6236",
+  "environment": {
+    "type": "isolated Home Assistant OS test VM",
+    "home_assistant_os": "18.4",
+    "home_assistant_core": "2026.12.2",
+    "data": "synthetic 840-hour energy fixture; 70 kWh; EUR 0.30/kWh"
+  },
+  "package": {
+    "kind": "QA-only integration archive",
+    "manifest_version_override": "0.42.0",
+    "source_manifest_version": "0.38.2",
+    "sha256": "599b440d7974ff0fcf7ee3f6068b1eb23c9db891d3f53d4374a5f6c96e6cc73f",
+    "analytics_bundle_sha256": "74ff9ff7c6c78117806bc41a125668c3881c59085363c80c1d7f8290f8808e36"
+  },
+  "checks": {
+    "pre_install": "passed: HA Eco entry loaded; 13 entity IDs; 7 statistic IDs; synthetic Energy source recorded",
+    "guest_archive_hash": "passed",
+    "staged_frontend_hash": "passed",
+    "install": "passed: v0.42 QA bundle active; prior integration preserved in isolated backup",
+    "post_install": "passed: HA Core returned; HA Eco entry loaded; same 13 entity IDs, 7 statistic IDs, and Energy source",
+    "catalogue": "passed: all six LARCO v6 independent washer measurements matched exact IDs, model names, values, units, basis and test conditions",
+    "ambiguous_match": "passed: KUBO KBWM8321 returned two candidates and no automatic selection"
+  },
+  "not_checked": [
+    "Live card screenshots, light/dark theme rendering, and 390/768/1280 px browser layouts; Edge could not be activated by the available computer-use session and no in-app browser was available.",
+    "Production Home Assistant installation."
+  ],
+  "release_status": "Not a published release. Official version files remain 0.38.2; this archive changed only the manifest version for isolated QA cache busting."
+}

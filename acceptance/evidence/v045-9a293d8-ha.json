@@ -1,0 +1,45 @@
+{
+  "code_commit": "9a293d8922b98a4403b231a2e4a2ec631ce03fb0",
+  "qa_package_sha256": "5ecf747c3eeb43350f583bc4286bb73d2d3ebb38688ec396350eb303a7bde0f6",
+  "manifest_version": "0.38.2",
+  "frontend_bundle_sha256": "1e29879aabc0542a44402597d91e66cdc29c32816c5f2f0fa9b1317cf6d71ea1",
+  "environment": "isolated QEMU Home Assistant OS 18.4",
+  "core_version": "2026.12.2",
+  "installation": {
+    "result": "passed",
+    "checks": [
+      "exact candidate archive hash verified before transfer",
+      "frontend bundle hash verified in the guest",
+      "Home Assistant Core restarted",
+      "HA Eco config entry returned in loaded state"
+    ]
+  },
+  "multi_pv_runtime": {
+    "result": "passed_with_synthetic_sources",
+    "sources": [
+      {
+        "name": "Synthetic east PV",
+        "statistic": "sensor.synthetic_pv_east",
+        "area_id": "solar_908e9652d6f8"
+      },
+      {
+        "name": "Synthetic garage PV",
+        "statistic": "sensor.synthetic_pv_garage",
+        "area_id": "solar_4c4ab9350652"
+      }
+    ],
+    "aggregate_area_id": "solar",
+    "analytics_figure": "energy",
+    "recorder_readings_present": false,
+    "original_energy_preferences_restored_exactly": true
+  },
+  "browser_rendering": {
+    "result": "not_completed",
+    "reason": "Windows browser control could observe Edge but could not activate its captured window. Existing user tabs were left unchanged."
+  },
+  "limitations": [
+    "Live HA runtime verifies preference parsing and area exposure, not PV numeric totals.",
+    "Numeric aggregate and individual-source analytics are covered by the Linux CI Recorder fixture.",
+    "Individual PV savings and battery contributions remain aggregate because Home Assistant provides no per-source self-consumption or export attribution."
+  ]
+}

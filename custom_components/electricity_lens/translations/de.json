@@ -604,6 +604,7 @@
       "abort": {
         "energy_interface": "Das Energie-Dashboard lässt sich nicht lesen. Diese Version von Home Assistant wird noch nicht unterstützt; bitte sieh nach, ob es ein Update von HA Eco gibt.",
         "already_configured": "Das ist schon eingerichtet. Ändern kannst du es über »Neu konfigurieren«.",
+        "meters_in_use": "Mindestens ein ausgewählter Zähler ist bereits einem anderen HA-Eco-System zugeordnet. Wähle andere Zähler.",
         "not_available": "Das Energie-Dashboard liefert die Daten dafür nicht. Die PV-Anlage braucht die PV-Erzeugung, Wärmepumpe und E-Auto brauchen einzelne Geräte.",
         "values_from": "Die neuen Werte gelten ab {time} Uhr.",
         "recomputing": "Wird neu berechnet. Das dauert meist unter einer Minute.",
@@ -1259,6 +1260,7 @@
       "abort": {
         "energy_interface": "Das Energie-Dashboard lässt sich nicht lesen. Diese Version von Home Assistant wird noch nicht unterstützt; bitte sieh nach, ob es ein Update von HA Eco gibt.",
         "already_configured": "Das ist schon eingerichtet. Ändern kannst du es über »Neu konfigurieren«.",
+        "meters_in_use": "Mindestens ein ausgewählter Zähler ist bereits einem anderen HA-Eco-System zugeordnet. Wähle andere Zähler.",
         "not_available": "Das Energie-Dashboard liefert die Daten dafür nicht. Die PV-Anlage braucht die PV-Erzeugung, Wärmepumpe und E-Auto brauchen einzelne Geräte.",
         "values_from": "Die neuen Werte gelten ab {time} Uhr.",
         "recomputing": "Wird neu berechnet. Das dauert meist unter einer Minute.",
@@ -1437,6 +1439,7 @@
       "abort": {
         "energy_interface": "Das Energie-Dashboard lässt sich nicht lesen. Diese Version von Home Assistant wird noch nicht unterstützt; bitte sieh nach, ob es ein Update von HA Eco gibt.",
         "already_configured": "Das ist schon eingerichtet. Ändern kannst du es über »Neu konfigurieren«.",
+        "meters_in_use": "Mindestens ein ausgewählter Zähler ist bereits einem anderen HA-Eco-System zugeordnet. Wähle andere Zähler.",
         "not_available": "Das Energie-Dashboard liefert die Daten dafür nicht. Die PV-Anlage braucht die PV-Erzeugung, Wärmepumpe und E-Auto brauchen einzelne Geräte.",
         "values_from": "Die neuen Werte gelten ab {time} Uhr.",
         "recomputing": "Wird neu berechnet. Das dauert meist unter einer Minute.",

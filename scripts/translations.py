@@ -370,6 +370,7 @@ TEXTS: dict[str, dict[str, Any]] = {
             "energy_interface": "The energy dashboard cannot be read. This version of Home Assistant is not supported yet; please look for an update of HA Eco.",
             "single_instance_allowed": "HA Eco is already set up. Add more on its integration page.",
             "already_configured": "This is already set up. You can change it with Reconfigure.",
+            "meters_in_use": "One or more selected meters are assigned to another HA Eco system. Choose different meters.",
             "not_available": "The energy dashboard does not provide the data for this. Solar needs solar production, heat pump and electric car need individual devices.",
             "values_from": "The new values apply from {time}.",
             "recomputing": "It is being computed again. This usually takes less than a minute.",
@@ -834,6 +835,7 @@ TEXTS: dict[str, dict[str, Any]] = {
             "energy_interface": "Das Energie-Dashboard lässt sich nicht lesen. Diese Version von Home Assistant wird noch nicht unterstützt; bitte sieh nach, ob es ein Update von HA Eco gibt.",
             "single_instance_allowed": "HA Eco ist schon eingerichtet. Weitere Auswertungen fügst du auf der Integrationsseite hinzu.",
             "already_configured": "Das ist schon eingerichtet. Ändern kannst du es über »Neu konfigurieren«.",
+            "meters_in_use": "Mindestens ein ausgewählter Zähler ist bereits einem anderen HA-Eco-System zugeordnet. Wähle andere Zähler.",
             "not_available": "Das Energie-Dashboard liefert die Daten dafür nicht. Die PV-Anlage braucht die PV-Erzeugung, Wärmepumpe und E-Auto brauchen einzelne Geräte.",
             "values_from": "Die neuen Werte gelten ab {time} Uhr.",
             "recomputing": "Wird neu berechnet. Das dauert meist unter einer Minute.",
@@ -1298,6 +1300,7 @@ def build(t: dict[str, Any]) -> dict[str, Any]:
                     for key in (
                         "energy_interface",
                         "already_configured",
+                        "meters_in_use",
                         "not_available",
                         "values_from",
                         "recomputing",

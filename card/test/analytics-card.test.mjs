@@ -194,7 +194,7 @@ test("editing analysis inputs removes stale results and disables export", async 
     card._status = "";
     card._result = { area: "household", figure: "energy", currency: "EUR", daily_history: [1], next_week: [2], history_start: "2026-01-01T00:00:00Z", forecast_start: "2026-01-02T00:00:00Z", historical_low: [1], historical_high: [2], unusual_days: [], coverage_percent: 100, next_week_total: 2 };
     const originalResult = card._result;
-    card._weather = { model: null, train_days: 21, test_days: 5, test_mae: 1, baseline_mae: 2,
+    card._weather = { model: null, selection_train_days: 14, selection_days: 7, selection_mae: 1.2, baseline_selection_mae: 2, train_days: 21, test_days: 5, test_mae: 1, baseline_mae: 2,
       test_rmse: 1.5, baseline_rmse: 2.5, test_bias: -0.5, baseline_bias: 0.5,
       total: null, extrapolated_days: [], daily: [] };
     card._render();
@@ -208,6 +208,8 @@ test("editing analysis inputs removes stale results and disables export", async 
     const weatherSummary = weatherStats.find((node) => node.className === "stats");
     assert.ok(weatherSummary.childNodes.some((node) => node.childNodes[0].textContent === "RMSE per day" && node.childNodes[1].textContent === "1.5 kWh"));
     assert.ok(weatherSummary.childNodes.some((node) => node.childNodes[0].textContent === "Baseline bias/day" && node.childNodes[1].textContent === "0.5 kWh"));
+    assert.ok(weatherSummary.childNodes.some((node) => node.childNodes[0].textContent === "Weather validation MAE" && node.childNodes[1].textContent === "1.2 kWh"));
+    assert.ok(weatherSummary.childNodes.some((node) => node.childNodes[0].textContent === "Independent test days" && node.childNodes[1].textContent === "5 / 7"));
     assert.ok(nodes.some((node) => node.textContent?.includes("positive means overestimation")));
     assert.ok(nodes.some((node) => node.textContent === "Weather-dependent heating forecast"));
     const weatherLabel = nodes.find((node) => node.tag === "label" && node.textContent === "Outdoor temperature sensor");

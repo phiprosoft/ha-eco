@@ -24,6 +24,10 @@ def test_heating_model() -> None:
         "max_degree_days": 16,
     }
     assert result["train_days"] == 21
+    assert result["selection_train_days"] == 14
+    assert result["selection_days"] == 7
+    assert result["selection_mae"] == 0
+    assert result["baseline_selection_mae"] == pytest.approx(72 / 7)
     assert result["test_days"] == 7
     assert result["test_mae"] == 0
     assert result["baseline_mae"] == pytest.approx(72 / 7)
@@ -74,10 +78,11 @@ def test_holdout_and_extrapolation() -> None:
     assert result["total"] is None
 
 
-def test_weather_model_is_unavailable_when_baseline_wins_holdout() -> None:
+def test_weather_selection_does_not_use_the_independent_test_week() -> None:
     temperatures = [2, 4, 6, 8, 10, 12, 14] * 4
-    demand = [2 + 3 * (18 - temperature) for temperature in temperatures[:21]]
+    demand = [2 + 3 * (18 - temperature) for temperature in temperatures[:14]]
     demand.extend([32] * 7)
+    demand.extend(2 + 3 * (18 - temperature) for temperature in temperatures[21:])
     result = weather_estimate(
         {
             "demand": demand,
@@ -88,27 +93,31 @@ def test_weather_model_is_unavailable_when_baseline_wins_holdout() -> None:
     assert result["test_days"] == 7
     assert result["test_mae"] is not None
     assert result["baseline_mae"] is not None
+    assert result["selection_mae"] is not None
+    assert result["baseline_selection_mae"] == 0
     assert result["test_rmse"] is not None
     assert result["baseline_rmse"] is not None
     assert result["test_bias"] is not None
     assert result["baseline_bias"] is not None
-    assert result["test_mae"] > result["baseline_mae"]
+    # The independent test happens to favor weather, but validation did not.
+    assert result["test_mae"] < result["baseline_mae"]
     assert result["model"] is None
     assert result["daily"] == [None] * 7
     assert result["total"] is None
 
 
-def test_weather_model_needs_five_complete_holdout_days() -> None:
+def test_weather_model_needs_five_complete_validation_days() -> None:
     data = _data()
     temperatures: list[float | None] = [
         temperature for temperature in [2, 4, 6, 8, 10, 12, 14] * 4 for _ in range(24)
     ]
-    temperatures[-3 * 24 :] = [None] * (3 * 24)
+    temperatures[14 * 24 : 17 * 24] = [None] * (3 * 24)
     data["past_c"] = temperatures
     result = weather_estimate(data)
-    assert result["test_days"] == 4
+    assert result["selection_days"] == 4
+    assert result["selection_mae"] is not None
+    assert result["test_days"] == 7
     assert result["test_mae"] is not None
-    assert result["baseline_mae"] is not None
     assert result["model"] is None
     assert result["daily"] == [None] * 7
     assert result["total"] is None

@@ -426,16 +426,18 @@ mean statistics and a Home Assistant weather entity supporting hourly
 the logged-in user, and sends aligned Celsius values and daily consumption
 to the read-only `decision` mode `weather_estimate`. YAML defaults are
 `temperature_sensor`, `weather_entity` and `heating_base_c` (default 18).
-The model fits nonnegative heating sensitivity to hourly degree-days, trains
-on the first 21 days and compares the independent final seven days against
-a constant-demand baseline. At least 14 valid training days, sufficient
-temperature variation and positive sensitivity are required. The weather model
-is shown only when at least five of the seven test days are complete and its
-test-week MAE is no worse than the constant-demand baseline; otherwise its
-forecast is unavailable and both sets of test errors remain visible. MAE,
-RMSE and signed bias use the same complete test days; bias is forecast minus
-observed, so a positive value indicates overestimation. When it qualifies,
-the model refits on all 28 days for the next seven
+The model fits nonnegative heating sensitivity to hourly degree-days. The
+first 14 days fit the candidate and constant-demand baseline; the following
+seven days select whether the weather model is useful. The final seven days
+remain an independent test and do not influence selection. At least 14 valid
+training days, five complete validation days, sufficient temperature
+variation and positive sensitivity are required. The weather model is shown
+only when its validation-week MAE is no worse than the constant-demand
+baseline; otherwise its forecast is unavailable. Validation and independent
+test metrics are shown separately. MAE, RMSE and signed bias use the same
+complete days within each period; bias is forecast minus observed, so a
+positive value indicates overestimation. When validation qualifies the model,
+it refits on all 28 days for the next seven
 UTC days. If its fitted base demand would be
 negative, it fits the sensitivity again with the base constrained to zero.
 Missing hourly values invalidate a day; partial future days remain

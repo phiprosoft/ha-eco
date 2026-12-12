@@ -31,8 +31,9 @@ These are not claimed as tested.
 | v0.39.0 | PR #34 draft | Automated and isolated HA/UI checks passed | Simulated cross-device planning, tariff inputs and storage constraints. Merge/release approval remains separate. |
 | v0.40 | PR #35 draft | Automated and synthetic HA checks passed | Weather-model selection uses a validation week separate from its final test week; live weather retrieval remains open. |
 | v0.41 | PR #36 draft | Automated gates passed | Compare 28/90/180/365-day weather histories; live Recorder/weather retrieval and browser review remain open. |
-| v0.42 | PR #38 draft | In development | Added six attributed LARCO independent washer measurements to the existing 57 EPREL declarations, with source type and exact conditions in the UI. Focused Python/card checks and the complete quality gate are pending. CI, isolated HA installation, and live card display check remain required; do not treat as release-ready until those gates pass. |
-| v0.43+ | Planned | Open | Support independent systems, preserve historical IDs through migrations, and measure real HA resource use and latency. |
+| v0.42 | PR #38 draft | Isolated HA and CI passed; browser review open | Added six attributed LARCO independent washer measurements alongside 57 EPREL declarations. Linux CI and isolated HA installation passed; live card display at supported widths and themes remains unverified. |
+| v0.43 | PR #39 draft | In development | Add multiple independently metered heat-pump and wallbox systems while retaining legacy statistic IDs. Implementation is at `03c183d`; Ruff, formatting and Pyright passed. Changed Python tests and CI remain pending; then exercise add/remove and meter-uniqueness behavior in isolated HA. PV remains one household aggregate. |
+| v0.44+ | Planned | Open | Measure real HA resource use and latency; continue long-term forecasting, device benchmarks and the remaining multi-system scope. |
 | v1.0.0 | Goal | Open | Demonstrate validated core features, accessible layouts, stable migrations and measured operational performance. Any real control requires separate approval and tested limits, override and fallback. |
 
 Earlier implementation and test records are in [ROADMAP-HISTORY.md](ROADMAP-HISTORY.md).

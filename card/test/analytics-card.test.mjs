@@ -220,6 +220,8 @@ test("editing a planning input removes stale results and no-window messages", as
       "switch.forecast": { attributes: { forecast: [1, 2] } },
     } };
     card._render();
+    const planningRegion = descendants(card.shadowRoot).find((node) => node.tag === "section" && node.attributes.role === "region");
+    assert.equal(planningRegion?.attributes["aria-label"], "Energy planning");
     const priceLabel = descendants(card.shadowRoot).find((node) => node.tag === "label" && node.textContent === "Price sensor");
     const suggested = priceLabel.childNodes.find((node) => node.tag === "datalist");
     assert.deepEqual(suggested.childNodes.map((option) => option.value), ["sensor.forecast"]);

@@ -1,0 +1,99 @@
+{
+  "based_on_commit": "ab7b84b700abded2bf342ba9f87c9d54a59b1e65",
+  "package_sha256": "257d15e477ab5727dffe80b2e2f61636d19f770089b4043b0526be5d7fa9da93",
+  "environment": "Isolated HA OS 18.4 / Core 2026.12.2, Edge headless",
+  "view": "Planning card, combined device schedules mode",
+  "layouts": [
+    {
+      "theme": "light",
+      "width": 390,
+      "background": "#fff",
+      "primary_text": "#141414",
+      "document_width": 390,
+      "card_bounds": [
+        0,
+        390
+      ],
+      "no_horizontal_overflow": true
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "background": "#fff",
+      "primary_text": "#141414",
+      "document_width": 768,
+      "card_bounds": [
+        0,
+        768
+      ],
+      "no_horizontal_overflow": true
+    },
+    {
+      "theme": "light",
+      "width": 1280,
+      "background": "#fff",
+      "primary_text": "#141414",
+      "document_width": 1280,
+      "card_bounds": [
+        256,
+        1280
+      ],
+      "no_horizontal_overflow": true
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "background": "#1c1c1c",
+      "primary_text": "#e1e1e1",
+      "document_width": 390,
+      "card_bounds": [
+        0,
+        390
+      ],
+      "no_horizontal_overflow": true
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "background": "#1c1c1c",
+      "primary_text": "#e1e1e1",
+      "document_width": 768,
+      "card_bounds": [
+        0,
+        768
+      ],
+      "no_horizontal_overflow": true
+    },
+    {
+      "theme": "dark",
+      "width": 1280,
+      "background": "#1c1c1c",
+      "primary_text": "#e1e1e1",
+      "document_width": 1280,
+      "card_bounds": [
+        256,
+        1280
+      ],
+      "no_horizontal_overflow": true
+    }
+  ],
+  "axe": {
+    "planning_card_violations": [],
+    "remaining_page_or_home_assistant_shell_rules": [
+      "landmark-one-main",
+      "meta-viewport",
+      "page-has-heading-one",
+      "region"
+    ],
+    "manual_screen_reader_review": "not performed"
+  },
+  "page_errors": [],
+  "screenshots": [
+    "light-390.png",
+    "light-768.png",
+    "light-1280.png",
+    "dark-390.png",
+    "dark-768.png",
+    "dark-1280.png"
+  ]
+}

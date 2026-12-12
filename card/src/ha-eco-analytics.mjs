@@ -1621,7 +1621,9 @@ function register() {
       const style = el("style");
       style.textContent = DASHBOARD_STYLE;
       const card = el("ha-card");
-      const body = el("div", undefined, "body");
+      const body = el("section", undefined, "body");
+      body.setAttribute("role", "region");
+      body.setAttribute("aria-label", t.planTitle);
       body.append(heading(t.planTitle, t.planningNote, "mdi:calendar-clock"));
       const modes = el("div", undefined, "scenario-tabs");
       for (const key of ["schedule", "schedule_intervals", "portfolio", "economics", "tariffs", "emissions"]) {

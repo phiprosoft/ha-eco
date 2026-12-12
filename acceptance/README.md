@@ -71,6 +71,22 @@ precision. The exact source intervals and expected/observed values are in
 [`936ad2a-nordpool-live.json`](evidence/936ad2a-nordpool-live.json). No device
 commands were issued; this was not a production Home Assistant installation.
 
+## Combined planning card: themes and widths
+
+The exact package (SHA-256
+`257d15e477ab5727dffe80b2e2f61636d19f770089b4043b0526be5d7fa9da93`) was
+installed in isolated HA OS 18.4 / Core 2026.12.2. The **Combined devices**
+planning mode was rendered in light and dark themes at 390, 768 and 1280 px.
+All six captures had no page or card horizontal overflow and no browser page
+errors. The axe scan found no violations in the planning card after its
+controls were placed in a named region. Its whole-page scan still reports
+Home Assistant shell findings (`landmark-one-main`, `meta-viewport`,
+`page-has-heading-one` and the shell's `region`); these are not card findings.
+Manual screen-reader review remains open. See
+[`v0.39-portfolio-theme/result.json`](evidence/v0.39-portfolio-theme/result.json)
+and the six captures beside it. This was an isolated test instance, not a
+production installation.
+
 ## Isolated test environment
 
 Home Assistant OS 18.4 boots in a local QEMU virtual machine with the web

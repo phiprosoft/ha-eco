@@ -516,8 +516,9 @@ const ANALYTICS_STYLE = `
   @container(max-width:350px) { .dashboard .hero { grid-template-columns:1fr; } }
 `;
 
-function areaIcon(id) {
-  return ({ household: "mdi:home-lightning-bolt-outline", grid: "mdi:transmission-tower", solar: "mdi:solar-power", battery: "mdi:battery-high", heat_pump: "mdi:heat-pump-outline", wallbox: "mdi:car-electric-outline" })[id] || "mdi:power-plug-outline";
+function areaIcon(id, kind) {
+  if (kind === "battery") return "mdi:battery-high";
+  return ({ household: "mdi:home-lightning-bolt-outline", grid: "mdi:transmission-tower", solar: "mdi:solar-power", heat_pump: "mdi:heat-pump-outline", wallbox: "mdi:car-electric-outline" })[id] || "mdi:power-plug-outline";
 }
 
 function qualityPanel(result, t, format) {
@@ -709,12 +710,13 @@ function register() {
     }
 
     async _analyzeBattery() {
-      if (!this._hass || this._busy || this._area !== "battery") return;
+      const area = this._areas.find((item) => item.id === this._area);
+      if (!this._hass || this._busy || area?.kind !== "battery") return;
       const generation = ++this._generation;
       this._busy = true; this._battery = undefined; this._batteryError = false; this._render();
       try {
         const [charge, discharge] = await Promise.all(["charge", "discharge"].map((figure) =>
-          this._hass.callWS({ type: DOMAIN + "/analytics", area: "battery", figure })
+          this._hass.callWS({ type: DOMAIN + "/analytics", area: this._area, figure })
         ));
         if (generation !== this._generation) return;
         if (charge.history_start !== discharge.history_start || charge.forecast_start !== discharge.forecast_start)
@@ -916,15 +918,17 @@ function register() {
       };
       const navigation = el("nav", undefined, "area-nav");
       navigation.setAttribute("aria-label", t.areaNavigation);
-      for (const id of ["household", "grid", "solar", "battery", "heat_pump", "wallbox"]) {
-        const item = this._areas.find((a) => a.id === id);
-        if (!item) continue;
+      const navigationAreas = this._areas.filter((item) =>
+        ["household", "grid", "solar", "battery", "heat_pump", "wallbox"].includes(item.id) ||
+        item.kind === "battery",
+      );
+      for (const item of navigationAreas) {
         const button = el("button");
         button.disabled = this._busy;
-        button.setAttribute("aria-pressed", String(this._area === id));
-        const icon = el("ha-icon"); icon.setAttribute("icon", areaIcon(id));
-        button.append(icon, el("span", id === "battery" ? t.battery : item.name));
-        button.addEventListener("click", () => changeArea(id));
+        button.setAttribute("aria-pressed", String(this._area === item.id));
+        const icon = el("ha-icon"); icon.setAttribute("icon", areaIcon(item.id, item.kind));
+        button.append(icon, el("span", item.id === "battery" ? t.battery : item.name));
+        button.addEventListener("click", () => changeArea(item.id));
         navigation.append(button);
       }
       if (navigation.childNodes.length) body.append(navigation);
@@ -976,13 +980,14 @@ function register() {
       textInput(t.profileSource, this._profileSource, 500, (v) => { this._profileSource = v; });
       textInput(t.profileUnit, this._quantityUnit, 40, (v) => { this._quantityUnit = v; invalidateAnalysis(); });
       if (area?.kind === "device") numeric(t.operationThreshold, this._operationThreshold, (v) => { this._operationThreshold = v; invalidateSupplements(); });
-      const heating = ["energy", "heat"].includes(this._figure) && !["solar", "grid", "wallbox", "battery"].includes(this._area);
+      const heating = ["energy", "heat"].includes(this._figure) &&
+        !["solar", "grid", "wallbox"].includes(this._area) && area?.kind !== "battery";
       if (heating) {
         textInput(t.weatherSensor, this._weatherSensor, 255, (v) => { this._weatherSensor = v; invalidateSupplements(); });
         textInput(t.weatherEntity, this._weatherEntity, 255, (v) => { this._weatherEntity = v; invalidateSupplements(); });
         numeric(t.weatherBase, this._weatherBase, (v) => { this._weatherBase = v; invalidateSupplements(); });
       }
-      if (this._area === "battery") {
+      if (area?.kind === "battery") {
         for (const [key, label] of [["capacity_kwh", "batteryCapacity"], ["start_soc", "batteryStartSoc"], ["end_soc", "batteryEndSoc"], ["period_saving", "batterySaving"], ["investment", "batteryInvestment"], ["annual_cost", "batteryAnnualCost"]]) {
           numeric(t[label], this._batteryInputs[key] || "", (v) => { this._batteryInputs[key] = v; invalidateSupplements(); });
         }
@@ -994,7 +999,7 @@ function register() {
       refresh.addEventListener("click", () => void this._load(true));
       const toolbar = el("div", undefined, "actions"); toolbar.append(refresh);
       filterPanel.append(toolbar);
-      if (this._area === "battery") {
+      if (area?.kind === "battery") {
         const button = el("button", t.batteryRun); button.disabled = this._busy;
         button.addEventListener("click", () => void this._analyzeBattery()); actions.append(button);
       }
@@ -1132,8 +1137,8 @@ function register() {
         }
         additional.append(stats, el("p", operation.method === "power_sensor" ? t.operationPowerNote : t.operationNote), el("p", t.operationIdleNote));
       }
-      if (this._area === "battery" && this._batteryError) additional.append(announce(el("p", t.error), "alert"));
-      if (this._area === "battery" && this._battery) {
+      if (area?.kind === "battery" && this._batteryError) additional.append(announce(el("p", t.error), "alert"));
+      if (area?.kind === "battery" && this._battery) {
         const battery = this._battery;
         additional.append(el("h3", t.batteryTitle), el("p", utcDay(battery.start, 0) + " – " + utcDay(battery.end, -1) + " (UTC)"));
         const stats = el("div", undefined, "stats");

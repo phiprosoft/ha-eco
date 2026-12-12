@@ -8,6 +8,38 @@ test("reference sources retain their provenance in English and German", () => {
   assert.equal(referenceSourcePrefix("independent_measurement", "de"), "Unabhängige Messung");
 });
 
+test("battery analysis requests the selected battery statistics", async () => {
+  const definitions = new Map();
+  const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
+  globalThis.HTMLElement = class { attachShadow() { this.shadowRoot = {}; } };
+  globalThis.customElements = registry;
+  globalThis.window = { customElements: registry, setInterval: () => 1 };
+  globalThis.document = { documentElement: { lang: "en" } };
+  try {
+    await import("../src/ha-eco-analytics.mjs?battery-selection-test");
+    const AnalyticsCard = definitions.get("ha-eco-analytics-card");
+    AnalyticsCard.prototype._render = () => {};
+    const card = new AnalyticsCard();
+    card._area = "battery_123";
+    card._areas = [{ id: "battery_123", name: "Garage battery", kind: "battery" }];
+    const requestedFigures = [];
+    card._hass = { callWS: async (request) => {
+      if (request.type.endsWith("/analytics")) {
+        assert.equal(request.area, "battery_123");
+        requestedFigures.push(request.figure);
+        return { daily_history: [1], history_start: "2026-01-01", forecast_start: "2026-01-02" };
+      }
+      return { result: { charge: 1 }, currency: "EUR" };
+    } };
+    await card._analyzeBattery();
+    assert.deepEqual(requestedFigures.sort(), ["charge", "discharge"]);
+    assert.equal(card._batteryError, false);
+    assert.equal(card._battery.charge, 1);
+  } finally {
+    delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
+  }
+});
+
 test("forecast series retain missing values, including a single missing hour", () => {
   for (const values of [[null], [0, null, -0.1]]) {
     assert.deepEqual(parseSeries(serializeSeries(values)), values);

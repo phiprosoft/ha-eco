@@ -61,12 +61,14 @@ from .planning import (
 from .profiles import validate_profile
 from .references import compare_reference, match_reference, reference_catalog
 from .sources import (
+    Battery,
     EnergyInterfaceError,
     EnergySetup,
     async_get_energy_setup,
     async_hourly_changes,
     async_power_changes,
     async_solar_hourly_maps,
+    battery_area_id,
     category_statistic_id,
     device_area,
     device_identity,
@@ -334,7 +336,21 @@ async def async_figures(
         "progress": coordinator.progress(),
         "levels": {level: seen.get(level) for level in (LEVEL_CHEAP, LEVEL_EXPENSIVE)},
         "areas": areas,
-        "analytics_areas": _analytics_catalog(areas, bool(setup.batteries)),
+        "analytics_areas": _analytics_catalog(
+            areas,
+            [
+                (
+                    battery,
+                    battery.name
+                    or (
+                        state.name
+                        if (state := hass.states.get(battery.charge_stat))
+                        else battery.charge_stat
+                    ),
+                )
+                for battery in setup.batteries
+            ],
+        ),
         # The sensors of the power right now: the grid's positive while
         # importing, the batteries' positive while discharging.
         "power": {
@@ -376,7 +392,7 @@ _ANALYTICS_RATIOS: dict[str, tuple[str, str, float]] = {
 
 
 def _analytics_catalog(
-    areas: list[dict[str, Any]], has_battery: bool
+    areas: list[dict[str, Any]], batteries: list[tuple[Battery, str]]
 ) -> list[dict[str, Any]]:
     """Expose supported analysis figures without changing the existing areas."""
     result: list[dict[str, Any]] = []
@@ -399,7 +415,7 @@ def _analytics_catalog(
                     "figures": available,
                 }
             )
-    if has_battery:
+    if batteries:
         result.append(
             {
                 "id": "battery",
@@ -408,6 +424,20 @@ def _analytics_catalog(
                 "figures": ["charge", "discharge", "battery_throughput_ratio"],
             }
         )
+    if len(batteries) > 1:
+        names = [name for _, name in batteries]
+        for battery, display_name in batteries:
+            label = display_name
+            if names.count(display_name) > 1:
+                label = f"{display_name} · {battery.charge_stat}"
+            result.append(
+                {
+                    "id": battery_area_id(battery),
+                    "name": label,
+                    "kind": "battery",
+                    "figures": ["charge", "discharge", "battery_throughput_ratio"],
+                }
+            )
     return result
 
 
@@ -424,13 +454,28 @@ def analytics_selection(
         if area["id"] == area_id:
             statistics = area["statistics"]
             break
-    if area_id == "battery" and coordinator.setup is not None:
-        statistics = {
-            "charge": [battery.charge_stat for battery in coordinator.setup.batteries],
-            "discharge": [
-                battery.discharge_stat for battery in coordinator.setup.batteries
-            ],
-        }
+    if coordinator.setup is not None:
+        if area_id == "battery":
+            statistics = {
+                "charge": [
+                    battery.charge_stat for battery in coordinator.setup.batteries
+                ],
+                "discharge": [
+                    battery.discharge_stat for battery in coordinator.setup.batteries
+                ],
+            }
+        elif battery := next(
+            (
+                candidate
+                for candidate in coordinator.setup.batteries
+                if battery_area_id(candidate) == area_id
+            ),
+            None,
+        ):
+            statistics = {
+                "charge": [battery.charge_stat],
+                "discharge": [battery.discharge_stat],
+            }
     ratio = _ANALYTICS_RATIOS.get(figure)
     ids = statistics.get(ratio[0] if ratio else figure, [])
     denominator_ids = statistics.get(ratio[1], []) if ratio else []

@@ -514,8 +514,11 @@ for the 28-day period, before annual maintenance (`annual_cost`). Annual
 net savings assume a constant rate; an optional `investment` gives simple
 payback. No savings are inferred from charge/discharge totals. The card
 supports YAML defaults with a `battery_` prefix for these optional inputs.
-The battery analysis currently covers all configured batteries together;
-supply aggregate usable capacity and representative aggregate SOC.
+When several batteries are configured in the Home Assistant energy dashboard,
+the card offers an analysis for each battery as well as a combined analysis.
+Capacity, boundary SOC, saving and investment inputs apply to the selected
+analysis; use aggregate values for the combined analysis and battery-specific
+values for an individual one.
 
 ### Device operating periods
 

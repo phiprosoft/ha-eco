@@ -8,6 +8,7 @@ EnergyInterfaceError instead of producing wrong numbers.
 
 from __future__ import annotations
 
+import hashlib
 import math
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -75,6 +76,14 @@ class Battery:
 
     discharge_stat: str
     charge_stat: str
+    name: str | None = None
+
+
+def battery_area_id(battery: Battery) -> str:
+    """Return a stable analytics area ID for one energy-dashboard battery."""
+    identity = f"{battery.discharge_stat}\0{battery.charge_stat}"
+    suffix = hashlib.sha256(identity.encode()).hexdigest()[:12]
+    return f"battery_{suffix}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,8 +227,13 @@ def parse_preferences(prefs: Mapping[str, Any] | None) -> EnergySetup:
                     solar.append(source["stat_energy_from"])
                     forecasts.extend(source.get("config_entry_solar_forecast") or ())
                 case "battery":
+                    name = source.get("name")
                     batteries.append(
-                        Battery(source["stat_energy_from"], source["stat_energy_to"])
+                        Battery(
+                            source["stat_energy_from"],
+                            source["stat_energy_to"],
+                            name if isinstance(name, str) else None,
+                        )
                     )
                 case _:
                     pass

@@ -18,6 +18,7 @@ from pytest_homeassistant_custom_component.components.recorder.common import (
 )
 
 from custom_components.electricity_lens.sources import (
+    Battery,
     EnergyInterfaceError,
     EnergySetup,
     GridSource,
@@ -31,6 +32,7 @@ from custom_components.electricity_lens.sources import (
     async_power_changes,
     async_solar_forecast,
     async_solar_hourly_maps,
+    battery_area_id,
     category_statistic_id,
     cost_stat,
     parse_preferences,
@@ -40,6 +42,16 @@ from custom_components.electricity_lens.sources import (
 )
 
 from .conftest import PREFS, import_hourly, import_hourly_mean
+
+
+def test_battery_area_ids_follow_meter_pair_not_display_name() -> None:
+    """Battery analytics identities stay stable when a display name changes."""
+    battery = Battery("sensor.discharge", "sensor.charge", "Garage")
+    renamed = Battery("sensor.discharge", "sensor.charge", "Home battery")
+    other = Battery("sensor.discharge_2", "sensor.charge_2", "Garage")
+
+    assert battery_area_id(battery) == battery_area_id(renamed)
+    assert battery_area_id(battery) != battery_area_id(other)
 
 
 def test_category_statistics_keep_legacy_ids_and_scope_extra_systems() -> None:
@@ -192,6 +204,7 @@ def test_parse_legacy_grid_and_battery() -> None:
                     "type": "battery",
                     "stat_energy_from": "sensor.discharge",
                     "stat_energy_to": "sensor.charge",
+                    "name": "Home battery",
                 },
                 {"type": "gas", "stat_energy_from": "sensor.gas"},
             ],
@@ -205,6 +218,7 @@ def test_parse_legacy_grid_and_battery() -> None:
     assert setup.grids[1].export_stat == "sensor.export"
     assert setup.grids[1].export_price_entity == "sensor.feed_in"
     assert setup.batteries[0].charge_stat == "sensor.charge"
+    assert setup.batteries[0].name == "Home battery"
     assert setup.devices[0].included_in == "sensor.hp"
 
 

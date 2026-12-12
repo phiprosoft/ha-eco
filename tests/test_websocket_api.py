@@ -573,6 +573,39 @@ async def test_decision_command(
     await client.send_json_auto_id(
         {
             "type": "electricity_lens/decision",
+            "mode": "simulate_portfolio",
+            "payload": json.dumps(
+                {
+                    "slot_minutes": 60,
+                    "prices": [0.4, 0.1],
+                    "grid_only": True,
+                    "devices": [
+                        {
+                            "id": "washer",
+                            "profile": [1],
+                            "reference_start_slot": 0,
+                        },
+                        {
+                            "id": "dishwasher",
+                            "profile": [1],
+                            "reference_start_slot": 0,
+                        },
+                    ],
+                }
+            ),
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["result"]["best"]["cost"] == pytest.approx(0.2)
+    assert response["result"]["result"]["best"]["starts"] == {
+        "washer": 1,
+        "dishwasher": 1,
+    }
+
+    await client.send_json_auto_id(
+        {
+            "type": "electricity_lens/decision",
             "mode": "forecast_interval_inputs",
             "payload": '{"start":"2026-10-25T00:15:00Z","slots":1,"prices":{"2026-10-25T00:15:00Z":0.2}}',
         }

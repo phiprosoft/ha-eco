@@ -560,6 +560,40 @@ a JSON-encoded `payload` string. Supported scenarios:
   profile instead of total energy when the profile field is filled.
   The planning card also offers a 15-minute window scenario with manual
   interval lists or timestamped sensor attributes as described below.
+- `simulate_portfolio`: compare up to eight devices against their supplied
+  reference start slots. Each `devices` item has an `id`, a complete per-slot
+  energy `profile`, an inclusive `earliest_slot`, an exclusive `latest_slot`,
+  and optional `reference_start_slot`. Supply complete `prices` and PV
+  `surplus`, or explicitly select `grid_only: true`. The 15-minute planning
+  card accepts the same timestamped forecast formats as `schedule_intervals`.
+  Add devices and optional battery limits directly in the card; enter one
+  energy value for each operating interval, separated by commas or newlines.
+  The bounded coordinate-descent search starts from the reference, earliest
+  and latest schedules. It honors each device's start window but does not
+  guarantee a global optimum. Its `saving` compares the selected plan
+  with the supplied reference. Inputs are limited to 192 slots.
+  An optional `max_device_power_kw` limits the combined average power of the
+  planned devices within each slot. It excludes other household demand and
+  does not establish a safe instantaneous power limit. If the bounded search
+  finds no compliant plan, `best` is null; if the reference exceeds the limit,
+  the cost difference is null and the excess is reported separately.
+
+  Optional `storage` fields are `capacity_kwh`, `initial_soc_kwh`,
+  `reserve_kwh`, `charge_power_kw`, `discharge_power_kw`, and
+  `round_trip_efficiency` from 0.5 to 1. Storage charges only from PV surplus
+  remaining after the scheduled devices. For each device schedule the model
+  compares immediate self-consumption with a heuristic that holds energy when
+  the price is below the median forecast price. The less costly of these two
+  strategies is used for the recommendation; the reference uses immediate
+  self-consumption. This does not guarantee optimal battery dispatch, and grid
+  charging is not simulated. The result names the chosen strategy and reports
+  discharge energy per slot.
+  Capacity, power, reserve, round-trip losses, and feed-in opportunity cost are
+  included. A change in the battery's final stored energy is valued at the
+  assumed PV replacement cost, based on the feed-in price and charging
+  efficiency; this is a scenario assumption, not a future market forecast.
+  The surplus input is already net of the household's fixed load.
+  This read-only simulation sends no device commands.
 - `economics`: `investment`, optional `grants`, `annual_saving`,
   optional `annual_cost`, `growth_pct`, `degradation_pct`, `discount_pct`,
   `years`, `replacement_year` and `replacement_cost`. Returns nominal and
@@ -588,7 +622,9 @@ are simulations and never send commands to devices.
 The planning card can load future prices and optional PV surplus from existing
 Home Assistant sensor attributes. Set the entity ID, attribute name and units,
 then select **Load sensor forecasts**. The card reads only states already
-available to the logged-in user. YAML defaults `price_entity`,
+available to the logged-in user. Entity fields suggest sensors with structured
+attributes; confirm the correct attribute, interval and units before loading.
+YAML defaults `price_entity`,
 `price_attribute`, `price_unit` (`currency` or `cent`), `surplus_entity`,
 `surplus_attribute`, `surplus_unit` (`kWh` or `Wh`) and `forecast_hours`
 (default 48) are supported. Attributes must be objects mapping offset-aware
@@ -606,6 +642,22 @@ list entries can also be supplied with explicit `price_timestamp_field` and
 `surplus_value_field` for surplus. The values must describe 15-minute slots;
 the integration does not infer a provider's interval length or convert power
 to energy. Nested fields and provider-specific adapters are not supported.
+Instead of a surplus forecast, the 15-minute card can use separate solar
+generation and household base-demand forecasts. Both must give kWh or Wh for
+each interval; base demand must exclude the planned devices. The backend
+subtracts base demand from generation, floors negative results at zero, and
+leaves a slot unknown if either input is missing. For list attributes, the
+selected surplus timestamp and value field names apply to both sources.
+For [Nord Pool](https://www.home-assistant.io/actions/nordpool.get_prices_for_date/),
+select a loaded Nord Pool setup and area to request prices directly, or select
+a sensor attribute containing that action's response. Direct requests cover
+today and, when needed, tomorrow; tomorrow's prices may not be published yet,
+and later dates are unavailable. The card accepts 15- or 60-minute intervals,
+converts currency/MWh to currency/kWh, multiplies the spot price by the chosen
+factor and adds the per-kWh fee. Set the adjustments to match the contract;
+contract charges and taxes are not inferred. The response currency must match
+Home Assistant's currency. Overlapping, invalid and missing intervals remain
+unavailable.
 The load is on demand. Alternatively, leave the surplus sensor blank and
 enter `base_load` (W) to query the solar forecast providers already configured
 in the energy dashboard via `electricity_lens/pv_forecast`. Gross production

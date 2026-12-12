@@ -47,7 +47,12 @@ from .coordinator import (
     computed_hourly_query,
     restore_computed_zeros,
 )
-from .forecast_inputs import forecast_inputs, forecast_interval_inputs, solar_estimate
+from .forecast_inputs import (
+    forecast_inputs,
+    forecast_interval_inputs,
+    nordpool_inputs,
+    solar_estimate,
+)
 from .operation import analyze_operation, analyze_power_operation
 from .planning import (
     InputError,
@@ -57,6 +62,7 @@ from .planning import (
     schedule_intervals,
     tariffs,
 )
+from .portfolio import simulate_portfolio
 from .profiles import validate_profile
 from .references import compare_reference, match_reference, reference_catalog
 from .sources import (
@@ -597,11 +603,13 @@ async def ws_analytics(
 _DECISIONS = {
     "schedule": schedule,
     "schedule_intervals": schedule_intervals,
+    "simulate_portfolio": simulate_portfolio,
     "economics": economics,
     "tariffs": tariffs,
     "emissions": emissions,
     "forecast_inputs": forecast_inputs,
     "forecast_interval_inputs": forecast_interval_inputs,
+    "nordpool_inputs": nordpool_inputs,
     "weather_estimate": weather_estimate,
     "battery_analysis": battery_analysis,
     "reference_catalog": reference_catalog,
@@ -634,7 +642,11 @@ async def ws_decision(
         raw = json.loads(payload)
         if not isinstance(raw, dict):
             raise InputError("Expected a JSON object")
-        result = handler(cast(dict[str, object], raw))
+        inputs = cast(dict[str, object], raw)
+        if msg["mode"] == "simulate_portfolio":
+            result = await hass.async_add_executor_job(simulate_portfolio, inputs)
+        else:
+            result = handler(inputs)
     except (ValueError, RecursionError) as err:
         connection.send_error(msg["id"], "invalid_input", str(err))
         return

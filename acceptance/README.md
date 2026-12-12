@@ -58,6 +58,40 @@ to the result to distinguish the candidate from other builds with the same
 manifest version. The local protocol check with the actual planning function
 passed. The clean-install and upgrade runs in Home Assistant are still open.
 
+## Live Nord Pool price import
+
+The exact package at commit `936ad2a2bc1f96b03e06aa257dce9570f7d6321d`
+(SHA-256 `fe5c9ed48b6570c1187f79dd778384b563632e46617d69dd26f33cf87bc9371c`)
+was installed in isolated HA OS 18.4 / Core 2026.12.2. The built-in Nord Pool
+integration was configured for SE3 and EUR. The planning card called
+`nordpool.get_prices_for_date` for 2026-12-12, normalized four live 15-minute
+rates with a 1.2 spot factor and EUR 0.02/kWh fee, then loaded those values.
+Each displayed price matched `price_per_MWh / 1000 * 1.2 + 0.02` to the stored
+precision. The exact source intervals and expected/observed values are in
+[`936ad2a-nordpool-live.json`](evidence/936ad2a-nordpool-live.json). No device
+commands were issued; this was not a production Home Assistant installation.
+
+## Combined planning card: themes and widths
+
+The exact package (SHA-256
+`257d15e477ab5727dffe80b2e2f61636d19f770089b4043b0526be5d7fa9da93`) was
+built from source commit
+`11c99b67ff9809236245ef8f7e654fcff4e9710e` and installed in isolated HA OS
+18.4 / Core 2026.12.2. The **Combined devices**
+planning mode was rendered in light and dark themes at 390, 768 and 1280 px.
+All six captures had no page or card horizontal overflow and no browser page
+errors. The axe scan found no violations in the planning card after its
+controls were placed in a named region. Its whole-page scan still reports
+Home Assistant shell findings (`landmark-one-main`, `meta-viewport`,
+`page-has-heading-one` and the shell's `region`); these are not card findings.
+Manual screen-reader review remains open. See
+[`v0.39-portfolio-theme/result.json`](evidence/v0.39-portfolio-theme/result.json)
+and the six captures beside it. A focused keyboard run in the German UI at
+390 px also passed mode selection, add-device focus, Tab order, Space activation
+of storage and focus restoration after removal; see
+[`keyboard.json`](evidence/v0.39-portfolio-theme/keyboard.json). This was an
+isolated test instance, not a production installation.
+
 ## Isolated test environment
 
 Home Assistant OS 18.4 boots in a local QEMU virtual machine with the web

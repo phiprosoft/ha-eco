@@ -21,12 +21,13 @@ test("planning sends an unknown single-hour surplus to the backend", async () =>
     PlanningCard.prototype._render = () => {};
     const card = new PlanningCard();
     card.setConfig({ price_entity: "sensor.price", surplus_entity: "sensor.pv", forecast_hours: 1 });
-    let submitted, submittedMode, forecastPayload;
+    let submitted, submittedMode, forecastPayload, nordpoolPayload;
     card.hass = {
       language: "en",
       states: { "sensor.price": { attributes: { forecast: {} } }, "sensor.pv": { attributes: { forecast: {} } } },
       callWS: async (request) => {
         if (request.mode === "forecast_inputs") return { result: { start: "2026-12-09T12:00:00+00:00", prices: [0.2], surplus: [null], price_hours: 1, surplus_hours: 0 } };
+        if (request.mode === "nordpool_inputs") { nordpoolPayload = JSON.parse(request.payload); return { result: { prices: [0.25, null] } }; }
         if (request.mode === "forecast_interval_inputs") { forecastPayload = JSON.parse(request.payload); return { result: { start: "2026-12-09T12:15:00+00:00", prices: [0.1, null], surplus: [null, 0.3], price_slots: 1, surplus_slots: 1 } }; }
         submittedMode = request.mode;
         submitted = JSON.parse(request.payload);
@@ -74,6 +75,37 @@ test("planning sends an unknown single-hour surplus to the backend", async () =>
     assert.equal(submitted.grid_only, undefined);
     assert.equal(submitted.earliest_slot, undefined);
     assert.equal(submitted.latest_slot, undefined);
+    card.setConfig({ mode: "portfolio", interval_prices: [0.3, 0.1], interval_surplus: [0, 0],
+      portfolio_power_limit: 4,
+      portfolio_devices: [{ id: "washer", profile: [1], earliest_slot: 0, latest_slot: 2, reference_start_slot: 0 }],
+      portfolio_storage: { capacity_kwh: 2, initial_soc_kwh: 1, reserve_kwh: 0, charge_power_kw: 2,
+        discharge_power_kw: 2, round_trip_efficiency: 0.9 } });
+    await card._calculate();
+    assert.equal(submittedMode, "simulate_portfolio");
+    assert.equal(submitted.slot_minutes, 15);
+    assert.equal(submitted.max_device_power_kw, 4);
+    assert.deepEqual(submitted.prices, [0.3, 0.1]);
+    assert.deepEqual(submitted.surplus, [0, 0]);
+    assert.deepEqual(submitted.devices, [{ id: "washer", profile: [1], earliest_slot: 0, latest_slot: 2, reference_start_slot: 0 }]);
+    assert.deepEqual(submitted.storage, { capacity_kwh: 2, initial_soc_kwh: 1, reserve_kwh: 0,
+      charge_power_kw: 2, discharge_power_kw: 2, round_trip_efficiency: 0.9 });
+    card._hass.states["sensor.solar"] = { attributes: { forecast: { "2026-12-09T12:15:00Z": 500 } } };
+    card._hass.states["sensor.demand"] = { attributes: { forecast: { "2026-12-09T12:15:00Z": 0.2 } } };
+    card.setConfig({ mode: "portfolio", surplus_entity: "", generation_entity: "sensor.solar",
+      generation_unit: "Wh", demand_entity: "sensor.demand", demand_unit: "kWh" });
+    await card._loadForecast();
+    assert.deepEqual(forecastPayload.generation, { "2026-12-09T12:15:00Z": 500 });
+    assert.deepEqual(forecastPayload.base_demand, { "2026-12-09T12:15:00Z": 0.2 });
+    assert.equal(forecastPayload.generation_unit, "Wh");
+    assert.equal(forecastPayload.base_demand_unit, "kWh");
+    card._hass.states["sensor.price"].attributes.forecast = { SE3: [] };
+    card.setConfig({ mode: "portfolio", price_entity: "sensor.price", nordpool_area: "SE3", nordpool_multiplier: 1.2, nordpool_fee: 0.02,
+      generation_entity: "", demand_entity: "", surplus_entity: "", interval_slots: 2 });
+    await card._loadForecast();
+    assert.deepEqual(Object.values(forecastPayload.prices), [0.25, null]);
+    assert.equal(forecastPayload.price_unit, "currency");
+    assert.equal(nordpoolPayload.price_multiplier, 1.2);
+    assert.equal(nordpoolPayload.per_kwh_fee, 0.02);
     card.setConfig({ mode: "economics", investment: 1000, annual_saving: 150,
       pessimistic_annual_saving: 120, optimistic_annual_saving: 225, years: 10 });
     await card._calculate();
@@ -88,13 +120,81 @@ test("planning sends an unknown single-hour surplus to the backend", async () =>
   }
 });
 
+test("Nord Pool setup loads action prices through a response service call", async () => {
+  const definitions = new Map();
+  const registry = { get: (name) => definitions.get(name), define: (name, value) => definitions.set(name, value) };
+  globalThis.HTMLElement = class { attachShadow() { return {}; } };
+  globalThis.customElements = registry;
+  globalThis.window = { customElements: registry, setInterval: () => 1 };
+  globalThis.document = { documentElement: { lang: "en" } };
+  try {
+    await import("../src/ha-eco-analytics.mjs?nordpool-action-test");
+    const PlanningCard = definitions.get("ha-eco-planning-card");
+    PlanningCard.prototype._render = () => {};
+    const card = new PlanningCard();
+    let serviceCall, serviceCalls = 0, normalizedPayload, forecastPayload;
+    card._hass = {
+      language: "en", config: { time_zone: "Europe/Berlin", currency: "EUR" }, states: {},
+      callWS: async (request) => {
+        if (request.type === "config_entries/get") return [
+          { entry_id: "nordpool-entry", domain: "nordpool", title: "Home market", state: "loaded" },
+          { entry_id: "unloaded-entry", domain: "nordpool", title: "Unavailable", state: "not_loaded" },
+        ];
+        if (request.type === "call_service") {
+          serviceCalls += 1;
+          serviceCall = request;
+          const date = request.service_data.date;
+          return { response: { SE3: [{ start: `${date}T00:00:00Z`, end: `${date}T01:00:00Z`, price: 250 }] } };
+        }
+        if (request.mode === "nordpool_inputs") {
+          normalizedPayload = JSON.parse(request.payload);
+          return { result: { prices: [0.32, 0.32] } };
+        }
+        if (request.mode === "forecast_interval_inputs") {
+          forecastPayload = JSON.parse(request.payload);
+          return { result: { start: forecastPayload.start, prices: [0.32, 0.32], surplus: null, price_slots: 2, surplus_slots: null } };
+        }
+        throw new Error("Unexpected request");
+      },
+    };
+    await card._loadNordPoolEntries();
+    assert.deepEqual(card._nordPoolEntries, [{ id: "nordpool-entry", title: "Home market" }]);
+    card.setConfig({ mode: "portfolio", nordpool_config_entry: "nordpool-entry", nordpool_area: "SE3",
+      nordpool_multiplier: 1.2, nordpool_fee: 0.02, interval_slots: 2 });
+    await card._loadForecast();
+    assert.equal(card._error, false);
+    assert.equal(serviceCall.domain, "nordpool");
+    assert.equal(serviceCall.service, "get_prices_for_date");
+    assert.equal(serviceCall.return_response, true);
+    assert.equal(serviceCall.service_data.config_entry, "nordpool-entry");
+    assert.equal(serviceCall.service_data.areas[0], "SE3");
+    assert.equal(serviceCall.service_data.currency, "EUR");
+    assert.match(serviceCall.service_data.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.deepEqual(normalizedPayload.response.SE3[0], {
+      start: `${serviceCall.service_data.date}T00:00:00Z`,
+      end: `${serviceCall.service_data.date}T01:00:00Z`, price: 250,
+    });
+    assert.deepEqual(Object.values(forecastPayload.prices), [0.32, 0.32]);
+    card.setConfig({ mode: "portfolio", nordpool_config_entry: "nordpool-entry", nordpool_area: "SE3",
+      nordpool_multiplier: 11, nordpool_fee: 0.02, interval_slots: 2 });
+    await card._loadForecast();
+    assert.equal(card._error, true);
+    assert.equal(serviceCalls, 1);
+  } finally {
+    delete globalThis.HTMLElement;
+    delete globalThis.customElements;
+    delete globalThis.window;
+    delete globalThis.document;
+  }
+});
+
 test("editing a planning input removes stale results and no-window messages", async () => {
   class Element {
-    constructor(tag) { this.tag = tag; this.childNodes = []; this.style = {}; this.listeners = {}; }
+    constructor(tag) { this.tag = tag; this.childNodes = []; this.style = {}; this.listeners = {}; this.attributes = {}; }
     append(...nodes) { for (const node of nodes) { node.parent = this; this.childNodes.push(node); } }
     replaceChildren(...nodes) { this.childNodes = []; this.append(...nodes); }
     insertBefore(node) { this.append(node); }
-    setAttribute() {}
+    setAttribute(name, value) { this.attributes[name] = value; }
     addEventListener(type, handler) { this.listeners[type] = handler; }
     remove() { if (this.parent) this.parent.childNodes = this.parent.childNodes.filter((node) => node !== this); }
   }
@@ -114,7 +214,18 @@ test("editing a planning input removes stale results and no-window messages", as
     const PlanningCard = definitions.get("ha-eco-planning-card");
     const card = new PlanningCard();
     card.setConfig({ mode: "schedule_intervals" });
-    card.hass = { language: "en" };
+    card.hass = { language: "en", states: {
+      "sensor.forecast": { attributes: { forecast: { "2026-01-01T00:00:00Z": 0.2 } } },
+      "sensor.simple": { attributes: { unit_of_measurement: "kWh" } },
+      "switch.forecast": { attributes: { forecast: [1, 2] } },
+    } };
+    card._render();
+    const planningRegion = descendants(card.shadowRoot).find((node) => node.tag === "section" && node.attributes.role === "region");
+    assert.equal(planningRegion?.attributes["aria-label"], "Energy planning");
+    const priceLabel = descendants(card.shadowRoot).find((node) => node.tag === "label" && node.textContent === "Price sensor");
+    const suggested = priceLabel.childNodes.find((node) => node.tag === "datalist");
+    assert.deepEqual(suggested.childNodes.map((option) => option.value), ["sensor.forecast"]);
+    assert.equal(priceLabel.childNodes[0].attributes.list, suggested.id);
     const showResult = () => {
       card._result = { currency: "EUR", result: { best: null, valid_windows: 0 } };
       card._render();
@@ -153,6 +264,48 @@ test("editing a planning input removes stale results and no-window messages", as
     assert.deepEqual(scenarioRows.map((row) => row.childNodes[0].textContent), [
       "Pessimistic", "Realistic", "Optimistic",
     ]);
+
+    card.setConfig({ mode: "portfolio" });
+    card._result = {
+      currency: "EUR",
+      result: {
+        best: { cost: 0.3, grid_kwh: 2, solar_kwh: 1, battery_charge_kwh: 1,
+          battery_discharge_kwh: 0.5, battery_loss_kwh: 0.1, final_soc_kwh: 0.4, starts: { washer: 1 },
+          battery_strategy: "price_threshold", battery_discharge_slots: [0, 0.5] },
+        reference: { cost: 0.5, starts: { washer: 0 } }, saving: 0.2,
+      },
+    };
+    card._render();
+    const portfolioNodes = descendants(card.shadowRoot);
+    assert.ok(portfolioNodes.some((node) => node.textContent === "Suggested and reference start times"));
+    assert.ok(portfolioNodes.some((node) => node.textContent === "Storage losses"));
+    assert.ok(portfolioNodes.some((node) => node.textContent === "Hold for higher prices"));
+    assert.ok(portfolioNodes.some((node) => node.textContent === "Planned battery discharge"));
+    const deviceHeader = portfolioNodes.find((node) => node.tag === "th" && node.textContent === "washer");
+    assert.equal(deviceHeader.attributes.scope, "row");
+    let restoredFocus;
+    card.shadowRoot.querySelectorAll = () => ({ item: () => ({ querySelector: () => ({ focus: () => { restoredFocus = "device"; } }) }) });
+    card.shadowRoot.querySelector = () => ({ focus: () => { restoredFocus = "control"; } });
+    portfolioNodes.find((node) => node.textContent === "Add device").listeners.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(restoredFocus, "device");
+    const updatedNodes = descendants(card.shadowRoot);
+    const deviceName = updatedNodes.find((node) => node.tag === "label" && node.textContent === "Device name");
+    deviceName.childNodes[0].value = "Washer";
+    deviceName.childNodes[0].listeners.input();
+    const profile = updatedNodes.find((node) => node.tag === "label" && node.textContent === "Energy per interval (kWh)");
+    profile.childNodes[0].value = "0.4,0.6";
+    profile.childNodes[0].listeners.input();
+    assert.equal(JSON.parse(card._values.portfolio_devices)[0].id, "Washer");
+    assert.equal(JSON.parse(card._values.portfolio_devices)[0].profile, "0.4,0.6");
+    assert.equal(card._result, undefined);
+    updatedNodes.find((node) => node.textContent === "Remove device").listeners.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(restoredFocus, "control");
+    card._result = { currency: "EUR", result: { best: null, reference: { cost: 0.5, limit_excess_kwh: 1 }, saving: null } };
+    card._render();
+    assert.ok(descendants(card.shadowRoot).some((node) => node.textContent?.includes("No plan within the device power limit")));
+    assert.ok(descendants(card.shadowRoot).some((node) => node.textContent?.includes("reference exceeds the device power limit")));
   } finally {
     delete globalThis.HTMLElement; delete globalThis.customElements; delete globalThis.window; delete globalThis.document;
   }

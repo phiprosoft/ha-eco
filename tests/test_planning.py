@@ -10,6 +10,7 @@ from custom_components.electricity_lens.planning import (
     schedule_intervals,
     tariffs,
 )
+from custom_components.electricity_lens.portfolio import simulate_portfolio
 
 
 def test_schedule_uses_solar_and_opportunity_cost() -> None:
@@ -82,6 +83,384 @@ def test_quarter_hour_schedule_accounts_for_energy_and_missing_slots() -> None:
         "grid_kwh": 0.5,
         "solar_kwh": 0.5,
     }
+
+
+def test_portfolio_optimizes_combined_devices_inside_comfort_windows() -> None:
+    result = simulate_portfolio(
+        {
+            "slot_minutes": 60,
+            "prices": [0.4, 0.1, 0.3, 0.2],
+            "grid_only": True,
+            "feed_in": 0.05,
+            "devices": [
+                {
+                    "id": "washer",
+                    "profile": [0.5, 0.5],
+                    "earliest_slot": 0,
+                    "latest_slot": 4,
+                    "reference_start_slot": 0,
+                },
+                {
+                    "id": "dishwasher",
+                    "profile": [1],
+                    "earliest_slot": 1,
+                    "latest_slot": 4,
+                    "reference_start_slot": 2,
+                },
+            ],
+        }
+    )
+
+    assert result["best"] is not None
+    assert result["best"]["starts"] == {"washer": 1, "dishwasher": 1}
+    assert result["best"]["grid_kwh"] == pytest.approx(2)
+    assert result["best"]["cost"] == pytest.approx(0.3)
+    assert result["reference"]["starts"] == {"washer": 0, "dishwasher": 2}
+    assert result["saving"] == pytest.approx(0.25)
+    assert result["evaluated_schedules"] <= 9
+    assert result["search"] == "coordinate_descent"
+
+
+def test_portfolio_limits_combined_device_power_and_exposes_invalid_reference() -> None:
+    data = {
+        "slot_minutes": 60,
+        "prices": [0.1, 0.4],
+        "grid_only": True,
+        "max_device_power_kw": 1,
+        "devices": [
+            {"id": "washer", "profile": [1], "reference_start_slot": 0},
+            {"id": "dryer", "profile": [1], "reference_start_slot": 0},
+        ],
+    }
+    result = simulate_portfolio(data)
+
+    assert result["best"] is not None
+    assert set(result["best"]["starts"].values()) == {0, 1}
+    assert result["best"]["peak_device_power_kw"] == pytest.approx(1)
+    assert result["best"]["cost"] == pytest.approx(0.5)
+    assert result["reference"]["limit_excess_kwh"] == pytest.approx(1)
+    assert result["saving"] is None
+
+    impossible = simulate_portfolio({**data, "max_device_power_kw": 0.5})
+    assert impossible["best"] is None
+    assert impossible["saving"] is None
+
+
+def test_portfolio_storage_obeys_power_capacity_losses_and_cost() -> None:
+    result = simulate_portfolio(
+        {
+            "slot_minutes": 15,
+            "prices": [0.5, 0.5],
+            "surplus": [2, 0],
+            "feed_in": 0.05,
+            "devices": [
+                {
+                    "id": "heater",
+                    "profile": [1],
+                    "earliest_slot": 1,
+                    "latest_slot": 2,
+                }
+            ],
+            "storage": {
+                "capacity_kwh": 2,
+                "initial_soc_kwh": 0,
+                "reserve_kwh": 0,
+                "charge_power_kw": 4,
+                "discharge_power_kw": 4,
+                "round_trip_efficiency": 0.81,
+            },
+        }
+    )
+
+    assert result["best"] is not None
+    assert result["best"]["battery_charge_kwh"] == pytest.approx(1)
+    assert result["best"]["battery_discharge_kwh"] == pytest.approx(0.81)
+    assert result["best"]["battery_loss_kwh"] == pytest.approx(0.19)
+    assert result["best"]["grid_kwh"] == pytest.approx(0.19)
+    assert result["best"]["final_soc_kwh"] == pytest.approx(0)
+    assert result["best"]["cost"] == pytest.approx(0.145)
+
+
+def test_portfolio_can_save_stored_energy_for_expensive_intervals() -> None:
+    result = simulate_portfolio(
+        {
+            "slot_minutes": 60,
+            "prices": [0.1, 0.5],
+            "grid_only": True,
+            "feed_in": 0.05,
+            "devices": [{"id": "load", "profile": [1, 1]}],
+            "storage": {
+                "capacity_kwh": 1,
+                "initial_soc_kwh": 1,
+                "charge_power_kw": 1,
+                "discharge_power_kw": 1,
+                "round_trip_efficiency": 1,
+            },
+        }
+    )
+
+    assert result["reference"]["battery_strategy"] == "self_consumption"
+    assert result["reference"]["cost"] == pytest.approx(0.55)
+    assert result["best"] is not None
+    assert result["best"]["battery_strategy"] == "price_threshold"
+    assert result["best"]["battery_discharge_slots"] == pytest.approx([0, 1])
+    assert result["best"]["cost"] == pytest.approx(0.15)
+    assert result["saving"] == pytest.approx(0.4)
+
+
+def test_portfolio_threshold_handles_negative_prices_and_reserve() -> None:
+    result = simulate_portfolio(
+        {
+            "slot_minutes": 60,
+            "prices": [-0.1, 0.5],
+            "grid_only": True,
+            "feed_in": 0.05,
+            "devices": [{"id": "load", "profile": [1, 1]}],
+            "storage": {
+                "capacity_kwh": 1,
+                "initial_soc_kwh": 1,
+                "reserve_kwh": 0.5,
+                "charge_power_kw": 1,
+                "discharge_power_kw": 1,
+                "round_trip_efficiency": 1,
+            },
+        }
+    )
+
+    assert result["best"] is not None
+    assert result["best"]["battery_strategy"] == "price_threshold"
+    assert result["best"]["battery_discharge_slots"] == pytest.approx([0, 0.5])
+    assert result["best"]["final_soc_kwh"] == pytest.approx(0.5)
+    assert result["best"]["cost"] == pytest.approx(0.175)
+
+
+def test_portfolio_alternative_starting_plans_escape_local_minimum() -> None:
+    result = simulate_portfolio(
+        {
+            "slot_minutes": 60,
+            "prices": [0.5] * 5,
+            "surplus": [1, 1, 0.5, 1, 0.5],
+            "feed_in": 0.05,
+            "devices": [
+                {"id": "washer", "profile": [1, 0.5], "reference_start_slot": 3},
+                {"id": "dryer", "profile": [1, 0.5], "reference_start_slot": 2},
+                {"id": "dishwasher", "profile": [1, 1], "reference_start_slot": 2},
+            ],
+        }
+    )
+
+    assert result["best"] is not None
+    assert result["best"]["cost"] == pytest.approx(0.7)
+    assert result["best"]["cost"] < result["reference"]["cost"]
+
+
+def test_portfolio_storage_respects_capacity_and_reserve() -> None:
+    capacity_limited = simulate_portfolio(
+        {
+            "slot_minutes": 15,
+            "prices": [0.2, 0.4],
+            "surplus": [2, 0],
+            "feed_in": 0.05,
+            "devices": [
+                {"id": "heater", "profile": [1], "earliest_slot": 1, "latest_slot": 2}
+            ],
+            "storage": {
+                "capacity_kwh": 0.5,
+                "initial_soc_kwh": 0,
+                "reserve_kwh": 0,
+                "charge_power_kw": 4,
+                "discharge_power_kw": 4,
+                "round_trip_efficiency": 1,
+            },
+        }
+    )
+    reserve_limited = simulate_portfolio(
+        {
+            "slot_minutes": 15,
+            "prices": [0.4],
+            "surplus": [0],
+            "feed_in": 0.05,
+            "devices": [{"id": "heater", "profile": [1], "latest_slot": 1}],
+            "storage": {
+                "capacity_kwh": 1,
+                "initial_soc_kwh": 1,
+                "reserve_kwh": 0.5,
+                "charge_power_kw": 4,
+                "discharge_power_kw": 4,
+                "round_trip_efficiency": 1,
+            },
+        }
+    )
+
+    assert capacity_limited["best"] is not None
+    assert reserve_limited["best"] is not None
+    assert capacity_limited["best"]["battery_charge_kwh"] == pytest.approx(0.5)
+    assert capacity_limited["best"]["battery_discharge_kwh"] == pytest.approx(0.5)
+    assert capacity_limited["best"]["grid_kwh"] == pytest.approx(0.5)
+    assert reserve_limited["best"]["battery_discharge_kwh"] == pytest.approx(0.5)
+    assert reserve_limited["best"]["final_soc_kwh"] == pytest.approx(0.5)
+
+
+def test_portfolio_values_energy_left_in_storage_consistently() -> None:
+    result = simulate_portfolio(
+        {
+            "slot_minutes": 60,
+            "prices": [0.2, 0.2],
+            "surplus": [0, 1],
+            "feed_in": 0.1,
+            "devices": [
+                {
+                    "id": "washer",
+                    "profile": [1],
+                    "reference_start_slot": 0,
+                }
+            ],
+            "storage": {
+                "capacity_kwh": 1,
+                "initial_soc_kwh": 0,
+                "charge_power_kw": 1,
+                "discharge_power_kw": 1,
+                "round_trip_efficiency": 1,
+            },
+        }
+    )
+
+    assert result["reference"]["final_soc_kwh"] == pytest.approx(1)
+    assert result["reference"]["cost"] == pytest.approx(0.2)
+    assert result["best"] is not None
+    assert result["best"]["cost"] == pytest.approx(0.1)
+    assert result["saving"] == pytest.approx(0.1)
+
+
+def test_portfolio_rejects_missing_tariffs_and_uncomfortable_reference() -> None:
+    base = {
+        "slot_minutes": 60,
+        "prices": [0.2, None],
+        "grid_only": True,
+        "devices": [{"id": "heater", "profile": [1], "latest_slot": 2}],
+    }
+    with pytest.raises(InputError, match="Complete tariff"):
+        simulate_portfolio(base)
+
+    with pytest.raises(InputError, match="Reference start"):
+        simulate_portfolio(
+            {
+                **base,
+                "prices": [0.2, 0.1],
+                "devices": [
+                    {
+                        "id": "heater",
+                        "profile": [1, 1],
+                        "earliest_slot": 0,
+                        "latest_slot": 2,
+                        "reference_start_slot": 1,
+                    }
+                ],
+            }
+        )
+
+
+@pytest.mark.parametrize(
+    ("devices", "message"),
+    [
+        ([], "Supply between"),
+        (None, "Supply between"),
+        (
+            [{"id": f"device-{index}", "profile": [1]} for index in range(9)],
+            "Supply between",
+        ),
+        ([None], "Each device"),
+        ([{"id": "", "profile": [1]}], "short unique ID"),
+        (
+            [{"id": "heater", "profile": [1]}, {"id": "heater", "profile": [1]}],
+            "unique",
+        ),
+        ([{"id": "heater"}], "hourly list"),
+        ([{"id": "heater", "profile": [None]}], "profiles must be complete"),
+        ([{"id": "heater", "profile": [0]}], "must use energy"),
+        (
+            [{"id": "heater", "profile": [1, 1], "latest_slot": 1}],
+            "shorter than its profile",
+        ),
+        (
+            [
+                {
+                    "id": "heater",
+                    "profile": [1, 1],
+                    "latest_slot": 2,
+                    "reference_start_slot": 1,
+                }
+            ],
+            "Reference start",
+        ),
+        ([{"id": "heater", "profile": [1], "earliest_slot": -1}], "outside"),
+    ],
+)
+def test_portfolio_rejects_invalid_device_schedules(
+    devices: object, message: str
+) -> None:
+    with pytest.raises(InputError, match=message):
+        simulate_portfolio(
+            {
+                "slot_minutes": 60,
+                "prices": [0.2, 0.1],
+                "grid_only": True,
+                "devices": devices,
+            }
+        )
+
+
+@pytest.mark.parametrize(
+    ("updates", "message"),
+    [
+        ({"slot_minutes": 30}, "15- or 60-minute"),
+        ({"prices": [0.2, None]}, "Complete tariff"),
+        ({"grid_only": "true"}, "Supply PV surplus"),
+        ({"grid_only": False}, "Supply PV surplus"),
+        ({"surplus": [0], "grid_only": False}, "equally sized"),
+        ({"surplus": [0, None], "grid_only": False}, "Complete and equally sized"),
+        ({"surplus": [0, 0], "grid_only": True}, "Choose PV surplus"),
+        ({"storage": []}, "Storage must be an object"),
+        (
+            {
+                "storage": {
+                    "capacity_kwh": 2,
+                    "initial_soc_kwh": 0,
+                    "reserve_kwh": 1,
+                    "charge_power_kw": 2,
+                    "discharge_power_kw": 2,
+                    "round_trip_efficiency": 0.9,
+                }
+            },
+            "reserve cannot exceed",
+        ),
+        (
+            {
+                "storage": {
+                    "capacity_kwh": 2,
+                    "initial_soc_kwh": 0,
+                    "reserve_kwh": 0,
+                    "charge_power_kw": 2,
+                    "discharge_power_kw": 2,
+                    "round_trip_efficiency": 0.4,
+                }
+            },
+            "outside the supported range",
+        ),
+    ],
+)
+def test_portfolio_rejects_invalid_inputs(
+    updates: dict[str, object], message: str
+) -> None:
+    data: dict[str, object] = {
+        "slot_minutes": 60,
+        "prices": [0.2, 0.1],
+        "grid_only": True,
+        "devices": [{"id": "heater", "profile": [1], "latest_slot": 2}],
+    }
+    data.update(updates)
+    with pytest.raises(InputError, match=message):
+        simulate_portfolio(data)
 
 
 def test_interval_schedule_requires_explicit_pv_assumption() -> None:

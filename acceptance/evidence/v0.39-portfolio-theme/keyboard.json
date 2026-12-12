@@ -1,0 +1,14 @@
+{
+  "source_commit": "11c99b67ff9809236245ef8f7e654fcff4e9710e",
+  "package_sha256": "257d15e477ab5727dffe80b2e2f61636d19f770089b4043b0526be5d7fa9da93",
+  "environment": "Isolated HA OS 18.4 / Core 2026.12.2, Edge headless, 390 px, German UI",
+  "checks": [
+    "Enter selects combined-device planning",
+    "adding a device moves focus to its name field",
+    "Tab advances to the interval profile",
+    "Space toggles storage while retaining focus",
+    "removing a device restores focus to Add device"
+  ],
+  "page_errors": [],
+  "result": "pass"
+}

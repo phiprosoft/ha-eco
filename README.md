@@ -248,10 +248,13 @@ Profiles survive restarts, are shared across dashboard users, and are removed
 with the integration. YAML defaults remain supported.
 The analytics dashboard is separate from the existing HA Eco dashboard.
 Its responsive analytics view has quick navigation to configured energy areas,
-four headline figures, a larger history and forecast chart, a visible data
-coverage panel and a separate daily outlook. Missing values are explicitly
-marked, and the chart can scroll inside its own panel on narrow screens.
-Reference inputs, profiles, exports and optional analyses remain in expandable
+three headline figures (recent week, forecast and change with the previous
+week as context), a full-width responsive results area and a larger history
+and forecast chart. Data coverage and forecast error are shown separately;
+daily outlook and grouped technical metrics are expandable. Missing values
+remain explicit, and the chart can scroll inside its own panel on narrow
+screens. Reference comparisons are visible when configured. Reference
+inputs, profiles, exports and optional analyses remain in expandable
 settings; detailed diagnostics and accessible daily tables are available on demand. Planning uses
 scenario buttons, compact input groups and prominent results. Existing
 standalone cards use the same presentation. A manually taken-over dashboard

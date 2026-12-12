@@ -7,6 +7,7 @@ const URL = "https://github.com/phiprosoft/ha-eco";
 const EN = {
   overview: "Overview", chartTitle: "History and forecast", chartNote: "Daily values · UTC", settings: "Reference and analysis settings", diagnostics: "Data quality and details", dailyTable: "Daily values table", dataType: "Data type", valueColumn: "Value", notApplicable: "Not applicable", missingDay: "Missing data", sources: "Forecast sources", results: "Results", cashflow: "Discounted balance over time", year: "Year", planningNote: "Choose a scenario and enter its assumptions.",
   analysisSubtitle: "Compare consumption, costs and efficiency", areaNavigation: "Quick access", selectedMetric: "Selected figure", weekAhead: "Daily outlook", qualityTitle: "Data quality", fullDays: "Complete days", periodLabel: "Analysis period (UTC)", moreTools: "Specialist analyses", referenceSettings: "References and profiles", downloads: "Export data", chartScroll: "Daily history and forecast chart", forecastMissing: "No complete forecast", coverageMissing: "Coverage unavailable",
+  forecastQuality: "Forecast check", forecastError: "Mean absolute daily error", forecastTestNote: "Based on {count} test days, not a guarantee of future accuracy.", forecastTestMissing: "Not enough data for a forecast check.", comparisonTitle: "Reference comparison", backtestTitle: "Forecast errors", rollingTitle: "Rolling validation", rangeTitle: "Ranges and intervals", scenariosTitle: "Rate scenarios", scenarioNote: "Extrapolation at the recent rate, not a seasonal forecast.", versusPrevious: "vs. previous week", previousValue: "Previous week", technicalDetails: "Technical forecast metrics",
   title: "HA Eco Analytics", area: "Area", figure: "Figure", reference: "Weekly reference",
   refresh: "Update", export: "Export CSV", loading: "Loading…", missing: "Not available",
   exportJson: "Export JSON", exportError: "Export unavailable: the analysis contains invalid data.",
@@ -100,6 +101,7 @@ const EN = {
 const DE = {
   overview: "Übersicht", chartTitle: "Verlauf und Prognose", chartNote: "Tageswerte · UTC", settings: "Referenzen und Analyseeinstellungen", diagnostics: "Datenqualität und Details", dailyTable: "Tageswerte als Tabelle", dataType: "Datenart", valueColumn: "Wert", notApplicable: "Nicht zutreffend", missingDay: "Fehlende Daten", sources: "Prognosequellen", results: "Ergebnisse", cashflow: "Abgezinste Bilanz im Verlauf", year: "Jahr", planningNote: "Szenario wählen und Annahmen eingeben.",
   analysisSubtitle: "Verbrauch, Kosten und Effizienz im Vergleich", areaNavigation: "Direktauswahl", selectedMetric: "Gewählte Kennzahl", weekAhead: "Tagesprognose", qualityTitle: "Datenqualität", fullDays: "Vollständige Tage", periodLabel: "Analysezeitraum (UTC)", moreTools: "Spezialanalysen", referenceSettings: "Referenzen und Profile", downloads: "Daten exportieren", chartScroll: "Tagesverlauf und Prognose", forecastMissing: "Keine vollständige Prognose", coverageMissing: "Datenabdeckung unbekannt",
+  forecastQuality: "Prognoseprüfung", forecastError: "Mittlere absolute Tagesabweichung", forecastTestNote: "Basis: {count} Testtage. Keine Garantie für künftige Genauigkeit.", forecastTestMissing: "Zu wenige Daten für die Prognoseprüfung.", comparisonTitle: "Referenzvergleich", backtestTitle: "Prognosefehler", rollingTitle: "Rollierende Prüfung", rangeTitle: "Spannen und Intervalle", scenariosTitle: "Hochrechnungen", scenarioNote: "Hochrechnung der jüngsten Rate, keine saisonale Prognose.", versusPrevious: "zur Vorwoche", previousValue: "Vorwoche", technicalDetails: "Technische Prognosekennzahlen",
   title: "HA Eco Analyse", area: "Bereich", figure: "Kennzahl", reference: "Wochenreferenz",
   refresh: "Aktualisieren", export: "CSV exportieren", loading: "Lädt…", missing: "Nicht verfügbar",
   exportJson: "JSON exportieren", exportError: "Export nicht verfügbar: Die Analyse enthält ungültige Daten.",
@@ -459,7 +461,32 @@ const DASHBOARD_STYLE = `
 const ANALYTICS_STYLE = `
   ha-card { background:var(--primary-background-color,var(--card-background-color)); }
   .body.dashboard { max-width:1420px; padding:clamp(12px,2.1vw,28px); gap:18px; }
-  .dashboard > .body { max-width:none; }
+  .dashboard > .body { box-sizing:border-box; width:100%; min-width:0; max-width:none; margin:0; justify-self:stretch; }
+  .dashboard > .body > * { min-width:0; }
+  .dashboard .analysis-content { grid-template-columns:minmax(0,1fr); }
+  .dashboard .hero { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .dashboard .hero .stat:nth-child(2) { border-top:3px solid var(--eco-forecast); }
+  .dashboard .hero .stat:nth-child(3) { border-top:1px solid var(--divider-color); }
+  .dashboard .hero .stat { min-height:0; }
+  .dashboard .hero .stat small { font-size:12px; }
+  .dashboard .analysis-grid { grid-template-columns:minmax(0,3fr) minmax(230px,1fr); align-items:start; }
+  .dashboard .chart-panel { align-self:start; }
+  .dashboard .analysis-aside { min-width:0; }
+  .dashboard .outlook-panel[open] > summary { margin-bottom:12px; }
+  .forecast-check { display:grid; gap:5px; padding-top:14px; margin-top:14px; border-top:1px solid var(--divider-color); }
+  .forecast-check h4 { margin:0; font-size:14px; }
+  .forecast-check strong { font-size:20px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .diagnostic-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:12px; }
+  .diagnostic-group { padding:14px; border:1px solid var(--divider-color); border-radius:12px; min-width:0; background:var(--card-background-color); }
+  .diagnostic-group h3 { margin:0 0 8px; font-size:15px; }
+  .diagnostic-group p { margin-top:10px; }
+  .diagnostic-list { display:block; margin:0; }
+  .diagnostic-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto); align-items:baseline; gap:12px; padding:8px 0; border-top:1px solid var(--divider-color); }
+  .diagnostic-row dt { color:var(--secondary-text-color); font-size:13px; overflow-wrap:anywhere; }
+  .diagnostic-row dd { font-size:14px; font-weight:600; text-align:end; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .dashboard .technical-panel > summary { font-size:14px; }
+  .dashboard .reference-comparison { margin:0; }
+
   .dashboard .heading { padding:4px 0; gap:14px; }
   .dashboard .heading ha-icon { background:var(--secondary-background-color); border:1px solid var(--divider-color); border-radius:14px; padding:12px; color:var(--primary-text-color); }
   .dashboard .heading h2 { font-size:clamp(24px,3vw,34px); font-weight:700; letter-spacing:-.035em; }
@@ -472,15 +499,15 @@ const ANALYTICS_STYLE = `
   .filter-panel .actions { justify-content:flex-end; }
   .dashboard .stat { box-shadow:0 2px 6px rgba(0,0,0,.035); }
   .dashboard .hero { gap:12px; align-items:stretch; }
-  .dashboard .hero .stat { min-height:100px; align-content:start; }
+  .dashboard .hero .stat { min-height:0; align-content:start; }
   .dashboard .hero .stat strong { font-size:clamp(21px,3vw,32px); line-height:1.15; }
   .dashboard .hero .stat:first-child { border-top:3px solid var(--eco-teal); }
-  .dashboard .hero .stat:nth-child(3) { border-top:3px solid var(--eco-forecast); }
+  .dashboard .hero .stat:nth-child(2) { border-top:3px solid var(--eco-forecast); }
   .dashboard .hero .stat small { line-height:1.4; }
   .analysis-label { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:8px; }
   .analysis-label h3 { margin:0; font-size:20px; letter-spacing:-.02em; }
   .analysis-label p { font-variant-numeric:tabular-nums; }
-  .analysis-grid { display:grid; grid-template-columns:minmax(0,2.5fr) minmax(0,1fr); gap:14px; align-items:stretch; }
+  .analysis-grid { display:grid; gap:14px; }
   .analysis-aside { display:grid; gap:14px; align-content:start; min-width:0; }
   .dashboard .chart-panel,.quality-panel,.outlook-panel,.dashboard .disclosure { background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:14px; padding:18px; min-width:0; }
   .chart-heading { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
@@ -500,9 +527,9 @@ const ANALYTICS_STYLE = `
   .dashboard .disclosure[open] > summary { padding-bottom:12px; border-bottom:1px solid var(--divider-color); }
   .dashboard .status { background:var(--card-background-color); }
   .dashboard .legend { gap:12px; }
-  @container(max-width:940px) { .analysis-grid { grid-template-columns:minmax(0,1fr); } .analysis-aside { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-  @container(max-width:680px) { .filter-panel { grid-template-columns:1fr; } .filter-panel .actions { justify-content:flex-start; } .analysis-aside { grid-template-columns:1fr; } .dashboard .hero .stat { min-height:86px; } .area-nav { grid-template-columns:repeat(2,minmax(0,1fr)); } .dashboard .chart-panel,.quality-panel,.outlook-panel { padding:14px; } }
-  @container(max-width:350px) { .dashboard .hero { grid-template-columns:1fr; } }
+  @container(max-width:940px) { .dashboard .analysis-grid { grid-template-columns:minmax(0,1fr); } .analysis-aside { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @container(max-width:680px) { .filter-panel { grid-template-columns:1fr; } .filter-panel .actions { justify-content:flex-start; } .analysis-aside,.diagnostic-groups { grid-template-columns:minmax(0,1fr); } .dashboard .hero { grid-template-columns:repeat(2,minmax(0,1fr)); } .dashboard .hero .stat:last-child { grid-column:1/-1; } .area-nav { grid-template-columns:repeat(2,minmax(0,1fr)); } .dashboard .chart-panel,.quality-panel,.outlook-panel { padding:14px; } }
+  @container(max-width:380px) { .dashboard .hero { grid-template-columns:minmax(0,1fr); } }
 `;
 
 function areaIcon(id) {
@@ -530,9 +557,9 @@ function qualityPanel(result, t, format) {
   return panel;
 }
 
-function outlookPanel(result, t, format, unit, locale) {
-  const panel = el("section", undefined, "outlook-panel");
-  panel.append(el("h3", t.weekAhead));
+function outlookPanel(result, t, format, unit, locale, open = false) {
+  const panel = detailsSection(t.weekAhead, open);
+  panel.className = "disclosure outlook-panel";
   if (result.next_week_total == null) panel.append(el("p", t.forecastMissing));
   const dateFormat = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
   result.next_week.forEach((value, i) => {
@@ -542,6 +569,30 @@ function outlookPanel(result, t, format, unit, locale) {
     row.append(el("span", Number.isFinite(date.getTime()) ? dateFormat.format(date) : day), el("strong", Number.isFinite(value) ? format(value, unit) : t.missingDay));
     panel.append(row);
   });
+  return panel;
+}
+
+function diagnosticGroup(title, entries, note = null) {
+  const section = el("section", undefined, "diagnostic-group");
+  section.append(el("h3", title));
+  const list = el("dl", undefined, "diagnostic-list");
+  for (const [label, value] of entries) {
+    const row = el("div", undefined, "diagnostic-row");
+    row.append(el("dt", label), el("dd", value));
+    list.append(row);
+  }
+  section.append(list);
+  if (note) section.append(el("p", note));
+  return section;
+}
+
+function forecastCheck(result, t, format, unit) {
+  const panel = el("div", undefined, "forecast-check");
+  panel.append(el("h4", t.forecastQuality));
+  if (Number.isFinite(result.mae) && result.backtest_days > 0) {
+    panel.append(el("p", t.forecastError), el("strong", format(result.mae, unit)),
+      el("p", t.forecastTestNote.replace("{count}", String(result.backtest_days))));
+  } else panel.append(el("p", t.forecastTestMissing));
   return panel;
 }
 
@@ -857,7 +908,7 @@ function register() {
       style.textContent = DASHBOARD_STYLE + ANALYTICS_STYLE;
       const card = el("ha-card");
       const body = el("div", undefined, "body dashboard");
-      const analysisOutput = el("div", undefined, "body"); analysisOutput.style.padding = "0";
+      const analysisOutput = el("div", undefined, "body analysis-content"); analysisOutput.style.padding = "0";
       const additional = el("div", undefined, "body"); additional.style.padding = "0";
       const dependentButtons = [];
       const staleNotice = announce(el("p", t.inputsChanged, "status"));
@@ -1141,7 +1192,7 @@ function register() {
       const result = this._result;
       if (result) {
         const unit = metricUnit(result.figure, result.currency);
-        let stats = el("div", undefined, "stats hero");
+        const stats = el("div", undefined, "stats hero");
         const stat = (name, value, suffix = unit, detail = null) => {
           const item = el("div", undefined, "stat");
           item.append(el("span", name), el("strong", format(value, suffix)));
@@ -1157,9 +1208,14 @@ function register() {
           unit,
           recentDays === null ? null : t.recentCoverage.replace("{count}", String(recentDays))
         );
-        stat(t.previous, result.previous_week);
-        stat(t.future, result.next_week_total);
-        stat(t.change, result.change_percent, "%");
+        stat(t.future, result.next_week_total, unit, result.next_week_total == null ? t.forecastMissing : null);
+        const change = Number.isFinite(result.change_percent)
+          ? (result.change_percent > 0 ? "+" : "") + format(result.change_percent, "%")
+          : "—";
+        const comparison = el("div", undefined, "stat");
+        comparison.append(el("span", t.change + " " + t.versusPrevious), el("strong", change),
+          el("small", t.previousValue + ": " + format(result.previous_week, unit), "secondary"));
+        stats.append(comparison);
         const analysisLabel = el("div", undefined, "analysis-label");
         analysisLabel.append(el("h3", (area?.name || result.area) + " · " + labelFor(result.figure, result.area, t)), el("p", t.periodLabel + ": " + utcDay(result.history_start, 0) + " – " + utcDay(result.forecast_start, -1)));
         analysisOutput.append(analysisLabel, stats);
@@ -1167,42 +1223,62 @@ function register() {
         const analysisGrid = el("div", undefined, "analysis-grid");
         const chart = dailyChart(result.daily_history, result.next_week, dates, t, format, unit, t.chartTitle, t.actual, result.forecast_low || [], result.forecast_high || []);
         const aside = el("div", undefined, "analysis-aside");
-        aside.append(qualityPanel(result, t, format), outlookPanel(result, t, format, unit, language(this._hass)));
+        const quality = qualityPanel(result, t, format);
+        quality.append(forecastCheck(result, t, format, unit));
+        const outlook = outlookPanel(result, t, format, unit, language(this._hass), Boolean(this._outlookOpen));
+        outlook.addEventListener("toggle", () => { if (outlook.isConnected) this._outlookOpen = outlook.open; });
+        aside.append(quality, outlook);
         analysisGrid.append(chart, aside); analysisOutput.append(analysisGrid);
         if (result.figure === "cheap_saving") analysisOutput.append(el("p", t.tariffSavingNote));
         const diagnostic = detailsSection(t.diagnostics, Boolean(this._diagnosticsOpen));
         diagnostic.addEventListener("toggle", () => { if (diagnostic.isConnected) this._diagnosticsOpen = diagnostic.open; });
-        stats = el("div", undefined, "stats");
-        if (result.quantity != null) stat(t.normalized, result.normalized_week, unit + "/" + (this._quantityUnit || (language(this._hass).startsWith("de") ? "Einheit" : "unit")));
-        if (result.reference != null) stat(t.difference, result.reference_difference, result.quantity != null ? "" : unit);
-        if (result.budget != null) stat(t.budgetDifference, result.budget_difference);
-        stat(t.coverage, result.coverage_percent, "%");
-        stat(t.complete, result.complete_days, "/ 28");
-        stat(t.accuracy, result.backtest_days, "/ 7");
-        stat(t.mae, result.mae);
-        stat(t.rmse, result.rmse);
-        stat(t.bias, result.bias);
-        stat(t.rollingTestWindows, result.rolling_test_windows, "/ 2");
-        stat(t.rollingTestDays, result.rolling_test_days, "/ 14");
-        stat(t.rollingMae, result.rolling_mae);
-        stat(t.rollingRmse, result.rolling_rmse);
-        stat(t.rollingBias, result.rolling_bias);
-        diagnostic.append(el("p", t.rollingNote));
-        stat(t.unusual, result.unusual_days.length, "/ 7");
-        if (result.range_test_days != null) {
-          stat(t.rangeTestDays, result.range_test_days, "/ 7");
-          stat(t.rangeTestCoverage, result.range_test_percent, "%");
+        const referenceEntries = [];
+        if (result.quantity != null) referenceEntries.push([t.normalized, format(result.normalized_week, unit + "/" + (this._quantityUnit || (language(this._hass).startsWith("de") ? "Einheit" : "unit")))]);
+        if (result.reference != null) referenceEntries.push([t.difference, format(result.reference_difference, result.quantity != null ? "" : unit)]);
+        if (result.budget != null) referenceEntries.push([t.budgetDifference, format(result.budget_difference, unit)]);
+        if (referenceEntries.length) {
+          const reference = diagnosticGroup(t.comparisonTitle, referenceEntries);
+          reference.className = "diagnostic-group reference-comparison";
+          analysisOutput.append(reference);
         }
-        stat(t.forecastIntervalSamples, result.forecast_interval_samples, "/ 28");
-        stat(t.intervalTestDays, result.interval_test_days, "/ 7");
-        stat(t.intervalTestCoverage, result.interval_test_percent, "%");
-        if (result.model === "weekday_mean") {
-          stat(t.scenario30, result.scenario_30_days);
-          stat(t.scenario365, result.scenario_365_days);
-        }
-        diagnostic.append(stats);
-        if (result.range_test_days != null) diagnostic.append(el("p", t.rangeTestNote));
-        diagnostic.append(el("p", result.forecast_interval_samples >= 14 ? t.forecastIntervalNote : t.forecastIntervalUnavailable));
+        const groups = el("div", undefined, "diagnostic-groups");
+        groups.append(diagnosticGroup(t.backtestTitle, [
+          [t.coverage, format(result.coverage_percent, "%")],
+          [t.complete, format(result.complete_days, "/ 28")],
+          [t.accuracy, format(result.backtest_days, "/ 7")],
+          [t.mae, format(result.mae, unit)],
+          [t.rmse, format(result.rmse, unit)],
+          [t.bias, format(result.bias, unit)],
+        ]));
+        groups.append(diagnosticGroup(t.rollingTitle, [
+          [t.rollingTestWindows, format(result.rolling_test_windows, "/ 2")],
+          [t.rollingTestDays, format(result.rolling_test_days, "/ 14")],
+          [t.rollingMae, format(result.rolling_mae, unit)],
+          [t.rollingRmse, format(result.rolling_rmse, unit)],
+          [t.rollingBias, format(result.rolling_bias, unit)],
+        ], t.rollingNote));
+        const rangeEntries = [[t.unusual, format(result.unusual_days.length, "/ 7")]];
+        if (result.range_test_days != null) rangeEntries.push(
+          [t.rangeTestDays, format(result.range_test_days, "/ 7")],
+          [t.rangeTestCoverage, format(result.range_test_percent, "%")],
+        );
+        rangeEntries.push(
+          [t.forecastIntervalSamples, format(result.forecast_interval_samples, "/ 28")],
+          [t.intervalTestDays, format(result.interval_test_days, "/ 7")],
+          [t.intervalTestCoverage, format(result.interval_test_percent, "%")],
+        );
+        const ranges = diagnosticGroup(t.rangeTitle, rangeEntries, result.forecast_interval_samples >= 14 ? t.forecastIntervalNote : t.forecastIntervalUnavailable);
+        if (result.range_test_days != null) ranges.append(el("p", t.rangeTestNote));
+        groups.append(ranges);
+        if (result.model === "weekday_mean") groups.append(diagnosticGroup(t.scenariosTitle, [
+          [t.scenario30, format(result.scenario_30_days, unit)],
+          [t.scenario365, format(result.scenario_365_days, unit)],
+        ], t.scenarioNote));
+        const technical = detailsSection(t.technicalDetails, Boolean(this._technicalOpen));
+        technical.className = "disclosure technical-panel";
+        technical.addEventListener("toggle", () => { if (technical.isConnected) this._technicalOpen = technical.open; });
+        technical.append(groups);
+        diagnostic.append(technical);
         const wrapper = el("div", undefined, "table");
         const table = el("table");
         const caption = el("caption", t.dailyTable, "visually-hidden");
@@ -1279,24 +1355,18 @@ function register() {
         }
         if (result.adaptive) {
           const adaptive = result.adaptive;
-          diagnostic.append(el("h3", t.adaptiveTitle));
-          const summary = el("div", undefined, "stats");
-          const item = (name, value) => {
-            const node = el("div", undefined, "stat");
-            node.append(el("span", name), el("strong", value));
-            summary.append(node);
-          };
-          item(t.adaptiveModel, t[adaptive.model] || adaptive.model);
-          item(t.adaptiveTotal, format(adaptive.total, unit));
-          item(t.selectionDays, format(adaptive.selection_days, "/ 7"));
-          item(t.adaptiveDays, format(adaptive.test_days, "/ 7"));
-          item(t.adaptiveError, format(adaptive.test_mae, unit));
-          item(t.baselineError, format(adaptive.baseline_test_mae, unit));
-          item(t.adaptiveRmse, format(adaptive.test_rmse, unit));
-          item(t.baselineRmse, format(adaptive.baseline_test_rmse, unit));
-          item(t.adaptiveBias, format(adaptive.test_bias, unit));
-          item(t.baselineBias, format(adaptive.baseline_test_bias, unit));
-          diagnostic.append(summary, el("p", t.adaptiveNote));
+          groups.append(diagnosticGroup(t.adaptiveTitle, [
+            [t.adaptiveModel, t[adaptive.model] || adaptive.model],
+            [t.adaptiveTotal, format(adaptive.total, unit)],
+            [t.selectionDays, format(adaptive.selection_days, "/ 7")],
+            [t.adaptiveDays, format(adaptive.test_days, "/ 7")],
+            [t.adaptiveError, format(adaptive.test_mae, unit)],
+            [t.baselineError, format(adaptive.baseline_test_mae, unit)],
+            [t.adaptiveRmse, format(adaptive.test_rmse, unit)],
+            [t.baselineRmse, format(adaptive.baseline_test_rmse, unit)],
+            [t.adaptiveBias, format(adaptive.test_bias, unit)],
+            [t.baselineBias, format(adaptive.baseline_test_bias, unit)],
+          ], t.adaptiveNote));
           const selectionModels = ["mean", "recent_weighted", "last_week"]
             .filter((model) => Number.isFinite(adaptive.selection_mae?.[model]));
           if (selectionModels.length) {
@@ -1318,7 +1388,7 @@ function register() {
             }
             table.append(rows);
             scores.append(table);
-            diagnostic.append(scores);
+            technical.append(scores);
           }
         }
 

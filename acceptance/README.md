@@ -9,6 +9,24 @@ recorder database, and compare the config entries, entities and historical
 statistics against the baseline. Use a fresh config directory for the separate
 clean-install run and complete the normal integration setup.
 
+## Leakage-free weather model check
+
+The exact package at commit `d60f5b296b6d02045acf23317219041c4aa539ec`
+(SHA-256 `12e0735faf05c85627debda8f49b319c775fb1fa7ef4f0e82be53da63abe3f6c`)
+was installed in isolated HA OS 18.4 / Core 2026.12.2. The authenticated
+`weather_estimate` WebSocket decision returned 38 kWh/day and 266 kWh for a
+synthetic 6 °C forecast; the validation and independent test MAE were both
+zero. A second scenario made the validation baseline win but the later test
+favor weather; the model correctly stayed unavailable. Four complete
+validation days were also insufficient. Inputs and exact responses are in
+[`result.json`](evidence/v0.40-weather-validation/result.json).
+
+The returned forecast was rendered in the actual analytics card at 390, 768
+and 1280 px in both themes. All six captures had no horizontal overflow or
+page errors ([layout evidence](evidence/v0.40-weather-validation/layout.json)).
+Those captures display synthetic API output to check presentation; they do not
+validate retrieval from a live weather entity. That path remains untested.
+
 ## Dynamic and negative tariffs
 
 The exact package at commit `8b0222825a955209efdb8e4551f5d48e8163eb12`

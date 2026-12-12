@@ -1,0 +1,88 @@
+{
+  "commit": "d60f5b296b6d02045acf23317219041c4aa539ec",
+  "package_sha256": "12e0735faf05c85627debda8f49b319c775fb1fa7ef4f0e82be53da63abe3f6c",
+  "core": "2026.12.2",
+  "view": "Home Assistant analytics strategy; synthetic WebSocket result displayed for rendering validation",
+  "figures_available": [
+    {
+      "id": "household",
+      "kind": "household"
+    },
+    {
+      "id": "grid",
+      "kind": "grid"
+    },
+    {
+      "id": "other",
+      "kind": "other"
+    }
+  ],
+  "checks": [
+    "validation/test labels rendered",
+    "no page errors",
+    "card and document have no horizontal overflow"
+  ],
+  "observations": [
+    {
+      "colorScheme": "light",
+      "width": 390,
+      "cardLeft": 0,
+      "cardRight": 390,
+      "cardWidth": 390,
+      "cardScrollWidth": 390,
+      "documentWidth": 390,
+      "overflow": false
+    },
+    {
+      "colorScheme": "light",
+      "width": 768,
+      "cardLeft": 0,
+      "cardRight": 768,
+      "cardWidth": 768,
+      "cardScrollWidth": 768,
+      "documentWidth": 768,
+      "overflow": false
+    },
+    {
+      "colorScheme": "light",
+      "width": 1280,
+      "cardLeft": 256,
+      "cardRight": 1280,
+      "cardWidth": 1024,
+      "cardScrollWidth": 1024,
+      "documentWidth": 1280,
+      "overflow": false
+    },
+    {
+      "colorScheme": "dark",
+      "width": 390,
+      "cardLeft": 0,
+      "cardRight": 390,
+      "cardWidth": 390,
+      "cardScrollWidth": 390,
+      "documentWidth": 390,
+      "overflow": false
+    },
+    {
+      "colorScheme": "dark",
+      "width": 768,
+      "cardLeft": 0,
+      "cardRight": 768,
+      "cardWidth": 768,
+      "cardScrollWidth": 768,
+      "documentWidth": 768,
+      "overflow": false
+    },
+    {
+      "colorScheme": "dark",
+      "width": 1280,
+      "cardLeft": 256,
+      "cardRight": 1280,
+      "cardWidth": 1024,
+      "cardScrollWidth": 1024,
+      "documentWidth": 1280,
+      "overflow": false
+    }
+  ],
+  "page_errors": []
+}

@@ -27,14 +27,15 @@ const EN = {
   operationDuration: "Average duration", operationIdle: "Average idle power", operationActive: "Active hours",
   operationIdleHours: "Observed idle hours",
   operationIdleEnergy: "Observed idle energy",
-  catalogSearch: "Filter by brand, model or EPREL number",
+  catalogSearch: "Filter by brand, model or reference ID",
+  catalogIndependent: "Independent measurement",
   catalogSearchNote: "The selected model remains visible while filtering.",
   catalogSearchNone: "No models match the filter.",
   labelAnnual: "Annual label value", labelWasher: "Eco 40–60 programme, weighted loads", labelWasherDryer: "Complete wash-and-dry cycle (full and half loads)", labelDishwasher: "Eco programme, cold water", labelDryer: "Weighted drying cycle", labelCycleUnit: "kWh/cycle",
   operationIdleNote: "Idle means below the selected threshold; it can include device activity and is not necessarily avoidable standby use.",
   operationNote: "Hourly estimates only: periods must be surrounded by measured idle hours. Gaps and boundary runs are excluded. Multiple short cycles within an hour cannot be resolved.",
   operationPowerNote: "Power sensor, last 7 days: readings are weighted by time. Coverage refers to the full seven days. Gaps over 15 minutes and periods at the history boundaries are excluded. These are operating periods, not verified appliance cycles.",
-  catalogTitle: "Energy-label reference", catalogLoad: "Load references", catalogSelect: "Select exact model", catalogCycles: "Confirmed comparable cycles in last 7 days", catalogCompare: "Compare with label", catalogApply: "Apply as weekly reference", catalogExpected: "Expected weekly energy", catalogDifference: "Difference from label", catalogNote: "Supplier declarations under standardized tests, not independent measurements. Confirm the model, programme and actual cycle count. Washer values combine full and partial loads; dryer values are weighted per drying cycle; refrigerator annual values are evenly scaled to a week. Actual use and standby can differ.",
+  catalogTitle: "Appliance reference", catalogLoad: "Load references", catalogSelect: "Select exact model", catalogCycles: "Confirmed comparable cycles in last 7 days", catalogCompare: "Compare with reference", catalogApply: "Apply as weekly reference", catalogExpected: "Expected weekly energy", catalogDifference: "Difference from reference", catalogNote: "References identify supplier declarations or independent measurements and link their source. Confirm the model, programme and actual cycle count; test conditions may differ from your use. Washer values combine full and partial loads; dryer values are weighted per drying cycle; refrigerator annual values are evenly scaled to a week.",
   catalogMatch: "A registered manufacturer and model matched. Verify that the meter measures this appliance before comparing.", catalogNoMatch: "No unique registered model found. Select a model manually if known.",
   catalogMatchUnavailable: "Registered model lookup is unavailable. Select a model manually if known.",
   profileLoad: "Load profile", profileSave: "Save profile", profileDelete: "Delete profile",
@@ -120,14 +121,15 @@ const DE = {
   operationDuration: "Mittlere Dauer", operationIdle: "Mittlere Leistung in Ruhephasen", operationActive: "Aktive Stunden",
   operationIdleHours: "Erfasste Ruhestunden",
   operationIdleEnergy: "Erfasster Ruheverbrauch",
-  catalogSearch: "Nach Hersteller, Modell oder EPREL-Nummer filtern",
+  catalogSearch: "Nach Hersteller, Modell oder Referenz-ID filtern",
+  catalogIndependent: "Unabhängige Messung",
   catalogSearchNote: "Das ausgewählte Modell bleibt beim Filtern sichtbar.",
   catalogSearchNone: "Kein Modell entspricht dem Filter.",
   labelAnnual: "Jahreswert laut Energielabel", labelWasher: "Eco-40–60-Programm, gewichtete Beladungen", labelWasherDryer: "Vollständiger Wasch- und Trockenzyklus (volle und halbe Beladung)", labelDishwasher: "Eco-Programm, Kaltwasseranschluss", labelDryer: "Gewichteter Trocknungszyklus", labelCycleUnit: "kWh/Zyklus",
   operationIdleNote: "Ruhe bedeutet unterhalb der gewählten Schwelle; darin kann Gerätebetrieb enthalten sein. Der Verbrauch ist nicht zwangsläufig vermeidbarer Standby-Verbrauch.",
   operationNote: "Stündliche Schätzung: Phasen müssen von gemessenen Ruhe-Stunden begrenzt sein. Lücken und Randphasen werden ausgeschlossen. Mehrere kurze Zyklen in einer Stunde sind nicht unterscheidbar.",
   operationPowerNote: "Leistungssensor, letzte 7 Tage: Messwerte werden zeitgewichtet. Die Datenabdeckung bezieht sich auf die vollen sieben Tage. Lücken über 15 Minuten und Phasen am Rand des Zeitraums werden ausgeschlossen. Das sind Betriebsphasen, keine bestätigten Gerätezyklen.",
-  catalogTitle: "Energielabel-Referenz", catalogLoad: "Referenzen laden", catalogSelect: "Exaktes Modell auswählen", catalogCycles: "Bestätigte vergleichbare Zyklen in den letzten 7 Tagen", catalogCompare: "Mit Energielabel vergleichen", catalogApply: "Als Wochenreferenz übernehmen", catalogExpected: "Erwarteter Wochenverbrauch", catalogDifference: "Abweichung zum Label", catalogNote: "Herstellerangaben unter standardisierten Prüfbedingungen, keine unabhängigen Messungen. Modell, Programm und tatsächliche Zyklenzahl bestätigen. Waschmaschinenwerte kombinieren volle und teilweise Beladungen; Trocknerwerte sind gewichtete Angaben je Trocknungszyklus; Kühlschrank-Jahreswerte werden gleichmäßig auf eine Woche umgerechnet. Nutzung und Standby können abweichen.",
+  catalogTitle: "Geräte-Referenz", catalogLoad: "Referenzen laden", catalogSelect: "Exaktes Modell auswählen", catalogCycles: "Bestätigte vergleichbare Zyklen in den letzten 7 Tagen", catalogCompare: "Mit Referenz vergleichen", catalogApply: "Als Wochenreferenz übernehmen", catalogExpected: "Erwarteter Wochenverbrauch", catalogDifference: "Abweichung zur Referenz", catalogNote: "Referenzen kennzeichnen Herstellerangaben oder unabhängige Messungen und verlinken ihre Quelle. Modell, Programm und tatsächliche Zyklenzahl bestätigen; Prüfbedingungen können von der Nutzung abweichen. Waschmaschinenwerte kombinieren volle und teilweise Beladungen; Trocknerwerte sind je Trocknungszyklus gewichtet; Kühlschrank-Jahreswerte werden gleichmäßig auf eine Woche umgerechnet.",
   catalogMatch: "Registrierter Hersteller und Modell stimmen überein. Vor dem Vergleich prüfen, ob der Zähler dieses Gerät misst.", catalogNoMatch: "Kein eindeutiges registriertes Modell gefunden. Ein bekanntes Modell kann manuell ausgewählt werden.",
   catalogMatchUnavailable: "Die Suche nach dem registrierten Modell ist nicht verfügbar. Ein bekanntes Modell kann manuell ausgewählt werden.",
   profileLoad: "Profil laden", profileSave: "Profil speichern", profileDelete: "Profil löschen",
@@ -268,6 +270,13 @@ function language(hass) {
 
 function texts(hass) {
   return language(hass).startsWith("de") ? DE : EN;
+}
+
+export function referenceSourcePrefix(sourceKind, locale = "en") {
+  if (sourceKind === "independent_measurement") {
+    return locale.startsWith("de") ? "Unabhängige Messung" : "Independent measurement";
+  }
+  return "EPREL";
 }
 
 function el(tag, value, className) {
@@ -1054,10 +1063,11 @@ function register() {
           label.append(select); settings.append(label);
           const chosen = this._catalog.find((item) => item.id === this._catalogId);
           if (chosen) {
-            const source = el("a", "EPREL " + chosen.id + " · " + chosen.checked);
+            const sourcePrefix = referenceSourcePrefix(chosen.source_kind, language(this._hass));
+            const source = el("a", sourcePrefix + " " + chosen.id + " · " + chosen.checked);
             source.href = chosen.source; source.target = "_blank"; source.rel = "noopener noreferrer";
             const basis = { annual_kwh: t.labelAnnual, eco_40_60_cycle: t.labelWasher, eco_cold_fill_cycle: t.labelDishwasher, weighted_drying_cycle: t.labelDryer, wash_dry_cycle: t.labelWasherDryer }[chosen.basis] || t.missing;
-            settings.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " " + t.labelCycleUnit) + " · " + basis + " · " + chosen.energy_class), source);
+            settings.append(el("p", chosen.value + (chosen.basis === "annual_kwh" ? " kWh/a" : " " + t.labelCycleUnit) + " · " + basis + (chosen.energy_class ? " · " + chosen.energy_class : "")), source);
             if (chosen.basis !== "annual_kwh") {
               const cycleLabel = el("label", t.catalogCycles);
               const cycles = el("input"); cycles.type = "number"; cycles.min = "1"; cycles.step = "1";
@@ -1082,7 +1092,8 @@ function register() {
             if (this._catalogComparison !== comparison) { this._render(); return; }
             this._reference = String(comparison.expected_week_kwh);
             this._quantity = ""; this._quantityUnit = "";
-            this._profileSource = "EPREL " + comparison.reference.id + " · " + comparison.reference.model + " · " + comparison.reference.source;
+            const sourcePrefix = referenceSourcePrefix(comparison.reference.source_kind, language(this._hass));
+            this._profileSource = sourcePrefix + " " + comparison.reference.id + " · " + comparison.reference.model + " · " + comparison.reference.source;
             void this._load();
           }); comparisonOutput.append(apply);
         }

@@ -40,11 +40,11 @@ class Reference(TypedDict):
         "weighted_drying_cycle",
         "wash_dry_cycle",
     ]
-    energy_class: str
+    energy_class: str | None
     source: str
     checked: str
     test_conditions: str
-    test_standard: str
+    test_standard: str | None
     unit: Literal["kWh/year", "kWh/cycle"]
     source_kind: Literal["manufacturer_declaration", "independent_measurement"]
     validity: ReferenceValidity

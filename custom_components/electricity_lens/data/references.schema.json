@@ -25,11 +25,11 @@
         "capacity": {"type": "string", "minLength": 1},
         "value": {"type": "number", "exclusiveMinimum": 0},
         "basis": {"enum": ["annual_kwh", "eco_40_60_cycle", "eco_cold_fill_cycle", "weighted_drying_cycle", "wash_dry_cycle"]},
-        "energy_class": {"type": "string", "minLength": 1},
-        "source": {"type": "string", "format": "uri", "pattern": "^https://eprel\\.ec\\.europa\\.eu/"},
+        "energy_class": {"type": ["string", "null"], "minLength": 1},
+        "source": {"type": "string", "format": "uri", "pattern": "^https://"},
         "checked": {"type": "string", "format": "date"},
         "test_conditions": {"type": "string", "minLength": 1},
-        "test_standard": {"type": "string", "format": "uri", "pattern": "^https://eur-lex\\.europa\\.eu/eli/reg_del/"},
+        "test_standard": {"type": ["string", "null"], "format": "uri"},
         "unit": {"enum": ["kWh/year", "kWh/cycle"]},
         "source_kind": {"enum": ["manufacturer_declaration", "independent_measurement"]},
         "validity": {
@@ -52,7 +52,28 @@
             }
           ]
         }
-      }
+      },
+      "allOf": [
+          {
+            "if": {"properties": {"source_kind": {"const": "manufacturer_declaration"}}},
+            "then": {
+              "properties": {
+                "source": {"type": "string", "pattern": "^https://eprel\\.ec\\.europa\\.eu/"},
+                "test_standard": {"type": "string", "format": "uri", "pattern": "^https://eur-lex\\.europa\\.eu/eli/reg_del/"},
+                "energy_class": {"type": "string", "minLength": 1}
+              }
+            }
+          },
+          {
+            "if": {"properties": {"source_kind": {"const": "independent_measurement"}}},
+            "then": {
+              "properties": {
+                "energy_class": {"type": ["string", "null"]},
+                "test_standard": {"type": ["string", "null"]}
+              }
+            }
+          }
+      ]
     }
   }
 }

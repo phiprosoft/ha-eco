@@ -449,11 +449,13 @@ Individual device energy analysis offers an offline EPREL catalogue snapshot
 of 57 exact models (14 washing machines, 3 washer-dryers, 10 dishwashers,
 11 tumble dryers and 19 fridges).
 The versioned snapshot lives in `custom_components/electricity_lens/data/`;
-`references.schema.json` defines its record format. Each record includes the
-original declared value, unit, model, capacity, test basis and conditions,
-applicable EU regulation, class, EPREL source, source type and verification
-date. Validity dates remain explicitly unknown unless the source establishes
-them. The backend decision
+`references.schema.json` defines its record format. The current snapshot
+contains manufacturer declarations; the schema also supports independent
+measurements with their own source and test conditions. Each record includes
+the value, unit, model, capacity, test basis and conditions, source type,
+source link and verification date. Manufacturer declarations also include the
+applicable EU regulation and class. Validity dates remain explicitly unknown
+unless the source establishes them. The backend decision
 mode `reference_catalog` (optional search `query`, returns `catalog_version`)
 and `compare_reference` (exact `id`, optional `observed` complete-week kWh and confirmed `cycles`
 for cycle-based labels) expose the catalogue and comparable weekly estimates.
@@ -472,10 +474,11 @@ energy meter's registered device has a unique exact manufacturer/model match
 and proposes it. Confirm the model and that the meter measures that appliance;
 smart-plug metadata may describe the plug instead. External statistics and
 unlinked or ambiguous registry entries yield no proposal. Manual selection
-remains available, with a filter for brand, model or EPREL registration number.
+remains available, with a filter for brand, model or reference ID.
 The selected model remains visible while filtering. The comparison can populate the existing weekly reference
-and source fields, then be saved as a local profile. No automatic market-wide
-ranking, independent lab verification, or live EPREL synchronization.
+and source fields, then be saved as a local profile. Current catalogue entries
+have not been independently measured; there is no automatic market-wide
+ranking or live EPREL synchronization.
 The `match_reference` decision mode accepts explicit `brand` and `model`
 strings and returns a candidate only for a unique exact catalogue match
 (case and repeated whitespace are ignored; punctuation and suffixes matter).

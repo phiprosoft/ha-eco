@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alignTemperature, chartGeometry, csvRows, jsonExport, metricUnit, parseSeries, serializeSeries, utcDay } from "../src/ha-eco-analytics.mjs";
+import { alignTemperature, chartGeometry, csvRows, jsonExport, metricUnit, parseSeries, referenceSourcePrefix, serializeSeries, utcDay } from "../src/ha-eco-analytics.mjs";
+
+test("reference sources retain their provenance in English and German", () => {
+  assert.equal(referenceSourcePrefix("manufacturer_declaration", "en"), "EPREL");
+  assert.equal(referenceSourcePrefix("independent_measurement", "en"), "Independent measurement");
+  assert.equal(referenceSourcePrefix("independent_measurement", "de"), "Unabhängige Messung");
+});
 
 test("forecast series retain missing values, including a single missing hour", () => {
   for (const values of [[null], [0, null, -0.1]]) {
@@ -247,7 +253,7 @@ test("editing analysis inputs removes stale results and disables export", async 
     card._catalog.push({ id: "2", brand: "Other", model: "B", capacity: "7 kg", basis: "eco_40_60_cycle", value: 1, energy_class: "A", source: "https://example.com", checked: "2026-01-01" });
     card._render();
     nodes = descendants(card.shadowRoot);
-    const filter = nodes.find((node) => node.tag === "label" && node.textContent === "Filter by brand, model or EPREL number").childNodes[0];
+    const filter = nodes.find((node) => node.tag === "label" && node.textContent === "Filter by brand, model or reference ID").childNodes[0];
     const options = nodes.find((node) => node.tag === "label" && node.textContent === "Select exact model").childNodes[0].childNodes;
     filter.value = "2"; filter.listeners.input();
     assert.equal(options[1].hidden, false); // The selected model remains visible.

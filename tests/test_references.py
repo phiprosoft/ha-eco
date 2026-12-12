@@ -77,6 +77,15 @@ def test_catalogue_snapshot_provenance_and_units() -> None:
     assert payload["schema_version"] == schema["properties"]["schema_version"]["const"]
     assert payload["catalog_version"] == CATALOG_VERSION
     assert len(payload["references"]) == len(CATALOG)
+    reference_schema = schema["$defs"]["reference"]
+    source_rules = reference_schema["allOf"]
+    manufacturer_rules = source_rules[0]["then"]["properties"]
+    independent_rules = source_rules[1]["then"]["properties"]
+    assert reference_schema["properties"]["source"]["pattern"] == "^https://"
+    assert manufacturer_rules["source"]["pattern"].startswith("^https://eprel")
+    assert manufacturer_rules["test_standard"]["pattern"].startswith("^https://eur-lex")
+    assert independent_rules["energy_class"]["type"] == ["string", "null"]
+    assert independent_rules["test_standard"]["type"] == ["string", "null"]
     assert all(
         set(entry) == set(schema["$defs"]["reference"]["required"])
         for entry in payload["references"]

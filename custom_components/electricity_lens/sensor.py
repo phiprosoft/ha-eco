@@ -19,10 +19,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.entity_registry import RegistryEntryDisabler
 from homeassistant.util import dt as dt_util
 
 from .analytics import DAYS_PER_WEEK, HISTORY_DAYS
-from .const import DOMAIN
+from .const import CATEGORY_PV, DOMAIN
 from .coordinator import (
     AnalyticsSensorCache,
     ElectricityLensConfigEntry,
@@ -205,11 +206,44 @@ async def async_setup_entry(
     figures = await async_figures(hass, coordinator, setup=setup)
     analytics_areas: list[dict[str, Any]] = figures["analytics_areas"]
     forecasts: list[AnalyticsSensor] = []
+    category_devices = {
+        (
+            f"{config.category}_{config.system_id}"
+            if config.system_id
+            else config.category
+        ): subentry_id
+        for subentry_id, config in coordinator.configs.items()
+    }
+    if pv_device := next(
+        (
+            subentry_id
+            for subentry_id, config in coordinator.configs.items()
+            if config.category == CATEGORY_PV
+        ),
+        None,
+    ):
+        category_devices["solar"] = pv_device
     for area in analytics_areas:
         for figure in area["figures"]:
             if figure not in _ANALYTICS_UNITS:
                 _LOGGER.warning("Skipping unsupported analytics sensor %s", figure)
                 continue
+            unique_id = f"{entry.entry_id}_analytics_{area['id']}_{figure}"
+            if (
+                area["id"] == "household"
+                and figure in {"energy", "cost"}
+                and (
+                    entity_id := registry.async_get_entity_id(
+                        "sensor", DOMAIN, unique_id
+                    )
+                )
+            ):
+                existing = registry.async_get(entity_id)
+                if (
+                    existing is not None
+                    and existing.disabled_by == RegistryEntryDisabler.INTEGRATION
+                ):
+                    registry.async_update_entity(entity_id, disabled_by=None)
             forecasts.append(
                 AnalyticsSensor(
                     coordinator,
@@ -217,6 +251,12 @@ async def async_setup_entry(
                     area_id=area["id"],
                     area_name=area["name"],
                     figure=figure,
+                    device_id=category_devices.get(area["id"]),
+                    separate_device=area.get("kind") == "device"
+                    or (
+                        area.get("kind") in {"solar", "battery"}
+                        and area["id"] not in {"solar", "battery"}
+                    ),
                 )
             )
     async_add_entities(forecasts)
@@ -469,11 +509,21 @@ class AnalyticsSensor(SensorEntity):
         area_id: str,
         area_name: str,
         figure: str,
+        device_id: str | None = None,
+        separate_device: bool = False,
     ) -> None:
         """Register a stable entity without scheduling queries while disabled."""
         self._coordinator = coordinator
         self._area_id = area_id
         self._figure = figure
+        self._attr_entity_registry_enabled_default = (
+            area_id == "household"
+            and figure
+            in {
+                "energy",
+                "cost",
+            }
+        )
         self._attr_unique_id = f"{entry_id}_analytics_{area_id}_{figure}"
         key = (
             _ENERGY_TRANSLATIONS.get(area_id, figure) if figure == "energy" else figure
@@ -485,11 +535,23 @@ class AnalyticsSensor(SensorEntity):
         )
         if area_id != "battery":
             self._attr_translation_placeholders = {"area": area_name}
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)},
-            entry_type=DeviceEntryType.SERVICE,
-            translation_key="total",
-        )
+        if separate_device:
+            self._attr_device_info = DeviceInfo(
+                identifiers={(DOMAIN, f"{entry_id}_analytics_{area_id}")},
+                entry_type=DeviceEntryType.SERVICE,
+                name=area_name,
+            )
+        elif device_id is not None:
+            self._attr_device_info = DeviceInfo(
+                identifiers={(DOMAIN, device_id)},
+                entry_type=DeviceEntryType.SERVICE,
+            )
+        else:
+            self._attr_device_info = DeviceInfo(
+                identifiers={(DOMAIN, entry_id)},
+                entry_type=DeviceEntryType.SERVICE,
+                translation_key="total",
+            )
         self._attr_native_unit_of_measurement = (
             _ANALYTICS_UNITS[figure].format(currency=coordinator.hass.config.currency)
             or None

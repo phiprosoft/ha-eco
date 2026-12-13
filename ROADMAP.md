@@ -2,7 +2,7 @@
 
 ## v0.38.0 Advanced Analytics
 
-**Status: released at v0.38.0; latest maintenance release v0.38.2 (PR #32).**
+**Status: released at v0.38.0; latest release v0.39.0 (PR #45).**
 PR #29 contains the versioned package at commit `b0736ec`. Manifest, Python
 package and card were aligned at 0.38.0.
 
@@ -23,13 +23,13 @@ identity and measured cycles, live weather retrieval, anomaly behavior across a
 clock change, full keyboard/screen-reader review, and Raspberry Pi performance.
 These are not claimed as tested.
 
-## Integrated release candidate
+## Integrated release
 
-**PR #45, versioned candidate `36ffbdd`: practically validated in isolated HA;
-merge and release approval open.** It combines PRs #34–44 into v0.39.0.
-Linux quality, HACS, Hassfest and the [versioned HA acceptance](acceptance/evidence/v0.39.0-36ffbdd-ha.json)
-passed. The rows below describe development history, not separate releases.
-Versions and changelog are aligned; merge and publication await separate approval.
+**v0.39.0 released from main commit `19f82e0` via PR #45.** It combines
+PRs #34–44. Linux quality, HACS, Hassfest and the
+[versioned HA acceptance](acceptance/evidence/v0.39.0-36ffbdd-ha.json)
+passed. The rows below describe historical development milestones, not
+separate releases or current open PRs.
 
 ## After v0.38.0
 

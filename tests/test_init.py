@@ -1821,6 +1821,7 @@ async def test_analytics_sensors_follow_area_devices(
     heat = analytics("heat_pump", "energy")
     assert heat.disabled_by == RegistryEntryDisabler.INTEGRATION
     assert heat.device_id == heat_saving.device_id
+    assert heat.config_subentry_id == heat_saving.config_subentry_id
     individual = analytics("device_sensor_heat_pump", "energy")
     assert individual.device_id not in {balance.device_id, heat.device_id}
 

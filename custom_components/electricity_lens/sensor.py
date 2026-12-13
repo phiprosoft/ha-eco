@@ -206,6 +206,7 @@ async def async_setup_entry(
     figures = await async_figures(hass, coordinator, setup=setup)
     analytics_areas: list[dict[str, Any]] = figures["analytics_areas"]
     forecasts: list[AnalyticsSensor] = []
+    category_forecasts: dict[str, list[AnalyticsSensor]] = {}
     category_devices = {
         (
             f"{config.category}_{config.system_id}"
@@ -244,22 +245,27 @@ async def async_setup_entry(
                     and existing.disabled_by == RegistryEntryDisabler.INTEGRATION
                 ):
                     registry.async_update_entity(entity_id, disabled_by=None)
-            forecasts.append(
-                AnalyticsSensor(
-                    coordinator,
-                    entry.entry_id,
-                    area_id=area["id"],
-                    area_name=area["name"],
-                    figure=figure,
-                    device_id=category_devices.get(area["id"]),
-                    separate_device=area.get("kind") == "device"
-                    or (
-                        area.get("kind") in {"solar", "battery"}
-                        and area["id"] not in {"solar", "battery"}
-                    ),
-                )
+            device_id = category_devices.get(area["id"])
+            sensor = AnalyticsSensor(
+                coordinator,
+                entry.entry_id,
+                area_id=area["id"],
+                area_name=area["name"],
+                figure=figure,
+                device_id=device_id,
+                separate_device=area.get("kind") == "device"
+                or (
+                    area.get("kind") in {"solar", "battery"}
+                    and area["id"] not in {"solar", "battery"}
+                ),
             )
+            if device_id is not None:
+                category_forecasts.setdefault(device_id, []).append(sensor)
+            else:
+                forecasts.append(sensor)
     async_add_entities(forecasts)
+    for subentry_id, sensors in category_forecasts.items():
+        async_add_entities(sensors, config_subentry_id=subentry_id)
 
 
 class BalanceSensor(ElectricityLensEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]

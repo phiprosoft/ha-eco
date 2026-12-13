@@ -102,9 +102,21 @@ const EN = {
   intervalProfile: "Device energy per interval (kWh, optional)", profileNote: "Enter one value per operating interval for a variable load. When provided, the profile replaces the total energy input; leave it empty for constant power.",
   referenceStart: "Reference start (hour offset)", start: "First hour (ISO date/time)",
   investment: "Investment", grants: "Grants", annualSaving: "Annual saving", annualCost: "Annual costs",
+  economicArea: "HA Eco area", economicSelectArea: "Choose an area", economicAdvanced: "More assumptions",
+  economicNoAreas: "Set up a comparable solar plant, heat pump or electric car in HA Eco to use its values.",
+  economicLoadError: "HA Eco values are unavailable. Enter the scenario values manually.",
+  economicCalculating: "HA Eco is still calculating this area's history.",
+  economicHistoryMissing: "No annual saving yet. A rate needs at least 90 days of tracked data.",
+  economicInvestmentMissing: "Annual saving is available; enter the investment to calculate payback.",
+  economicAnnualized: "Annualized from {days} tracked days; this is not a seasonal forecast.",
+  economicFullHistory: "Annual rate since counting began; future savings may differ.",
+  economicPlanNote: "Existing HA Eco values can fill the main inputs. Other assumptions stay editable; no devices are controlled.",
+  scheduleRecommendation: "Run in {window} instead of the reference window: estimated saving {saving}.",
+  portfolioRecommendation: "Use the suggested starts below: estimated saving {saving} from the reference plan.",
+  noScheduleSaving: "No lower-cost start was found in the selected window.",
   pessimisticSaving: "Pessimistic annual saving (optional)", optimisticSaving: "Optimistic annual saving (optional)",
   economicCases: "Saving scenarios", scenarioCase: "Case", pessimistic: "Pessimistic", realistic: "Realistic", optimistic: "Optimistic",
-  economicScenarioNote: "All three cases use annual-saving assumptions you enter; they are scenarios, not measured savings or calibrated probabilities. Supply both optional bounds and keep pessimistic ≤ realistic ≤ optimistic.",
+  economicScenarioNote: "The cases use HA Eco's annual rate or your own assumptions. They are scenarios, not calibrated probabilities. Supply both optional bounds and keep pessimistic ≤ realistic ≤ optimistic.",
   growth: "Saving growth (%)", degradation: "Degradation (%)", discount: "Discount rate (%)",
   years: "Years", replacementYear: "Replacement year", replacementCost: "Replacement cost",
   fixedPrice: "Fixed price/kWh", dynamicFee: "Dynamic standing charge", fixedFee: "Fixed standing charge",
@@ -215,9 +227,21 @@ const DE = {
   intervalProfile: "Geräteenergie je Intervall (kWh, optional)", profileNote: "Für variable Leistung einen Wert je Betriebsintervall angeben. Das Profil ersetzt die Eingabe der Gesamtenergie; leer lassen für konstante Leistung.",
   referenceStart: "Vergleichsstart (Stundenoffset)", start: "Erste Stunde (ISO-Datum/Uhrzeit)",
   investment: "Investition", grants: "Förderungen", annualSaving: "Jährliche Ersparnis", annualCost: "Jährliche Kosten",
+  economicArea: "HA-Eco-Bereich", economicSelectArea: "Bereich wählen", economicAdvanced: "Weitere Annahmen",
+  economicNoAreas: "Für vorhandene Werte eine vergleichbare PV-Anlage, Wärmepumpe oder ein E-Auto in HA Eco einrichten.",
+  economicLoadError: "HA-Eco-Werte sind nicht verfügbar. Szenariowerte selbst eingeben.",
+  economicCalculating: "HA Eco berechnet noch den Verlauf dieses Bereichs.",
+  economicHistoryMissing: "Noch keine Jahresersparnis. Für eine Hochrechnung sind mindestens 90 erfasste Tage nötig.",
+  economicInvestmentMissing: "Jahresersparnis vorhanden; Investition für die Amortisation eingeben.",
+  economicAnnualized: "Aus {days} erfassten Tagen hochgerechnet; keine saisonale Prognose.",
+  economicFullHistory: "Jahresrate seit Beginn der Zählung; künftige Ersparnisse können abweichen.",
+  economicPlanNote: "HA-Eco-Werte können die wichtigsten Felder füllen. Weitere Annahmen bleiben änderbar; Geräte werden nicht gesteuert.",
+  scheduleRecommendation: "Im Zeitraum {window} statt im Vergleichsfenster betreiben: geschätzte Ersparnis {saving}.",
+  portfolioRecommendation: "Die unten vorgeschlagenen Startzeiten nutzen: geschätzte Ersparnis {saving} zum Vergleichsplan.",
+  noScheduleSaving: "Im gewählten Zeitfenster wurde kein günstigerer Start gefunden.",
   pessimisticSaving: "Pessimistische jährliche Ersparnis (optional)", optimisticSaving: "Optimistische jährliche Ersparnis (optional)",
   economicCases: "Ersparnisszenarien", scenarioCase: "Fall", pessimistic: "Pessimistisch", realistic: "Realistisch", optimistic: "Optimistisch",
-  economicScenarioNote: "Alle drei Fälle nutzen eingegebene Annahmen zur jährlichen Ersparnis; es sind Szenarien, keine gemessenen Ersparnisse oder kalibrierten Wahrscheinlichkeiten. Beide optionalen Grenzen angeben und pessimistisch ≤ realistisch ≤ optimistisch einhalten.",
+  economicScenarioNote: "Die Fälle nutzen die HA-Eco-Jahresrate oder eigene Annahmen. Es sind Szenarien, keine kalibrierten Wahrscheinlichkeiten. Beide optionalen Grenzen angeben und pessimistisch ≤ realistisch ≤ optimistisch einhalten.",
   growth: "Wachstum der Ersparnis (%)", degradation: "Alterung (%)", discount: "Abzinsung (%)",
   years: "Jahre", replacementYear: "Ersatzjahr", replacementCost: "Ersatzkosten",
   fixedPrice: "Festpreis/kWh", dynamicFee: "Dynamischer Grundpreis", fixedFee: "Fester Grundpreis",
@@ -1592,12 +1616,18 @@ function register() {
       this._gridOnly = false;
       this._nordPoolEntries = [];
       this._nordPoolEntriesLoaded = false;
+      this._economicProfiles = [];
+      this._economicProfilesLoaded = false;
+      this._economicProfilesError = false;
+      this._economicSelected = "";
+      this._economicAppliedSource = "";
     }
     static getStubConfig() { return { mode: "schedule" }; }
     setConfig(config) {
       this._config = { ...config };
       this._mode = ["schedule", "schedule_intervals", "portfolio", "economics", "tariffs", "emissions"].includes(config.mode) ? config.mode : "schedule";
       this._gridOnly = config.grid_only === true;
+      this._economicSelected = config.economic_profile || "";
       for (const key of Object.keys(this._values)) {
         if (config[key] != null) {
           this._values[key] = ["portfolio_devices", "portfolio_storage"].includes(key)
@@ -1615,6 +1645,7 @@ function register() {
       this._hass = value;
       if (firstUpdate || changed || !this.shadowRoot.firstChild) this._render();
       if (firstUpdate) void this._loadNordPoolEntries();
+      if (this._mode === "economics") void this._loadEconomicProfiles();
     }
     connectedCallback() { this._render(); }
     disconnectedCallback() { this._generation++; this._busy = false; }
@@ -1633,6 +1664,32 @@ function register() {
         this._nordPoolEntries = [];
       }
       this._render();
+    }
+
+    async _loadEconomicProfiles() {
+      if (!this._hass || this._economicProfilesLoaded) return;
+      this._economicProfilesLoaded = true;
+      try {
+        const info = await this._hass.callWS({ type: DOMAIN + "/figures" });
+        this._economicProfiles = info.economic_profiles || [];
+        const ready = this._economicProfiles.filter((profile) => profile.status === "ready");
+        const selected = this._economicProfiles.find((profile) => profile.id === this._economicSelected)
+          || (ready.length === 1 ? ready[0] : null);
+        if (selected && !this._values.investment.trim() && !this._values.annual_saving.trim())
+          this._applyEconomicProfile(selected);
+      } catch {
+        this._economicProfilesError = true;
+      }
+      this._render();
+    }
+
+    _applyEconomicProfile(profile) {
+      this._economicSelected = profile.id;
+      this._economicAppliedSource = profile.source || "";
+      this._values.investment = profile.investment === null ? "" : String(profile.investment);
+      this._values.annual_saving = profile.annual_saving === null ? "" : String(profile.annual_saving);
+      this._result = undefined;
+      this._error = false;
     }
 
     async _getNordPoolActionResponse(start, slots, area, configEntry) {
@@ -1849,6 +1906,7 @@ function register() {
         button.setAttribute("aria-pressed", String(this._mode === key));
         button.addEventListener("click", () => {
           this._mode = key; this._result = undefined; this._error = false; this._forecastInfo = undefined; this._render();
+          if (key === "economics") void this._loadEconomicProfiles();
         });
         modes.append(button);
       }
@@ -1874,7 +1932,11 @@ function register() {
           input.setAttribute("list", suggestions.id); label.append(suggestions);
         }
         input.value = this._values[key]; input.disabled = this._busy;
-        input.addEventListener("input", () => { this._values[key] = input.value; invalidateResult(); });
+        input.addEventListener("input", () => {
+          this._values[key] = input.value;
+          if (this._mode === "economics" && ["investment", "annual_saving"].includes(key)) this._economicAppliedSource = "";
+          invalidateResult();
+        });
         target.append(label);
       };
       const nordpoolEntryField = () => {
@@ -1992,7 +2054,42 @@ function register() {
         checkbox.addEventListener("change", () => { this._gridOnly = checkbox.checked; invalidateResult(); });
         label.append(checkbox); fields.append(label);
       } else if (this._mode === "economics") {
-        for (const [key, title] of [["investment","investment"],["grants","grants"],["annual_saving","annualSaving"],["pessimistic_annual_saving","pessimisticSaving"],["optimistic_annual_saving","optimisticSaving"],["annual_cost","annualCost"],["growth_pct","growth"],["degradation_pct","degradation"],["discount_pct","discount"],["years","years"],["replacement_year","replacementYear"],["replacement_cost","replacementCost"]]) field(key, title);
+        if (this._economicProfilesError) fields.append(el("p", t.economicLoadError, "wide"));
+        else if (this._economicProfilesLoaded && !this._economicProfiles.length) fields.append(el("p", t.economicNoAreas, "wide"));
+        if (this._economicProfiles.length) {
+          const label = el("label", t.economicArea);
+          const select = el("select");
+          const placeholder = el("option", t.economicSelectArea); placeholder.value = ""; select.append(placeholder);
+          for (const profile of this._economicProfiles) {
+            const option = el("option", profile.name); option.value = profile.id; select.append(option);
+          }
+          select.value = this._economicSelected;
+          select.disabled = this._busy;
+          select.addEventListener("change", () => {
+            const profile = this._economicProfiles.find((item) => item.id === select.value);
+            if (profile) this._applyEconomicProfile(profile);
+            else { this._economicSelected = ""; this._economicAppliedSource = ""; invalidateResult(); }
+            this._render();
+          });
+          label.append(select); fields.append(label);
+          const profile = this._economicProfiles.find((item) => item.id === this._economicSelected);
+          if (profile) {
+            const note = profile.status === "calculating" ? t.economicCalculating
+              : profile.status === "history_missing" ? t.economicHistoryMissing
+              : profile.status === "investment_missing" ? t.economicInvestmentMissing
+              : this._economicAppliedSource === "annualized" ? t.economicAnnualized.replace("{days}", String(profile.basis_days ?? "—"))
+              : this._economicAppliedSource === "full_history" ? t.economicFullHistory : "";
+            if (note) fields.append(el("p", note, "wide"));
+          }
+        }
+        field("investment", "investment"); field("annual_saving", "annualSaving");
+        const advanced = detailsSection(t.economicAdvanced, Boolean(this._economicAdvancedOpen));
+        advanced.addEventListener("toggle", () => { if (advanced.isConnected) this._economicAdvancedOpen = advanced.open; });
+        target = el("div", undefined, "fields");
+        for (const [key, title] of [["grants","grants"],["pessimistic_annual_saving","pessimisticSaving"],["optimistic_annual_saving","optimisticSaving"],["annual_cost","annualCost"],["growth_pct","growth"],["degradation_pct","degradation"],["discount_pct","discount"],["years","years"],["replacement_year","replacementYear"],["replacement_cost","replacementCost"]]) field(key, title);
+        advanced.append(target);
+        target = fields;
+        this._economicAdvanced = advanced;
       } else {
         field("energy_list", "energyList", "textarea");
         if (this._mode === "tariffs") {
@@ -2000,8 +2097,9 @@ function register() {
           field("dynamic_fee", "dynamicFee"); field("fixed_fee", "fixedFee");
         } else field("intensity", "intensityList", "textarea");
       }
-      form.append(fields, el("p", this._mode === "portfolio" ? t.portfolioNote : this._mode === "schedule_intervals" ? t.intervalNote : t.planNote));
+      form.append(fields, el("p", this._mode === "economics" ? t.economicPlanNote : this._mode === "portfolio" ? t.portfolioNote : this._mode === "schedule_intervals" ? t.intervalNote : t.planNote));
       if (this._mode === "economics") form.append(el("p", t.economicScenarioNote));
+      if (this._mode === "economics") form.append(this._economicAdvanced);
       if (this._mode === "schedule_intervals") form.append(el("p", t.profileNote));
       if (this._mode === "portfolio") form.append(el("p", t.portfolioPowerNote));
       if (this._mode === "schedule" || this._mode === "schedule_intervals" || this._mode === "portfolio") {
@@ -2031,6 +2129,7 @@ function register() {
         const currency = this._result.currency;
         const list = el("dl");
         let supplemental;
+        let recommendation;
         const format = (value, unit = "") => typeof value === "number" && Number.isFinite(value)
           ? new Intl.NumberFormat(language(this._hass), { maximumFractionDigits: 2 }).format(value) + (unit ? " " + unit : "") : "—";
         const row = (title, value) => { const tile = el("div", undefined, "stat"); tile.append(el("dt", t[title]), el("dd", value)); list.append(tile); };
@@ -2043,6 +2142,9 @@ function register() {
           row("plannedCost", format(data.best.cost, currency));
           row("referenceCost", format(data.reference.cost, currency));
           row("plannedSaving", format(data.saving, currency));
+          recommendation = typeof data.saving === "number" && data.saving > 0
+            ? t.portfolioRecommendation.replace("{saving}", format(data.saving, currency))
+            : t.noScheduleSaving;
           row("grid", format(data.best.grid_kwh, "kWh")); row("solar", format(data.best.solar_kwh, "kWh"));
           row("portfolioPeak", format(data.best.peak_device_power_kw, "kW"));
           row("portfolioBatteryCharge", format(data.best.battery_charge_kwh, "kWh"));
@@ -2089,6 +2191,9 @@ function register() {
             row("plannedCost", format(data.best.cost, currency));
             row("grid", format(data.best.grid_kwh, "kWh")); row("solar", format(data.best.solar_kwh, "kWh"));
             row("referenceCost", format(data.reference?.cost, currency)); row("plannedSaving", format(data.saving, currency));
+            recommendation = typeof data.saving === "number" && data.saving > 0
+              ? t.scheduleRecommendation.replace("{window}", time(intervalMode ? data.best.start_slot : data.best.start_hour) + " – " + time(intervalMode ? data.best.end_slot : data.best.end_hour)).replace("{saving}", format(data.saving, currency))
+              : t.noScheduleSaving;
           } else results.append(el("p", t.noWindow));
           row("validWindows", format(data.valid_windows));
         } else if (this._mode === "economics") {
@@ -2124,6 +2229,7 @@ function register() {
           row("grid", format(data.energy_kwh, "kWh")); row("carbon", format(data.emissions_kg, "kg"));
         }
         results.append(el("h3", t.results), list);
+        if (recommendation) results.append(el("p", recommendation));
         if (supplemental) results.append(supplemental);
         if (this._mode === "economics" && Array.isArray(data.discounted_balance)) {
           results.append(el("p", t.irrNote));

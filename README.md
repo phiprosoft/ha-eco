@@ -661,7 +661,13 @@ a JSON-encoded `payload` string. Supported scenarios:
   `annual_saving`) and optimistic cases using the same cost, growth, degradation,
   replacement and discount assumptions. Supply both optional bounds and keep
   pessimistic ≤ realistic ≤ optimistic. All three are explicit user-entered
-  annual-saving assumptions, not measured savings or calibrated probabilities.
+  annual-saving scenario inputs, not calibrated probabilities. In the planning
+  card, selecting a comparable HA Eco area fills investment and annual saving
+  from its stored investment and supported yearly rate. With exactly one ready
+  area, these values are selected automatically. A rate from 90–364 tracked days
+  is explicitly marked as annualized, not a seasonal forecast; missing history
+  or investment is shown and can be entered manually. Other assumptions and
+  scenario bounds remain editable. No future savings are guaranteed.
   Existing calls without the optional inputs preserve their original result
   fields and return `scenarios: null`. This is not a measured return or a
   guarantee.

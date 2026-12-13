@@ -387,6 +387,7 @@ async def async_figures(
                 for battery in setup.batteries
             ],
         ),
+        "economic_profiles": _economic_profiles(coordinator),
         # The sensors of the power right now: the grid's positive while
         # importing, the batteries' positive while discharging.
         "power": {
@@ -395,6 +396,50 @@ async def async_figures(
             "battery": list(setup.battery_power),
         },
     }
+
+
+def _economic_profiles(coordinator: ElectricityLensCoordinator) -> list[dict[str, Any]]:
+    """Offer existing investments and supported yearly savings as scenario inputs."""
+    profiles: list[dict[str, Any]] = []
+    for subentry_id, config in coordinator.configs.items():
+        if not config.is_compared:
+            continue
+        result = coordinator.data.categories.get(subentry_id)
+        annual_saving = None
+        source = None
+        basis_days = None
+        if result is not None and not result.calculating:
+            if result.per_year is not None and math.isfinite(result.per_year):
+                annual_saving = result.per_year
+                source = "full_history"
+            elif result.projected_per_year is not None and math.isfinite(
+                result.projected_per_year
+            ):
+                annual_saving = result.projected_per_year
+                source = "annualized"
+                basis_days = result.projection_days
+        investment = config.total_investment
+        status = (
+            "calculating"
+            if result is not None and result.calculating
+            else "investment_missing"
+            if investment is None
+            else "history_missing"
+            if annual_saving is None
+            else "ready"
+        )
+        profiles.append(
+            {
+                "id": subentry_id,
+                "name": coordinator.config_entry.subentries[subentry_id].title,
+                "investment": investment,
+                "annual_saving": annual_saving,
+                "source": source,
+                "basis_days": basis_days,
+                "status": status,
+            }
+        )
+    return profiles
 
 
 # Additive quantities are summed; efficiency metrics use ratios of sums.

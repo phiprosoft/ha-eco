@@ -231,6 +231,59 @@ async def test_figures(hass: HomeAssistant, hass_ws_client: WebSocketGenerator) 
     # Without power sensors in the energy dashboard there is nothing to show now.
     assert washer["power"] == []
     assert result["power"] == {"grid": [], "solar": [], "battery": []}
+    profiles = {profile["name"]: profile for profile in result["economic_profiles"]}
+    assert set(profiles) == {"pv", "heat_pump"}
+    assert profiles["pv"]["status"] == "history_missing"
+    assert profiles["pv"]["annual_saving"] is None
+
+
+@pytest.mark.usefixtures("energy")
+async def test_economic_profiles_use_existing_values_without_invented_bounds(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Use stored investment and supported annual rates for each selected area."""
+    entry = make_entry(("pv", PV_DATA), ("heat_pump", HEAT_PUMP_DATA))
+    await setup_entry(hass, entry)
+    coordinator = entry.runtime_data
+    by_category = {config.category: key for key, config in coordinator.configs.items()}
+    solar_id = by_category["pv"]
+    heat_id = by_category["heat_pump"]
+    coordinator.data.categories[solar_id] = replace(
+        coordinator.data.categories[solar_id],
+        per_year=480.0,
+        projected_per_year=999.0,
+        projection_days=120,
+    )
+    coordinator.data.categories[heat_id] = replace(
+        coordinator.data.categories[heat_id],
+        per_year=None,
+        projected_per_year=300.0,
+        projection_days=120,
+    )
+
+    result = (await _figures(hass, hass_ws_client))["result"]
+    profiles = {profile["id"]: profile for profile in result["economic_profiles"]}
+    assert (
+        profiles[solar_id]["investment"]
+        == coordinator.configs[solar_id].total_investment
+    )
+    assert profiles[solar_id]["annual_saving"] == 480.0
+    assert profiles[solar_id]["source"] == "full_history"
+    assert profiles[solar_id]["basis_days"] is None
+    assert profiles[solar_id]["status"] == "ready"
+    assert profiles[heat_id]["annual_saving"] == 300.0
+    assert profiles[heat_id]["source"] == "annualized"
+    assert profiles[heat_id]["basis_days"] == 120
+    assert profiles[heat_id]["status"] == "ready"
+
+    coordinator.data.categories[heat_id] = replace(
+        coordinator.data.categories[heat_id], calculating=True
+    )
+    pending = (await _figures(hass, hass_ws_client))["result"]["economic_profiles"]
+    assert (
+        next(profile for profile in pending if profile["id"] == heat_id)["status"]
+        == "calculating"
+    )
 
 
 @pytest.mark.usefixtures("energy")

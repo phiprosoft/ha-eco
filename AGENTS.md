@@ -88,22 +88,33 @@ periods too, not only against recent days.
   proposed Conventional Commit message; no additional confirmation is needed.
 - Wait for the GitHub `quality-check`, `hassfest`, and `hacs` jobs before
   treating a PR as merge-ready.
-  Use GitHub squash merge only with explicit authorization.
+  The maintainer has granted standing authorization through v1.0.0 for regular
+  and squash merges after these required checks pass. Use the protected branch
+  and pull request workflow; never bypass branch protection or quality checks.
 - For multi-line GitHub issue or PR bodies, use a heredoc or `--body-file` so
   GitHub receives real newlines, then verify the rendered body.
 - After a merge, fast-forward local `main` and delete the confirmed merged
   local branch.
 - Releases must keep `manifest.json`, `pyproject.toml`, and `card/package.json`
   versions aligned; the cards load the bundle by this version.
-  For a release, analyze commits since the previous tag, propose the semantic
-  version bump and changelog, and wait for confirmation. Land the version bump
-  and the confirmed changelog as `release-notes/vX.Y.Z.md` through a PR, then
+  The maintainer has granted standing authorization through v1.0.0 to choose
+  semantic versions, write changelogs, make version commits, and publish stable
+  intermediate releases without per-release confirmation. For each release,
+  analyze commits since the previous tag and land the version bump and
+  changelog as `release-notes/vX.Y.Z.md` through a PR, then
   create the tag on the merged `main` commit, for example on the GitHub
   release page: stable releases use `vX.Y.Z`, prereleases use
   `vX.Y.Z-alpha.N`, `-beta.N`, or `-rc.N`. The tag workflow publishes that
   file as the GitHub Release body; without it, it falls back to an annotated
   tag's message. A release is live only after both its `main` and tag
   workflows pass; then verify the published GitHub release body.
+- The standing authorization also covers feature development, fixes, tests,
+  commits, pull requests, and cleanup of proven integrated pull requests. It
+  does not authorize breaking changes, productive installations or updates,
+  real device control, destructive changes to user data, or bypasses of branch
+  protection or quality checks. Obtain separate explicit approval for those.
+  If one task is blocked, continue independent work while preserving the
+  existing release and quality gates.
 - Write release notes as `# Changelog`, followed by only the applicable
   sections in this order: `### Breaking Changes 🚨`, `### New Features 💫`,
   `### Other Changes ☀️`, and `### Bug Fixes 🐞`. Omit empty sections instead

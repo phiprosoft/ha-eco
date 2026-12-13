@@ -280,10 +280,13 @@ solar area. Home Assistant does not expose self-consumption and grid export by
 individual PV source, so savings and battery contributions remain household
 totals instead of being assigned to a plant without supporting measurements.
 
-Each available analysis figure also registers an optional seven-day forecast
-sensor. Enable the desired entities on the HA Eco integration page to use
-them in automations. They are disabled by default, poll at most hourly when
-enabled, and expose coverage, backtest errors, the held-out range check,
+Each available analysis figure also registers a seven-day forecast sensor.
+Household energy and cost forecasts are enabled by default; other forecasts
+remain optional. Category forecasts appear on their HA Eco category device,
+while individual Energy devices, solar sources and batteries have their own
+HA Eco device. Enable other forecasts on the relevant device page to use them
+in automations. Enabled sensors poll at most hourly and expose coverage,
+backtest errors, the held-out range check,
 the empirical interval level, calibration sample count, daily forecast_low
 and forecast_high lists, final-week interval test coverage, recent and prior
 weekly figures, and rate scenarios as attributes. Cost

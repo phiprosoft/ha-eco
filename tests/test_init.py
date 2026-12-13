@@ -21,6 +21,7 @@ from homeassistant.helpers import (
     issue_registry as ir,
 )
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.entity_registry import RegistryEntryDisabler
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import (
@@ -194,7 +195,7 @@ async def test_devices(hass: HomeAssistant, config_entry: MockConfigEntry) -> No
     devices = dr.async_entries_for_config_entry(
         dr.async_get(hass), config_entry.entry_id
     )
-    assert len(devices) == 4
+    assert len(devices) == 7
     entity = er.async_get(hass).async_get("sensor.heat_pump_saving")
     assert entity is not None
     assert entity.config_subentry_id in config_entry.subentries
@@ -1706,7 +1707,7 @@ async def test_analytics_sensor(
     assert entity_id is not None
     registered = registry.async_get(entity_id)
     assert registered is not None
-    assert registered.disabled_by is not None
+    assert registered.disabled_by is None
     forecast = AnalyticsSensor(
         coordinator,
         config_entry.entry_id,
@@ -1715,6 +1716,9 @@ async def test_analytics_sensor(
         figure="energy",
     )
     assert forecast.native_unit_of_measurement == "kWh"
+    cache = _analytics_cache(coordinator)
+    cache.entities.clear()
+    cache.updated_at = None
 
     async def hourly(
         _hass: HomeAssistant, ids: list[str], start: float, _end: float
@@ -1738,7 +1742,6 @@ async def test_analytics_sensor(
     assert attributes["out_of_range_days"] == 0
     assert attributes["has_out_of_range_days"] is False
 
-    cache = _analytics_cache(coordinator)
     peer = AnalyticsSensor(
         coordinator,
         config_entry.entry_id,
@@ -1793,6 +1796,72 @@ async def test_analytics_sensor(
 
 
 @pytest.mark.usefixtures("energy")
+async def test_analytics_sensors_follow_area_devices(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Group optional forecasts by category or source without changing IDs."""
+    await setup_entry(hass, config_entry)
+    registry = er.async_get(hass)
+
+    def analytics(area: str, figure: str) -> er.RegistryEntry:
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{config_entry.entry_id}_analytics_{area}_{figure}"
+        )
+        assert entity_id is not None
+        entity = registry.async_get(entity_id)
+        assert entity is not None
+        return entity
+
+    balance = registry.async_get("sensor.electricity_lens_balance")
+    heat_saving = registry.async_get("sensor.heat_pump_saving")
+    assert balance is not None
+    assert heat_saving is not None
+    assert analytics("household", "energy").device_id == balance.device_id
+    assert analytics("household", "cost").disabled_by is None
+    heat = analytics("heat_pump", "energy")
+    assert heat.disabled_by == RegistryEntryDisabler.INTEGRATION
+    assert heat.device_id == heat_saving.device_id
+    assert heat.config_subentry_id == heat_saving.config_subentry_id
+    individual = analytics("device_sensor_heat_pump", "energy")
+    assert individual.device_id not in {balance.device_id, heat.device_id}
+
+
+@pytest.mark.usefixtures("energy")
+async def test_analytics_sensor_upgrade_keeps_registry_identity_and_user_choice(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Enable old default-disabled forecasts without overriding user choices."""
+    config_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    energy = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{config_entry.entry_id}_analytics_household_energy",
+        config_entry=config_entry,
+        disabled_by=RegistryEntryDisabler.INTEGRATION,
+    )
+    cost = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{config_entry.entry_id}_analytics_household_cost",
+        config_entry=config_entry,
+        disabled_by=RegistryEntryDisabler.USER,
+    )
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    upgraded_energy = registry.async_get(energy.entity_id)
+    upgraded_cost = registry.async_get(cost.entity_id)
+    assert upgraded_energy is not None
+    assert upgraded_energy.disabled_by is None
+    assert upgraded_cost is not None
+    assert upgraded_cost.disabled_by == RegistryEntryDisabler.USER
+    assert upgraded_energy.unique_id == energy.unique_id
+    assert upgraded_cost.unique_id == cost.unique_id
+
+
+@pytest.mark.usefixtures("energy")
 async def test_analytics_sensor_reports_out_of_range_dates(
     hass: HomeAssistant, config_entry: MockConfigEntry
 ) -> None:
@@ -1804,6 +1873,9 @@ async def test_analytics_sensor_reports_out_of_range_dates(
         area_name="Household",
         figure="energy",
     )
+    cache = _analytics_cache(config_entry.runtime_data)
+    cache.entities.clear()
+    cache.updated_at = None
 
     # Arrange: make every day in the latest week exceed the previous three
     # observations for its weekday.
@@ -1909,6 +1981,9 @@ async def test_cost_analytics_sensor_exposes_saved_budget_status(
         area_name="Household",
         figure="cost",
     )
+    cache = _analytics_cache(coordinator)
+    cache.entities.clear()
+    cache.updated_at = None
 
     async def hourly(
         _hass: HomeAssistant, ids: list[str], start: float, _end: float

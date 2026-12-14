@@ -659,7 +659,7 @@ def test_economics_financing_keeps_project_returns_separate() -> None:
     [
         ({"loan_amount": 101, "loan_years": 1}, "outside the supported range"),
         ({"loan_amount": 50}, "repayment term"),
-        ({"loan_years": 2}, "needs a loan amount"),
+        ({"loan_years": 1}, "needs a loan amount"),
         ({"loan_interest_pct": 5}, "needs a loan amount"),
         ({"loan_amount": 50, "loan_years": 2}, "outside the supported range"),
     ],

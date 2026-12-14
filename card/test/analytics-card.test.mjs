@@ -383,6 +383,26 @@ test("editing a planning input removes stale results and no-window messages", as
     assert.ok(!descendants(card.shadowRoot).some((node) => node.textContent === "No complete operating window"));
 
     card.setConfig({ mode: "economics" });
+    card._hass.callWS = async () => ({ economic_profiles: [
+      { id: "pv", name: "Roof", investment: 4000, annual_saving: 480, source: "full_history", status: "ready" },
+      { id: "heat", name: "Heating", investment: null, annual_saving: 300, source: "annualized", basis_days: 120, status: "investment_missing" },
+    ] });
+    await card._loadEconomicProfiles();
+    assert.equal(card._economicSelected, "pv");
+    assert.equal(card._values.investment, "4000");
+    assert.equal(card._values.annual_saving, "480");
+    assert.ok(descendants(card.shadowRoot).some((node) => node.textContent?.includes("Annual rate since counting began")));
+    const areaSelect = descendants(card.shadowRoot).find((node) => node.tag === "select" && node.parent?.textContent === "HA Eco area");
+    areaSelect.value = "heat";
+    areaSelect.listeners.change();
+    assert.equal(card._values.investment, "");
+    assert.equal(card._values.annual_saving, "300");
+    assert.ok(descendants(card.shadowRoot).some((node) => node.textContent?.includes("enter the investment")));
+    const investmentLabel = descendants(card.shadowRoot).find((node) => node.tag === "label" && node.textContent === "Investment");
+    investmentLabel.childNodes.find((node) => node.tag === "input").value = "5000";
+    investmentLabel.childNodes.find((node) => node.tag === "input").listeners.input();
+    assert.equal(card._values.investment, "5000");
+    assert.equal(card._economicAppliedSource, "");
     card._result = {
       currency: "EUR",
       result: {
@@ -397,7 +417,7 @@ test("editing a planning input removes stale results and no-window messages", as
     card._render();
     const nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent === "Pessimistic annual saving (optional)"));
-    assert.ok(nodes.some((node) => node.textContent?.includes("not measured savings")));
+    assert.ok(nodes.some((node) => node.textContent?.includes("not calibrated probabilities")));
     const scenarioRows = nodes.find((node) => node.tag === "tbody").childNodes;
     assert.deepEqual(scenarioRows.map((row) => row.childNodes[0].textContent), [
       "Pessimistic", "Realistic", "Optimistic",
@@ -419,6 +439,7 @@ test("editing a planning input removes stale results and no-window messages", as
     assert.ok(portfolioNodes.some((node) => node.textContent === "Storage losses"));
     assert.ok(portfolioNodes.some((node) => node.textContent === "Hold for higher prices"));
     assert.ok(portfolioNodes.some((node) => node.textContent === "Planned battery discharge"));
+    assert.ok(portfolioNodes.some((node) => node.textContent?.includes("estimated saving 0.2 EUR")));
     const deviceHeader = portfolioNodes.find((node) => node.tag === "th" && node.textContent === "washer");
     assert.equal(deviceHeader.attributes.scope, "row");
     let restoredFocus;

@@ -2,7 +2,7 @@
 
 ## v0.38.0 Advanced Analytics
 
-**Status: released at v0.38.0; latest release v0.39.0 (PR #45).**
+**Status: released at v0.38.0; latest release v0.40.0 (PR #47).**
 PR #29 contains the versioned package at commit `b0736ec`. Manifest, Python
 package and card were aligned at 0.38.0.
 
@@ -30,6 +30,11 @@ PRs #34–44. Linux quality, HACS, Hassfest and the
 [versioned HA acceptance](acceptance/evidence/v0.39.0-36ffbdd-ha.json)
 passed. The rows below describe historical development milestones, not
 separate releases or current open PRs.
+
+**v0.40.0 released from main commit `26356b8` via PR #47.** It adds device
+sensor management and the integrated dashboard. The next development package
+connects existing HA Eco yearly savings and investment to economic scenarios
+and makes planning results actionable without device control.
 
 ## After v0.38.0
 

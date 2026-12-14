@@ -66,6 +66,35 @@ class EconomicsCase(TypedDict):
     payback_year: int | None
     discounted_payback_year: int | None
     irr_percent: float | None
+    net_present_value: float
+    assumed_lifecycle_cost: float
+    financing: FinancingResults | None
+
+
+class FinancingResults(TypedDict):
+    """Equity returns after the assumed annual loan payments."""
+
+    loan_amount: float
+    annual_interest_pct: float
+    loan_years: int
+    annual_payment: float
+    total_interest: float
+    cash_flow: list[float]
+    nominal_balance: list[float]
+    discounted_balance: list[float]
+    payback_year: int | None
+    irr_percent: float | None
+
+
+class LoanPlan(TypedDict):
+    """Fixed-rate loan payments shared by all saving scenarios."""
+
+    amount: float
+    annual_interest_pct: float
+    years: int
+    annual_payment: float
+    payments: list[float]
+    total_interest: float
 
 
 class Economics(EconomicsCase):
@@ -354,6 +383,33 @@ def _irr(cash_flow: list[float]) -> float | None:
     return (lower + upper) * 50
 
 
+def _loan_plan(amount: float, interest_pct: float, years: int) -> LoanPlan | None:
+    """Schedule a fixed-rate loan with end-of-year payments."""
+    if amount == 0:
+        return None
+    rate = interest_pct / 100
+    annual_payment = (
+        amount / years if rate == 0 else amount * rate / (1 - (1 + rate) ** -years)
+    )
+    remaining = amount
+    payments: list[float] = []
+    total_interest = 0.0
+    for year in range(1, years + 1):
+        interest = remaining * rate
+        payment = annual_payment if year < years else remaining + interest
+        remaining -= payment - interest
+        payments.append(payment)
+        total_interest += interest
+    return {
+        "amount": amount,
+        "annual_interest_pct": interest_pct,
+        "years": years,
+        "annual_payment": annual_payment,
+        "payments": payments,
+        "total_interest": total_interest,
+    }
+
+
 def _economics_case(
     *,
     investment: float,
@@ -366,6 +422,7 @@ def _economics_case(
     years: int,
     replacement_year: int,
     replacement_cost: float,
+    loan: LoanPlan | None,
 ) -> EconomicsCase:
     """Project cash flows for one annual saving assumption."""
     initial_balance = grants - investment
@@ -380,6 +437,34 @@ def _economics_case(
         cash_flow.append(flow)
         nominal.append(nominal[-1] + flow)
         discounted.append(discounted[-1] + flow / (1 + discount) ** year)
+    financing: FinancingResults | None = None
+    if loan is not None:
+        equity_flow = [cash_flow[0] + loan["amount"]] + [
+            flow - (loan["payments"][year - 1] if year <= loan["years"] else 0)
+            for year, flow in enumerate(cash_flow[1:], start=1)
+        ]
+        equity_nominal = [equity_flow[0]]
+        equity_discounted = [equity_flow[0]]
+        for year, flow in enumerate(equity_flow[1:], start=1):
+            equity_nominal.append(equity_nominal[-1] + flow)
+            equity_discounted.append(
+                equity_discounted[-1] + flow / (1 + discount) ** year
+            )
+        financing = {
+            "loan_amount": loan["amount"],
+            "annual_interest_pct": loan["annual_interest_pct"],
+            "loan_years": loan["years"],
+            "annual_payment": loan["annual_payment"],
+            "total_interest": loan["total_interest"],
+            "cash_flow": equity_flow,
+            "nominal_balance": equity_nominal,
+            "discounted_balance": equity_discounted,
+            "payback_year": next(
+                (year for year, value in enumerate(equity_nominal) if value >= 0),
+                None,
+            ),
+            "irr_percent": _irr(equity_flow),
+        }
     return {
         "annual_saving": annual_saving,
         "nominal_balance": nominal,
@@ -392,14 +477,21 @@ def _economics_case(
         "discounted_payback_year": next(
             (year for year, value in enumerate(discounted) if value >= 0), None
         ),
+        "net_present_value": discounted[-1],
+        "assumed_lifecycle_cost": investment
+        - grants
+        + annual_cost * years
+        + replacement_cost,
+        "financing": financing,
     }
 
 
 def economics(data: Mapping[str, object]) -> Economics:
-    """Model investment, grants, annual costs, degradation and one replacement.
+    """Model project cash flows and optional fixed-rate annual financing.
 
     Rates are percentages; cash flows occur at year end. Results are scenarios,
-    not investment advice, guarantees or a financing model.
+    not investment advice or guarantees. Project returns exclude financing;
+    equity returns after debt service are reported separately.
 
     Raises:
         InputError: A scenario input is invalid.
@@ -418,6 +510,18 @@ def economics(data: Mapping[str, object]) -> Economics:
     replacement_cost = _number(data.get("replacement_cost", 0), minimum=0)
     if replacement_cost and not replacement_year:
         raise InputError("A replacement cost needs a replacement year")
+    loan_amount = _number(
+        data.get("loan_amount", 0), minimum=0, maximum=investment - grants
+    )
+    loan_interest_pct = _number(
+        data.get("loan_interest_pct", 0), minimum=0, maximum=100
+    )
+    loan_years = _integer(data.get("loan_years", 0), minimum=0, maximum=years)
+    if loan_amount > 0 and loan_years == 0:
+        raise InputError("A loan amount needs a repayment term")
+    if loan_amount == 0 and (loan_interest_pct > 0 or loan_years > 0):
+        raise InputError("A loan rate or term needs a loan amount")
+    loan = _loan_plan(loan_amount, loan_interest_pct, loan_years)
     base = _economics_case(
         investment=investment,
         grants=grants,
@@ -429,6 +533,7 @@ def economics(data: Mapping[str, object]) -> Economics:
         years=years,
         replacement_year=replacement_year,
         replacement_cost=replacement_cost,
+        loan=loan,
     )
     has_pessimistic = "pessimistic_annual_saving" in data
     has_optimistic = "optimistic_annual_saving" in data
@@ -454,6 +559,7 @@ def economics(data: Mapping[str, object]) -> Economics:
                 years=years,
                 replacement_year=replacement_year,
                 replacement_cost=replacement_cost,
+                loan=loan,
             ),
             "realistic": base,
             "optimistic": _economics_case(
@@ -467,6 +573,7 @@ def economics(data: Mapping[str, object]) -> Economics:
                 years=years,
                 replacement_year=replacement_year,
                 replacement_cost=replacement_cost,
+                loan=loan,
             ),
         }
     return {**base, "scenarios": scenarios}

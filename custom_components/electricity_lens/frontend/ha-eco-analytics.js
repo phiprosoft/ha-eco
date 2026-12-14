@@ -102,6 +102,12 @@ const EN = {
   intervalProfile: "Device energy per interval (kWh, optional)", profileNote: "Enter one value per operating interval for a variable load. When provided, the profile replaces the total energy input; leave it empty for constant power.",
   referenceStart: "Reference start (hour offset)", start: "First hour (ISO date/time)",
   investment: "Investment", grants: "Grants", annualSaving: "Annual saving", annualCost: "Annual costs",
+  loanAmount: "Loan amount", loanInterest: "Loan interest (%)", loanYears: "Loan term (years)",
+  financeInputNote: "Optional loan: amount up to investment after grants, annual interest rate and whole-year term within the scenario period. Payments occur at year end.",
+  netPresentValue: "Net present value", lifecycleCost: "Assumed lifetime costs",
+  financingTitle: "Financing and equity", annualPayment: "Annual loan payment", totalInterest: "Total loan interest",
+  equityBalance: "Equity balance", equityPresentValue: "Equity present value", equityPayback: "Equity payback (years)", equityIrr: "Equity IRR",
+  lifecycleNote: "Lifetime costs include investment after grants, entered annual costs and replacement. They exclude unentered costs, taxes and energy bills. Loan payments are annual at year end; project returns exclude financing.",
   economicArea: "HA Eco area", economicSelectArea: "Choose an area", economicAdvanced: "More assumptions",
   economicNoAreas: "Set up a comparable solar plant, heat pump or electric car in HA Eco to use its values.",
   economicLoadError: "HA Eco values are unavailable. Enter the scenario values manually.",
@@ -227,6 +233,12 @@ const DE = {
   intervalProfile: "Geräteenergie je Intervall (kWh, optional)", profileNote: "Für variable Leistung einen Wert je Betriebsintervall angeben. Das Profil ersetzt die Eingabe der Gesamtenergie; leer lassen für konstante Leistung.",
   referenceStart: "Vergleichsstart (Stundenoffset)", start: "Erste Stunde (ISO-Datum/Uhrzeit)",
   investment: "Investition", grants: "Förderungen", annualSaving: "Jährliche Ersparnis", annualCost: "Jährliche Kosten",
+  loanAmount: "Darlehensbetrag", loanInterest: "Darlehenszins (%)", loanYears: "Laufzeit (Jahre)",
+  financeInputNote: "Optionales Darlehen: Betrag höchstens Investition nach Förderung, Jahreszins und Laufzeit in ganzen Jahren innerhalb des Szenarios. Die Raten fallen am Jahresende an.",
+  netPresentValue: "Kapitalwert", lifecycleCost: "Angenommene Gesamtkosten",
+  financingTitle: "Finanzierung und Eigenkapital", annualPayment: "Jährliche Kreditrate", totalInterest: "Zinsen insgesamt",
+  equityBalance: "Eigenkapitalbilanz", equityPresentValue: "Eigenkapital-Kapitalwert", equityPayback: "Eigenkapital-Amortisation (Jahre)", equityIrr: "Eigenkapital-Zinsfuß",
+  lifecycleNote: "Die Gesamtkosten umfassen die Investition nach Förderung, eingegebene jährliche Kosten und Ersatz. Nicht eingegebene Kosten, Steuern und Stromrechnungen fehlen. Kreditraten fallen jährlich am Jahresende an; die Projektrendite enthält keine Finanzierung.",
   economicArea: "HA-Eco-Bereich", economicSelectArea: "Bereich wählen", economicAdvanced: "Weitere Annahmen",
   economicNoAreas: "Für vorhandene Werte eine vergleichbare PV-Anlage, Wärmepumpe oder ein E-Auto in HA Eco einrichten.",
   economicLoadError: "HA-Eco-Werte sind nicht verfügbar. Szenariowerte selbst eingeben.",
@@ -1604,6 +1616,7 @@ function register() {
         price_time_field: "start", price_value_field: "value", surplus_time_field: "start", surplus_value_field: "value",
         reference_start: "0", start: "", investment: "", grants: "0",
         annual_saving: "", annual_cost: "0", growth_pct: "0", degradation_pct: "0",
+        loan_amount: "0", loan_interest_pct: "0", loan_years: "0",
         pessimistic_annual_saving: "", optimistic_annual_saving: "",
         discount_pct: "0", years: "25", replacement_year: "0", replacement_cost: "0",
         energy_list: "", fixed_price: "", fixed_fee: "0", dynamic_fee: "0", intensity: "",
@@ -1873,7 +1886,7 @@ function register() {
           if (v.interval_start.trim() && (!/T.*(?:Z|[+-]\d\d:\d\d)$/.test(v.interval_start) || !Number.isFinite(Date.parse(v.interval_start)) || Date.parse(v.interval_start) % 900000 !== 0))
             throw new Error("Invalid interval start");
         } else if (this._mode === "economics") {
-          payload = Object.fromEntries(["investment", "grants", "annual_saving", "annual_cost", "growth_pct", "degradation_pct", "discount_pct", "years", "replacement_year", "replacement_cost"].map((key) => [key, num(key)]));
+          payload = Object.fromEntries(["investment", "grants", "annual_saving", "annual_cost", "growth_pct", "degradation_pct", "discount_pct", "years", "replacement_year", "replacement_cost", "loan_amount", "loan_interest_pct", "loan_years"].map((key) => [key, num(key)]));
           for (const key of ["pessimistic_annual_saving", "optimistic_annual_saving"])
             if (String(v[key]).trim()) payload[key] = num(key);
         } else if (this._mode === "tariffs") {
@@ -2086,7 +2099,8 @@ function register() {
         const advanced = detailsSection(t.economicAdvanced, Boolean(this._economicAdvancedOpen));
         advanced.addEventListener("toggle", () => { if (advanced.isConnected) this._economicAdvancedOpen = advanced.open; });
         target = el("div", undefined, "fields");
-        for (const [key, title] of [["grants","grants"],["pessimistic_annual_saving","pessimisticSaving"],["optimistic_annual_saving","optimisticSaving"],["annual_cost","annualCost"],["growth_pct","growth"],["degradation_pct","degradation"],["discount_pct","discount"],["years","years"],["replacement_year","replacementYear"],["replacement_cost","replacementCost"]]) field(key, title);
+        for (const [key, title] of [["grants","grants"],["pessimistic_annual_saving","pessimisticSaving"],["optimistic_annual_saving","optimisticSaving"],["annual_cost","annualCost"],["loan_amount","loanAmount"],["loan_interest_pct","loanInterest"],["loan_years","loanYears"],["growth_pct","growth"],["degradation_pct","degradation"],["discount_pct","discount"],["years","years"],["replacement_year","replacementYear"],["replacement_cost","replacementCost"]]) field(key, title);
+        target.append(el("p", t.financeInputNote, "wide"));
         advanced.append(target);
         target = fields;
         this._economicAdvanced = advanced;
@@ -2198,9 +2212,21 @@ function register() {
           row("validWindows", format(data.valid_windows));
         } else if (this._mode === "economics") {
           row("nominal", format(data.nominal_balance.at(-1), currency));
-          row("discounted", format(data.discounted_balance.at(-1), currency));
+          row("netPresentValue", format(data.net_present_value ?? data.discounted_balance.at(-1), currency));
           row("payback", format(data.payback_year)); row("discountedPayback", format(data.discounted_payback_year));
           row("irr", format(data.irr_percent, "%"));
+          if (typeof data.assumed_lifecycle_cost === "number") row("lifecycleCost", format(data.assumed_lifecycle_cost, currency));
+          if (data.financing) {
+            const financeList = el("dl");
+            const financeRow = (title, value) => { const tile = el("div", undefined, "stat"); tile.append(el("dt", t[title]), el("dd", value)); financeList.append(tile); };
+            financeRow("annualPayment", format(data.financing.annual_payment, currency));
+            financeRow("totalInterest", format(data.financing.total_interest, currency));
+            financeRow("equityBalance", format(data.financing.nominal_balance.at(-1), currency));
+            financeRow("equityPresentValue", format(data.financing.discounted_balance.at(-1), currency));
+            financeRow("equityPayback", format(data.financing.payback_year));
+            financeRow("equityIrr", format(data.financing.irr_percent, "%"));
+            supplemental = el("div"); supplemental.append(el("h4", t.financingTitle), financeList, el("p", t.lifecycleNote));
+          } else if (typeof data.assumed_lifecycle_cost === "number") supplemental = el("p", t.lifecycleNote);
           if (data.scenarios) {
             const table = el("table");
             const head = el("thead");

@@ -601,6 +601,91 @@ def test_economics_cash_flows_and_payback() -> None:
     assert result["nominal_balance"] == [-900, -550, -200, 50, 400]
     assert result["payback_year"] == 3
     assert result["discounted_payback_year"] == 4
+    assert result["net_present_value"] == result["discounted_balance"][-1]
+    assert result["assumed_lifecycle_cost"] == 1200
+    assert result["financing"] is None
+
+
+def test_economics_financing_keeps_project_returns_separate() -> None:
+    # Arrange: 600 of a 900 net investment is repaid over two annual periods.
+    result = economics(
+        {
+            "investment": 1000,
+            "grants": 100,
+            "annual_saving": 400,
+            "annual_cost": 50,
+            "years": 3,
+            "replacement_year": 2,
+            "replacement_cost": 100,
+            "loan_amount": 600,
+            "loan_interest_pct": 10,
+            "loan_years": 2,
+            "pessimistic_annual_saving": 300,
+            "optimistic_annual_saving": 500,
+        }
+    )
+
+    # Assert: the original project cash flow is unchanged; debt affects equity.
+    assert result["cash_flow"] == [-900, 350, 250, 350]
+    assert result["assumed_lifecycle_cost"] == 1150
+    financing = result["financing"]
+    assert financing is not None
+    assert financing["annual_payment"] == pytest.approx(345.7142857143)
+    assert financing["total_interest"] == pytest.approx(91.4285714286)
+    assert financing["cash_flow"] == pytest.approx(
+        [-300, 350 - 345.7142857143, 250 - 345.7142857143, 350]
+    )
+    assert sum(financing["cash_flow"]) == pytest.approx(
+        sum(result["cash_flow"]) + 600 - 600 - financing["total_interest"]
+    )
+    assert financing["payback_year"] is None
+    scenarios = result["scenarios"]
+    assert scenarios is not None
+    assert scenarios["realistic"]["financing"] == financing
+    assert scenarios["pessimistic"]["financing"] is not None
+    assert (
+        scenarios["pessimistic"]["financing"]["nominal_balance"][-1]
+        < financing["nominal_balance"][-1]
+    )
+    assert scenarios["optimistic"]["financing"] is not None
+    assert (
+        scenarios["optimistic"]["financing"]["nominal_balance"][-1]
+        > financing["nominal_balance"][-1]
+    )
+
+
+@pytest.mark.parametrize(
+    ("loan", "message"),
+    [
+        ({"loan_amount": 101, "loan_years": 1}, "outside the supported range"),
+        ({"loan_amount": 50}, "repayment term"),
+        ({"loan_years": 1}, "needs a loan amount"),
+        ({"loan_interest_pct": 5}, "needs a loan amount"),
+        ({"loan_amount": 50, "loan_years": 2}, "outside the supported range"),
+    ],
+)
+def test_economics_rejects_unfunded_or_incomplete_loan(
+    loan: dict[str, object], message: str
+) -> None:
+    with pytest.raises(InputError, match=message):
+        economics({"investment": 100, "annual_saving": 20, "years": 1, **loan})
+
+
+def test_economics_zero_interest_loan_has_no_finance_cost() -> None:
+    result = economics(
+        {
+            "investment": 120,
+            "annual_saving": 80,
+            "years": 2,
+            "loan_amount": 60,
+            "loan_years": 2,
+        }
+    )
+    financing = result["financing"]
+    assert financing is not None
+    assert financing["annual_payment"] == 30
+    assert financing["total_interest"] == 0
+    assert financing["cash_flow"] == [-60, 50, 50]
 
 
 def test_internal_rate_of_return_and_ambiguous_cash_flows() -> None:

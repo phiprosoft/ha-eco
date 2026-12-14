@@ -2,7 +2,7 @@
 
 ## v0.38.0 Advanced Analytics
 
-**Status: released at v0.38.0; latest release v0.40.0 (PR #47).**
+**Status: released at v0.38.0; latest release v0.41.0 (PR #48).**
 PR #29 contains the versioned package at commit `b0736ec`. Manifest, Python
 package and card were aligned at 0.38.0.
 
@@ -32,9 +32,12 @@ passed. The rows below describe historical development milestones, not
 separate releases or current open PRs.
 
 **v0.40.0 released from main commit `26356b8` via PR #47.** It adds device
-sensor management and the integrated dashboard. The next development package
-connects existing HA Eco yearly savings and investment to economic scenarios
-and makes planning results actionable without device control.
+sensor management and the integrated dashboard.
+
+**v0.41.0 released from main commit `d8b45eb` via PR #48.** Existing HA Eco
+investments and yearly savings prefill economic scenarios, and planning shows
+read-only recommendations. The next package adds optional financing and
+explicit assumed lifetime costs without changing existing project returns.
 
 ## After v0.38.0
 

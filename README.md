@@ -652,25 +652,32 @@ a JSON-encoded `payload` string. Supported scenarios:
   This read-only simulation sends no device commands.
 - `economics`: `investment`, optional `grants`, `annual_saving`,
   optional `annual_cost`, `growth_pct`, `degradation_pct`, `discount_pct`,
-  `years`, `replacement_year` and `replacement_cost`. Returns nominal and
-  discounted cash flows, payback years and the internal rate of return (IRR)
+  `years`, `replacement_year` and `replacement_cost`. Optional `loan_amount`,
+  `loan_interest_pct` and `loan_years` model a fixed-rate loan repaid annually
+  at year end. The loan cannot exceed investment after grants, and its term
+  cannot exceed the scenario period. Returns nominal and discounted project
+  cash flows, net present value, payback years and the internal rate of return (IRR)
   for that scenario. IRR is available only with exactly one cash-flow sign
   change and a solution between −99.9% and 1000% per year; otherwise it is
-  unavailable. Optional `pessimistic_annual_saving` and
+  unavailable. The separate financing result reports annual payment, total
+  interest and equity cash flows, balance, payback and IRR after debt service;
+  existing project returns do not change when a loan is entered. Assumed
+  lifetime costs are investment after grants plus the entered annual costs and
+  replacement, without savings, taxes, unentered costs or energy bills. Loan
+  interest is reported separately. Optional `pessimistic_annual_saving` and
   `optimistic_annual_saving` inputs add pessimistic, realistic (the existing
   `annual_saving`) and optimistic cases using the same cost, growth, degradation,
   replacement and discount assumptions. Supply both optional bounds and keep
-  pessimistic ≤ realistic ≤ optimistic. All three are explicit user-entered
-  annual-saving scenario inputs, not calibrated probabilities. In the planning
+  pessimistic ≤ realistic ≤ optimistic. The three values are scenario inputs,
+  not calibrated probabilities. In the planning
   card, selecting a comparable HA Eco area fills investment and annual saving
   from its stored investment and supported yearly rate. With exactly one ready
   area, these values are selected automatically. A rate from 90–364 tracked days
   is explicitly marked as annualized, not a seasonal forecast; missing history
   or investment is shown and can be entered manually. Other assumptions and
   scenario bounds remain editable. No future savings are guaranteed.
-  Existing calls without the optional inputs preserve their original result
-  fields and return `scenarios: null`. This is not a measured return or a
-  guarantee.
+  Existing calls without optional scenario bounds return `scenarios: null`.
+  This is not a measured return or a guarantee.
 - `tariffs`: hourly grid `energy` and `prices`, `fixed_price`, and optional
   `dynamic_fee` and `fixed_fee` for exactly that period.
 - `emissions`: hourly grid `energy` (kWh) and `intensity` (kg CO2/kWh).

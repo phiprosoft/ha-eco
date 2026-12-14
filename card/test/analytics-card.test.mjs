@@ -245,11 +245,15 @@ test("planning sends an unknown single-hour surplus to the backend", async () =>
     assert.equal(nordpoolPayload.price_multiplier, 1.2);
     assert.equal(nordpoolPayload.per_kwh_fee, 0.02);
     card.setConfig({ mode: "economics", investment: 1000, annual_saving: 150,
-      pessimistic_annual_saving: 120, optimistic_annual_saving: 225, years: 10 });
+      pessimistic_annual_saving: 120, optimistic_annual_saving: 225, years: 10,
+      loan_amount: 400, loan_interest_pct: 5, loan_years: 4 });
     await card._calculate();
     assert.equal(submittedMode, "economics");
     assert.equal(submitted.pessimistic_annual_saving, 120);
     assert.equal(submitted.optimistic_annual_saving, 225);
+    assert.equal(submitted.loan_amount, 400);
+    assert.equal(submitted.loan_interest_pct, 5);
+    assert.equal(submitted.loan_years, 4);
   } finally {
     delete globalThis.HTMLElement;
     delete globalThis.customElements;
@@ -408,6 +412,10 @@ test("editing a planning input removes stale results and no-window messages", as
       result: {
         nominal_balance: [-1000, 100], discounted_balance: [-1000, 80],
         payback_year: 8, discounted_payback_year: 9, irr_percent: 8,
+        net_present_value: 80, assumed_lifecycle_cost: 1250,
+        financing: { annual_payment: 100, total_interest: 40,
+          nominal_balance: [-600, 60], discounted_balance: [-600, 40],
+          payback_year: 9, irr_percent: 5 },
         scenarios: Object.fromEntries([["pessimistic", 120], ["realistic", 150], ["optimistic", 225]].map(([key, annual_saving]) => [key, {
           annual_saving, nominal_balance: [-1000, annual_saving],
           discounted_balance: [-1000, annual_saving * 0.8], payback_year: 8,
@@ -418,6 +426,10 @@ test("editing a planning input removes stale results and no-window messages", as
     const nodes = descendants(card.shadowRoot);
     assert.ok(nodes.some((node) => node.textContent === "Pessimistic annual saving (optional)"));
     assert.ok(nodes.some((node) => node.textContent?.includes("not calibrated probabilities")));
+    assert.ok(nodes.some((node) => node.textContent === "Loan amount"));
+    assert.ok(nodes.some((node) => node.textContent === "Assumed lifetime costs"));
+    assert.ok(nodes.some((node) => node.textContent === "Financing and equity"));
+    assert.ok(nodes.some((node) => node.textContent === "Annual loan payment"));
     const scenarioRows = nodes.find((node) => node.tag === "tbody").childNodes;
     assert.deepEqual(scenarioRows.map((row) => row.childNodes[0].textContent), [
       "Pessimistic", "Realistic", "Optimistic",

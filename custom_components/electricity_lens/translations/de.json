@@ -1502,6 +1502,12 @@
           "heat_estimated": {
             "name": "Wärme teilweise geschätzt"
           },
+          "measured_heat_kwh": {
+            "name": "Gemessene Wärme (kWh)"
+          },
+          "estimated_heat_kwh": {
+            "name": "Geschätzte Wärme (kWh)"
+          },
           "historical_saving": {
             "name": "Historische Ersparnis"
           },

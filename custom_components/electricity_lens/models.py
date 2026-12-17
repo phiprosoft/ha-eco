@@ -496,6 +496,8 @@ class CategoryResult:
     """The gas, oil, or fuel price in effect now."""
     heating: str | None = None
     heat_estimated: bool | None = None
+    measured_heat_kwh: float | None = None
+    estimated_heat_kwh: float | None = None
     compared: bool = True
     """Whether it saves: without a comparison it stays out of the balance."""
     battery: BatteryResult | None = None

@@ -1490,6 +1490,12 @@ class ElectricityLensCoordinator(DataUpdateCoordinator[PaybackData]):
                 counting_since=dt_util.utc_from_timestamp(counting_since),
                 yearly_from=dt_util.utc_from_timestamp(summary.yearly_from),
                 heat_estimated=state.estimated if is_heat_pump else None,
+                measured_heat_kwh=state.measured_heat if is_heat_pump else None,
+                estimated_heat_kwh=(
+                    state.totals.get("heat", 0.0) - state.measured_heat
+                    if is_heat_pump
+                    else None
+                ),
                 battery=_battery_result(config, state),
                 **base,
             )

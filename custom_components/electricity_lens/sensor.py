@@ -358,6 +358,8 @@ class CategorySensor(ElectricityLensEntity, SensorEntity):  # pyright: ignore[re
             "price",
             "heating",
             "heat_estimated",
+            "measured_heat_kwh",
+            "estimated_heat_kwh",
             "historical_saving",
             "historical_since",
             "historical_method",
@@ -455,6 +457,8 @@ class CategorySensor(ElectricityLensEntity, SensorEntity):  # pyright: ignore[re
         if result.heating is not None:
             attributes["heating"] = result.heating
             attributes["heat_estimated"] = result.heat_estimated
+            attributes["measured_heat_kwh"] = result.measured_heat_kwh
+            attributes["estimated_heat_kwh"] = result.estimated_heat_kwh
         if (battery := result.battery) is not None:
             # The battery's part of the PV plant's saving, with its own payback.
             attributes["battery"] = {

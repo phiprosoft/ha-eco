@@ -147,6 +147,8 @@ async def test_savings(hass: HomeAssistant, config_entry: MockConfigEntry) -> No
     assert heat_pump.attributes["price"] == 0.10
     assert heat_pump.attributes["heating"] == "gas"
     assert heat_pump.attributes["heat_estimated"] is True
+    assert heat_pump.attributes["measured_heat_kwh"] == pytest.approx(0.0)
+    assert heat_pump.attributes["estimated_heat_kwh"] == pytest.approx(COUNTED * 2.0)
     assert float(_state(hass, "sensor.electric_car_saving").state) == pytest.approx(
         COUNTED * WALLBOX_PER_HOUR
     )
@@ -909,6 +911,8 @@ async def test_heat_measured_after_estimate(
     heat_pump = _state(hass, "sensor.heat_pump_saving")
     assert float(heat_pump.state) == pytest.approx(expected)
     assert heat_pump.attributes["heat_estimated"] is True
+    assert heat_pump.attributes["measured_heat_kwh"] == pytest.approx(23 * 2.2)
+    assert heat_pump.attributes["estimated_heat_kwh"] == pytest.approx(23 * 1.5)
 
 
 @pytest.mark.parametrize("invalid", [float("nan"), float("inf"), float("-inf")])
@@ -1285,6 +1289,8 @@ async def test_prices_from_entities_battery_and_heat_meter(
     assert float(heat_pump.state) == pytest.approx(COUNTED * hp_per_hour)
     assert heat_pump.attributes["investment"] == 9000
     assert heat_pump.attributes["heat_estimated"] is False
+    assert heat_pump.attributes["measured_heat_kwh"] == pytest.approx(COUNTED * 2.2)
+    assert heat_pump.attributes["estimated_heat_kwh"] == pytest.approx(0.0)
     # The sensor has no state, so the entered price is shown.
     assert heat_pump.attributes["price"] == 0.10
 
